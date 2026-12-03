@@ -282,11 +282,11 @@ describe('Tahap 2 — Pusat Persuratan & Arsip (S01)', () => {
     const errorHtml = renderToStaticMarkup(
       createElement(CorrespondenceCenter, {
         state,
-        storageError: 'IndexedDB penuh atau diblokir oleh mode privat.',
+        storageError: 'Koneksi database Neon belum siap atau gagal menyimpan.',
         onRetryStorage: () => {},
       })
     );
-    expect(errorHtml).toContain('Penyimpanan lokal tidak tersedia');
+    expect(errorHtml).toContain('Koneksi database Neon tidak tersedia');
     expect(errorHtml).toContain('Coba Simpan Ulang');
 
     const loadingHtml = renderToStaticMarkup(

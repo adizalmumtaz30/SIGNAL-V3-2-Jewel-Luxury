@@ -5,20 +5,28 @@ export interface RemoteWorkspaceResult {
   exists: boolean;
   state: AppState | null;
   updatedAt: string | null;
+  error?: string;
 }
 
 export interface RemoteSaveResult {
   ok: boolean;
   configured: boolean;
   updatedAt?: string;
+  error?: string;
+}
+
+export function isTestRuntime(): boolean {
+  if (typeof window === 'undefined') return true;
+  const metaEnv = (import.meta as { env?: { MODE?: string } }).env;
+  if (metaEnv?.MODE === 'test') return true;
+  const procEnv = (globalThis as { process?: { env?: { VITEST?: string } } }).process?.env;
+  if (procEnv?.VITEST) return true;
+  return !window.location?.origin || window.location.origin === 'null';
 }
 
 function canUseBackendSync(): boolean {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
-  const metaEnv = (import.meta as { env?: { MODE?: string } }).env;
-  if (metaEnv?.MODE === 'test') return false;
-  const procEnv = (globalThis as { process?: { env?: { VITEST?: string } } }).process?.env;
-  if (procEnv?.VITEST) return false;
+  if (isTestRuntime()) return false;
   return Boolean(window.location?.origin && window.location.origin !== 'null');
 }
 
@@ -30,16 +38,37 @@ export async function fetchWorkspaceFromNeon(): Promise<RemoteWorkspaceResult | 
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) return null;
-    const data = (await response.json()) as Partial<RemoteWorkspaceResult>;
+    const data = (await response.json().catch(() => ({}))) as Partial<RemoteWorkspaceResult>;
+    if (!response.ok) {
+      return {
+        configured: Boolean(data.configured),
+        exists: false,
+        state: null,
+        updatedAt: null,
+        error:
+          typeof data.error === 'string' && data.error.trim()
+            ? data.error
+            : `Gagal memuat data dari Neon PostgreSQL (HTTP ${response.status}).`,
+      };
+    }
     return {
       configured: Boolean(data.configured),
       exists: Boolean(data.exists),
       state: (data.state as AppState | null) ?? null,
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+      error: typeof data.error === 'string' ? data.error : undefined,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    return {
+      configured: false,
+      exists: false,
+      state: null,
+      updatedAt: null,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Tidak dapat terhubung ke endpoint database Neon PostgreSQL.',
+    };
   }
 }
 
@@ -59,8 +88,21 @@ export async function pushWorkspaceToNeon(state: AppState): Promise<RemoteSaveRe
       ok: response.ok && Boolean(data.ok),
       configured: Boolean(data.configured),
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+      error:
+        typeof data.error === 'string' && data.error.trim()
+          ? data.error
+          : !response.ok
+          ? `Gagal menyimpan ke database Neon PostgreSQL (HTTP ${response.status}).`
+          : undefined,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    return {
+      ok: false,
+      configured: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Koneksi ke server database Neon PostgreSQL terputus.',
+    };
   }
 }

@@ -15,6 +15,9 @@ import {
   FileText,
   SlidersHorizontal,
   Award,
+  CreditCard,
+  Database,
+  X,
 } from 'lucide-react';
 import type { AppState, Teacher } from '../domain/types';
 import type { PersuratanLaunchRequest } from '../domain/persuratan/types';
@@ -29,7 +32,8 @@ export interface CommandPaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
   state: AppState;
-  onNavigate: (view: 'schedule' | 'master' | 'workload' | 'attendance' | 'settings' | 'persuratan' | 'history' | 'backup') => void;
+  onNavigate: (view: 'schedule' | 'master' | 'workload' | 'attendance' | 'settings' | 'persuratan' | 'cards' | 'history' | 'backup') => void;
+  onOpenStudentsMaster?: () => void;
   onLaunchPersuratan?: (request: PersuratanLaunchRequest) => void;
   onLaunchTeachingSk?: () => void;
   onSelectTeacher?: (teacher: Teacher) => void;
@@ -60,6 +64,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onClose,
   state,
   onNavigate,
+  onOpenStudentsMaster,
   onLaunchPersuratan,
   onLaunchTeachingSk,
   onSelectTeacher,
@@ -73,6 +78,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -169,10 +175,38 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         },
       },
       {
+        id: 'nav-cards',
+        category: 'Aksi Cepat',
+        title: 'Buka Studio Kartu Sekolah',
+        subtitle: 'Terbitkan Kartu Pelajar, Guru, Panitia & Peserta (12 Template PDF A4)',
+        searchTokens: 'kartu pelajar siswa guru panitia peserta cetak pdf a4 id card',
+        icon: <CreditCard size={16} color="#124037" aria-hidden="true" />,
+        action: () => {
+          onNavigate('cards');
+          onClose();
+        },
+      },
+      {
+        id: 'nav-students-neon',
+        category: 'Aksi Cepat',
+        title: 'Kelola Data Induk Siswa (Neon)',
+        subtitle: 'Database siswa Neon · Impor Excel/CSV, AI Smart Impor & Foto Massal',
+        searchTokens: 'siswa murid neon excel csv foto pelajar nisn',
+        icon: <Database size={16} color="#124037" aria-hidden="true" />,
+        action: () => {
+          onClose();
+          if (onOpenStudentsMaster) {
+            onOpenStudentsMaster();
+          } else {
+            onNavigate('master');
+          }
+        },
+      },
+      {
         id: 'nav-master',
         category: 'Aksi Cepat',
         title: 'Buka Data Master Madrasah',
-        subtitle: 'Dewan Asatidz, Rombel, dan Mata Pelajaran',
+        subtitle: 'Dewan Asatidz, Rombel, Mata Pelajaran & Siswa',
         icon: <Users size={16} color="#124037" aria-hidden="true" />,
         action: () => {
           onNavigate('master');
@@ -227,7 +261,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         id: 'nav-backup-center',
         category: 'Aksi Cepat',
         title: 'Ekspor & Pulihkan Cadangan Data',
-        subtitle: 'Unduh cadangan penuh JSON, ekspor jadwal CSV, atau pulihkan arsip lokal',
+        subtitle: 'Unduh cadangan penuh JSON, ekspor jadwal CSV, atau pulihkan arsip cadangan',
         searchTokens: 'backup cadangan ekspor json csv pulihkan restore',
         icon: <Archive size={16} color="#124037" aria-hidden="true" />,
         action: () => {
@@ -367,6 +401,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     activeTemplates,
     skBasis,
     onNavigate,
+    onOpenStudentsMaster,
     onLaunchPersuratan,
     onLaunchTeachingSk,
     onClose,
@@ -418,6 +453,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, filteredItems, selectedIndex]);
+
+  useEffect(() => {
+    if (!isOpen || !listboxRef.current) return;
+    const activeEl = listboxRef.current.querySelector('[aria-selected="true"]');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isOpen, selectedIndex]);
 
   // Group filtered items by category
   const categories = Array.from(new Set(filteredItems.map((item) => item.category)));
@@ -472,11 +515,21 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             placeholder="Ketik surat, template, guru, kelas, mapel, atau aksi cepat..."
           />
           <span className="s5-kbd-shortcut">ESC tutup</span>
+          <button
+            type="button"
+            className="button-icon"
+            onClick={onClose}
+            aria-label="Tutup Pencarian Cepat"
+            title="Tutup (Esc)"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
 
         {/* Results List */}
         <div
           id="s5-palette-listbox"
+          ref={listboxRef}
           className="s5-palette-results"
           role="listbox"
           aria-label="Hasil pencarian tindakan dan data"
@@ -531,7 +584,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                           {item.subtitle && (
                             <small
                               style={{
-                                fontSize: '11.5px',
+                                fontSize: '12px',
                                 color: '#4B635D',
                                 display: 'block',
                                 whiteSpace: 'nowrap',
@@ -566,7 +619,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            fontSize: '11px',
+            fontSize: '12px',
             color: '#4B635D',
           }}
         >

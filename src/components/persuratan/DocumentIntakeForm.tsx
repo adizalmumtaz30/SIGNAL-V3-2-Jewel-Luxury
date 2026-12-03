@@ -18,13 +18,13 @@ import {
   LockKeyhole,
   Paperclip,
   Save,
-  Search,
   ShieldCheck,
   Trash2,
   Upload,
   Users,
   X,
 } from 'lucide-react';
+import { ExpandableSearchBar } from '../ExpandableSearchBar';
 import type { AppState } from '../../domain/types';
 import type { DocumentIntakeDraft } from '../../domain/persuratan/types';
 import type { DocumentTemplate } from '../../domain/persuratan/templates/types';
@@ -58,6 +58,7 @@ import {
 import { getEffectivePaperDimensionsMm } from '../../domain/persuratan/studio/contentValidation';
 import { LivePreviewViewport } from '../LivePreviewViewport';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
+import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { FinalizationSlideDrawer } from './FinalizationSlideDrawer';
 import { BatchIssueModal } from './BatchIssueModal';
 import { renderTextWithTokens } from './TemplateGallery';
@@ -120,7 +121,7 @@ function renderMiniPreviewNodes(nodes: TipTapJSONNode[]) {
           style={{
             borderTop: '1px dashed #8da89e',
             textAlign: 'center',
-            fontSize: '11.5px',
+            fontSize: '12px',
             color: '#526861',
             margin: '8px 0',
             paddingTop: '3px',
@@ -715,19 +716,17 @@ export function DocumentIntakeForm({
             aria-describedby={errorMsg ? errId : undefined}
           >
             <div className="s03-picker-toolbar">
-              <div className="s03-picker-search-wrap">
-                <Search size={14} className="s03-picker-search-icon" aria-hidden="true" />
-                <input
-                  id={`${domId}-search`}
-                  type="search"
-                  className="s03-picker-search"
-                  placeholder="Cari nama, kode, atau jabatan guru aktif…"
-                  value={teacherSearchByField[ctrl.key] ?? ''}
-                  onChange={(e) =>
-                    setTeacherSearchByField((prev) => ({ ...prev, [ctrl.key]: e.target.value }))
-                  }
-                />
-              </div>
+              <ExpandableSearchBar
+                id={`${domId}-search`}
+                size="sm"
+                ariaLabel={`Cari ${ctrl.label}`}
+                placeholder="Cari nama, kode, atau jabatan guru aktif…"
+                value={teacherSearchByField[ctrl.key] ?? ''}
+                onChange={(val) =>
+                  setTeacherSearchByField((prev) => ({ ...prev, [ctrl.key]: val }))
+                }
+                fullWidthWhenExpanded
+              />
               {activeTeachers.length > 0 && (
                 <>
                   <button
@@ -1333,7 +1332,7 @@ export function DocumentIntakeForm({
           <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
             <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
             <div>
-              <strong>Penyimpanan lokal tidak tersedia</strong>
+              <strong>Koneksi database Neon tidak tersedia</strong>
               <div>{storageError}</div>
             </div>
           </div>
@@ -1470,6 +1469,7 @@ export function DocumentIntakeForm({
                       <button
                         type="button"
                         className="s03-mini-btn"
+                        aria-expanded={showQuickIdentityFix}
                         onClick={() => setShowQuickIdentityFix((v) => !v)}
                       >
                         {showQuickIdentityFix ? 'Tutup Isian Cepat' : 'Lengkapi Identitas Sekarang'}
@@ -1771,8 +1771,8 @@ export function DocumentIntakeForm({
                   aria-expanded={showOptionalFields || optionalHasErrorOrValue}
                   onClick={() => setShowOptionalFields((prev) => !prev)}
                 >
-                  <span>
-                    Detail Tambahan (Opsional — {optionalControls.length} isian)
+                  <span className="s5-tnum">
+                    Detail Tambahan (Opsional · {optionalControls.length} isian)
                   </span>
                   {showOptionalFields || optionalHasErrorOrValue ? (
                     <ChevronUp size={15} aria-hidden="true" />
@@ -1855,7 +1855,7 @@ export function DocumentIntakeForm({
                       <span className="s03-attachment-name">
                         <Paperclip size={12} aria-hidden="true" />
                         <span>{att.fileName}</span>
-                        <small>({Math.max(1, Math.round(att.sizeBytes / 1024))} KB · Tersimpan)</small>
+                        <small className="s5-tnum">({Math.max(1, Math.round(att.sizeBytes / 1024))} KB · Tersimpan)</small>
                       </span>
                       {!att.isLocked && onPersistState && (
                         <button
@@ -1874,7 +1874,7 @@ export function DocumentIntakeForm({
                       <span className="s03-attachment-name">
                         <Paperclip size={12} aria-hidden="true" />
                         <span>{file.name}</span>
-                        <small>({Math.max(1, Math.round(file.size / 1024))} KB · Siap diunggah)</small>
+                        <small className="s5-tnum">({Math.max(1, Math.round(file.size / 1024))} KB · Siap diunggah)</small>
                       </span>
                       <button
                         type="button"
@@ -1895,28 +1895,26 @@ export function DocumentIntakeForm({
 
           {/* RIGHT: Tabbed Live Miniature Official Letter Preview & Sumber Data */}
           <aside className="s03-panel-col" aria-label="Panel Pratinjau Live dan Sumber Data">
-            <div className="s03-panel-tabs" role="tablist" aria-label="Tampilan panel kanan">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sideTab === 'preview'}
-                className={`s03-panel-tab ${sideTab === 'preview' ? 'is-active' : ''}`}
-                onClick={() => setSideTab('preview')}
-              >
-                <Eye size={14} aria-hidden="true" />
-                <span>Pratinjau Surat Live</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sideTab === 'sources'}
-                className={`s03-panel-tab ${sideTab === 'sources' ? 'is-active' : ''}`}
-                onClick={() => setSideTab('sources')}
-              >
-                <Database size={14} aria-hidden="true" />
-                <span>Sumber Data</span>
-              </button>
-            </div>
+            <JewelSegmentedControl<'preview' | 'sources'>
+              ariaLabel="Tampilan panel kanan"
+              layoutId="s03SidePanelPill"
+              size="sm"
+              fullWidth
+              activeId={sideTab}
+              onChange={setSideTab}
+              items={[
+                {
+                  id: 'preview',
+                  label: 'Pratinjau Surat Live',
+                  icon: <Eye size={14} aria-hidden="true" />,
+                },
+                {
+                  id: 'sources',
+                  label: 'Sumber Data',
+                  icon: <Database size={14} aria-hidden="true" />,
+                },
+              ]}
+            />
 
             {sideTab === 'preview' && (() => {
               const paperDims = getEffectivePaperDimensionsMm(
@@ -1946,7 +1944,8 @@ export function DocumentIntakeForm({
                         onClick={() => void commitIntakeDraft('open_studio')}
                         title="Buka kanvas Editor Naskah untuk menyunting bebas tata letak"
                       >
-                        <span>Kanvas Naskah · Sunting Bebas &rarr;</span>
+                        <span>Kanvas Naskah · Sunting Bebas</span>
+                        <ArrowRight size={13} aria-hidden="true" />
                       </button>
                     ) : (
                       <span className="s03-composer-pill is-disabled">Sunting Bebas</span>
@@ -2069,7 +2068,7 @@ export function DocumentIntakeForm({
                       : 'Belum tersedia (lengkapi di Pengaturan)'}
                   </dd>
                   {autoData.kop.address && (
-                    <dd style={{ fontWeight: 400, fontSize: '11.5px', color: '#4c625c' }}>
+                    <dd style={{ fontWeight: 400, fontSize: '12px', color: '#4c625c' }}>
                       {autoData.kop.address}
                     </dd>
                   )}
@@ -2112,7 +2111,7 @@ export function DocumentIntakeForm({
                     )}
                   </dd>
                   {delegationMode === 'direct' && autoData.kop.hasSignatory && (
-                    <dd style={{ fontWeight: 400, fontSize: '11.5px', color: '#4c625c' }}>
+                    <dd style={{ fontWeight: 400, fontSize: '12px', color: '#4c625c' }}>
                       {autoData.kop.signatoryNip
                         ? `NIP/NPK ${autoData.kop.signatoryNip}`
                         : 'NIP/NPK belum diisi'}
@@ -2276,14 +2275,16 @@ export function DocumentIntakeForm({
                 onClick={() => void commitIntakeDraft('open_studio')}
               >
                 <FileText size={15} aria-hidden="true" />
-                <span>Sunting Naskah Bebas &rarr;</span>
+                <span>Sunting Naskah Bebas</span>
+                <ArrowRight size={14} aria-hidden="true" />
               </button>
             )}
             <button type="submit" className="s03-btn-primary">
               {supportsExpressFinalize ? (
                 <>
                   <FileCheck2 size={15} aria-hidden="true" />
-                  <span>Sahkan Langsung &rarr;</span>
+                  <span>Sahkan Langsung</span>
+                  <ArrowRight size={14} aria-hidden="true" />
                 </>
               ) : onOpenStudio ? (
                 <>

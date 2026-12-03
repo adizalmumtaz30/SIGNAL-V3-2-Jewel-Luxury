@@ -156,7 +156,7 @@ export interface AppSettings {
   periodDefinitions?: PeriodDefinition[];
   searchLimit: number;
   geminiEnabled: boolean;
-  databaseMode?: 'neon' | 'local';
+  databaseMode?: 'neon';
   cloudSyncEnabled?: boolean;
   figmaPremiumEnabled?: boolean;
 

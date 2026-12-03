@@ -16,14 +16,14 @@ import {
   List,
   Lock,
   RotateCcw,
-  Search,
   SlidersHorizontal,
   Star,
   X,
   Zap,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { MICRO_EASE } from '../KpiMotion';
+import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
+import { ExpandableSearchBar } from '../ExpandableSearchBar';
+import { TelemetrySpecPill, ViewCounterCapsule } from '../ScreenPrimitives';
 import type { AppState } from '../../domain/types';
 import { getOfficialScheduleBasisStatus } from '../../domain/persuratan/assignments/teacherIntegration';
 import { TEMPLATE_CATEGORIES, getCategoryLabel } from '../../domain/persuratan/templates/registry';
@@ -306,7 +306,6 @@ export function TemplateGallery({
     [state.templatePreferences, allTemplates]
   );
 
-  const shouldReduceMotion = useReducedMotion();
   const [filters, setFilters] = useState<TemplateFilterCriteria>(DEFAULT_TEMPLATE_FILTERS);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [activePreviewId, setActivePreviewId] = useState<string>(
@@ -481,24 +480,35 @@ export function TemplateGallery({
     <section className="s02-page" aria-label="Galeri Template Persuratan">
       {/* Header — Clean Quiet Authority */}
       <header className="s02-header">
-        <div>
+        <div className="s5-editorial-header-copy">
           <div className="s5-page-kicker">KATALOG NASKAH DINAS</div>
           <h1 className="s5-page-title">Galeri Template Persuratan</h1>
           <p className="s5-page-subtitle">
             Pilih dari {allTemplates.length} katalog naskah dinas siap pakai.
           </p>
+          <div className="s5-editorial-meta s5-telemetry-pills">
+            <TelemetrySpecPill tone="neutral">
+              {allTemplates.length} Katalog Resmi
+            </TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone="emerald">
+              {collectionCounts.SYSTEM} Bawaan · {collectionCounts.MADRASAH} Madrasah
+            </TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone={skBasis.allowed ? 'emerald' : 'amber'}>
+              {skBasis.allowed ? 'Basis SK Tugas Siap' : 'Basis SK Tugas Belum Siap'}
+            </TelemetrySpecPill>
+          </div>
         </div>
         {(onOpenTemplateManager || onBackToCenter) && (
           <div className="s02-header-actions">
             {onOpenTemplateManager && (
               <button type="button" className="s02-btn-secondary" onClick={onOpenTemplateManager}>
-                <SlidersHorizontal size={15} aria-hidden="true" />
+                <SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden="true" />
                 <span>Kelola Template</span>
               </button>
             )}
             {onBackToCenter && (
               <button type="button" className="s02-back-btn" onClick={onBackToCenter}>
-                <ArrowLeft size={15} aria-hidden="true" />
+                <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
                 <span>Arsip &amp; Surat</span>
               </button>
             )}
@@ -583,27 +593,13 @@ export function TemplateGallery({
       {/* Search & Collection Tabs */}
       <div className="s02-controls-card">
         <div className="s02-search-row">
-          <div className="s02-search-wrap">
-            <Search size={15} className="s02-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              className="s02-search-input"
-              placeholder="Cari nama template, tujuan dokumen, kode, atau data yang dibutuhkan..."
-              aria-label="Cari template surat"
-              value={filters.searchQuery}
-              onChange={(e) => setFilters((prev) => ({ ...prev, searchQuery: e.target.value }))}
-            />
-            {filters.searchQuery && (
-              <button
-                type="button"
-                className="s02-clear-search"
-                aria-label="Kosongkan pencarian template"
-                onClick={() => setFilters((prev) => ({ ...prev, searchQuery: '' }))}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
+          <ExpandableSearchBar
+            placeholder="Cari nama template, tujuan dokumen, kode, atau data yang dibutuhkan..."
+            ariaLabel="Cari template surat"
+            value={filters.searchQuery}
+            onChange={(val) => setFilters((prev) => ({ ...prev, searchQuery: val }))}
+            fullWidthWhenExpanded
+          />
           {hasActiveFilters && (
             <button
               type="button"
@@ -619,23 +615,22 @@ export function TemplateGallery({
         </div>
 
         <div className="s02-collections-row">
-          <div className="s02-collection-tabs" role="tablist" aria-label="Koleksi Template">
-            {TEMPLATE_COLLECTION_TABS.map((tab) => {
-              const active = filters.collection === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`s02-collection-tab ${active ? 'is-active' : ''}`}
-                  onClick={() => setFilters((prev) => ({ ...prev, collection: tab.id }))}
-                >
-                  <span>{tab.label}</span>
-                  <span className="s02-count-num">({collectionCounts[tab.id]})</span>
-                </button>
-              );
-            })}
+          <div className="s5-jewel-seg-scroll">
+            <JewelSegmentedControl<TemplateCollection>
+              ariaLabel="Koleksi Template"
+              layoutId="templateGalleryCollectionPill"
+              className="s02-collection-tabs"
+              tabClassName="s02-collection-tab"
+              countClassName="s02-count-num"
+              activeClassName="is-active"
+              activeId={filters.collection}
+              onChange={(col) => setFilters((prev) => ({ ...prev, collection: col }))}
+              items={TEMPLATE_COLLECTION_TABS.map((tab) => ({
+                id: tab.id,
+                label: tab.label,
+                count: collectionCounts[tab.id],
+              }))}
+            />
           </div>
           <span
             className="p5-info-icon-trigger"
@@ -690,54 +685,42 @@ export function TemplateGallery({
         {/* MIDDLE COLUMN (536px): Template List */}
         <div className="s02-list-col" aria-label="Daftar Template">
           <div className="s02-list-meta">
-            <span>
-              Menampilkan <strong className="s5-tnum">{filteredTemplates.length}</strong> template
-              {filters.category !== 'ALL' ? ` · Kategori ${getCategoryLabel(filters.category)}` : ''}
-            </span>
+            <ViewCounterCapsule>
+              <span>
+                Menampilkan <strong className="s5-tnum">{filteredTemplates.length}</strong> template
+                {filters.category !== 'ALL' ? ` · Kategori ${getCategoryLabel(filters.category)}` : ''}
+              </span>
+            </ViewCounterCapsule>
             <div className="s02-list-meta-right">
               {prefs.selectedTemplateId && (
                 <span style={{ color: '#124037', fontWeight: 600 }}>
                   Terakhir dipilih: {allTemplates.find((t) => t.id === prefs.selectedTemplateId)?.code ?? prefs.selectedTemplateId}
                 </span>
               )}
-              <div className="s02-view-toggle" role="group" aria-label="Mode tampilan daftar template">
-                <button
-                  type="button"
-                  className={`s02-view-btn ${viewMode === 'list' ? 'is-active' : ''}`}
-                  aria-pressed={viewMode === 'list'}
-                  aria-label="Tampilan Daftar"
-                  title="Tampilan Daftar"
-                  onClick={() => setViewMode('list')}
-                >
-                  {viewMode === 'list' && (
-                    <motion.span
-                      layoutId="s02ViewModePill"
-                      className="s5-sliding-tab-pill"
-                      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.21, ease: MICRO_EASE }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <List size={13} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={`s02-view-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
-                  aria-pressed={viewMode === 'grid'}
-                  aria-label="Tampilan Grid"
-                  title="Tampilan Grid"
-                  onClick={() => setViewMode('grid')}
-                >
-                  {viewMode === 'grid' && (
-                    <motion.span
-                      layoutId="s02ViewModePill"
-                      className="s5-sliding-tab-pill"
-                      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.21, ease: MICRO_EASE }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <LayoutGrid size={13} aria-hidden="true" />
-                </button>
-              </div>
+              <JewelSegmentedControl<'list' | 'grid'>
+                ariaLabel="Mode tampilan daftar template"
+                roleMode="radiogroup"
+                size="sm"
+                tone="slate"
+                activeId={viewMode}
+                onChange={setViewMode}
+                items={[
+                  {
+                    id: 'list',
+                    label: '',
+                    icon: <List size={13} strokeWidth={1.5} aria-hidden="true" />,
+                    title: 'Tampilan Daftar',
+                    ariaLabel: 'Tampilan Daftar',
+                  },
+                  {
+                    id: 'grid',
+                    label: '',
+                    icon: <LayoutGrid size={13} strokeWidth={1.5} aria-hidden="true" />,
+                    title: 'Tampilan Grid',
+                    ariaLabel: 'Tampilan Grid',
+                  },
+                ]}
+              />
             </div>
           </div>
 
@@ -872,14 +855,14 @@ export function TemplateGallery({
                     )}
                   </span>
                 </div>
-                <h2 style={{ margin: '4px 0 0', fontSize: '15.5px', color: '#0B2923', lineHeight: 1.35 }}>
+                <h2 style={{ margin: '4px 0 0', fontSize: '0.96875rem', color: '#0B2923', lineHeight: 1.35 }}>
                   {previewTemplate.name}
                 </h2>
-                <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#4B635D', lineHeight: 1.45 }}>
+                <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: '#4B635D', lineHeight: 1.45 }}>
                   {previewTemplate.purpose}
                 </p>
                 {previewTemplate.sourceTemplateId && (
-                  <div style={{ fontSize: '12px', color: '#145343', marginTop: '4px', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.75rem', color: '#145343', marginTop: '4px', fontWeight: 600 }}>
                     Disalin dari{' '}
                     {allTemplates.find((t) => t.id === previewTemplate.sourceTemplateId)?.name ??
                       'Template Bawaan'}{' '}
@@ -1053,32 +1036,34 @@ export function TemplateGallery({
             </div>
 
             <form onSubmit={handleConfirmClone}>
-              <div className="s01-modal-body">
-                <div className="s01-notice-box" style={{ marginBottom: '12px' }}>
+              <div className="s01-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="s01-notice-box">
                   <strong>Sumber Template:</strong> {cloneSource.name} ({cloneSource.code} · v{cloneSource.version})
                 </div>
 
-                <label
-                  htmlFor="s02-clone-name-input"
-                  style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B2923', marginBottom: '6px' }}
-                >
-                  Nama Salinan Template Madrasah
-                </label>
-                <input
-                  ref={cloneInputRef}
-                  id="s02-clone-name-input"
-                  type="text"
-                  className="s02-search-input"
-                  style={{ paddingLeft: '12px' }}
-                  value={cloneName}
-                  onChange={(e) => {
-                    setCloneName(e.target.value);
-                    if (cloneError) setCloneError(null);
-                  }}
-                  placeholder="Misal: SK Pembagian Tugas MTs (Format Internal)"
-                />
+                <div>
+                  <label
+                    htmlFor="s02-clone-name-input"
+                    style={{ display: 'block', fontSize: '0.78125rem', fontWeight: 700, color: '#0B2923', marginBottom: '6px' }}
+                  >
+                    Nama Salinan Template Madrasah
+                  </label>
+                  <input
+                    ref={cloneInputRef}
+                    id="s02-clone-name-input"
+                    type="text"
+                    className="s02-search-input"
+                    style={{ paddingLeft: '12px' }}
+                    value={cloneName}
+                    onChange={(e) => {
+                      setCloneName(e.target.value);
+                      if (cloneError) setCloneError(null);
+                    }}
+                    placeholder="Misal: SK Pembagian Tugas MTs (Format Internal)"
+                  />
+                </div>
                 {cloneError && (
-                  <p role="alert" style={{ margin: '6px 0 0', fontSize: '12px', color: '#8F2D24', fontWeight: 600 }}>
+                  <p role="alert" style={{ margin: 0, fontSize: '0.75rem', color: '#8F2D24', fontWeight: 600 }}>
                     {cloneError}
                   </p>
                 )}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,10 +11,12 @@ import {
   Lock,
   Plus,
   Power,
-  Search,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
+import { ExpandableSearchBar } from '../ExpandableSearchBar';
+import { Button, Modal, TelemetrySpecPill, ViewCounterCapsule } from '../ScreenPrimitives';
 import type { AppState } from '../../domain/types';
 import type { DocumentKind } from '../../domain/persuratan/types';
 import type {
@@ -120,6 +122,18 @@ export function TemplateManager({
   const [fromDocName, setFromDocName] = useState('');
   const [fromDocCategory, setFromDocCategory] = useState<TemplateCategory>('KORESPONDENSI');
   const [isSaving, setIsSaving] = useState(false);
+  const [pendingDeleteTemplate, setPendingDeleteTemplate] = useState<DocumentTemplate | null>(null);
+
+  useEffect(() => {
+    if (!pendingDeleteTemplate || isSaving) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPendingDeleteTemplate(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingDeleteTemplate, isSaving]);
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -386,12 +400,19 @@ export function TemplateManager({
   return (
     <section className="s07-shell" aria-label="Template Manager Madrasah">
       <header className="s07-header">
-        <div>
+        <div className="s5-editorial-header-copy">
           <div className="s5-page-kicker">PENGATURAN TEMPLATE · FORMAT NASKAH</div>
           <h1 className="s5-page-title">Kelola Template Madrasah</h1>
           <p className="s5-page-subtitle">
             {systemCount} template bawaan &amp; {madrasahCount} template khusus madrasah. Perubahan tidak memengaruhi arsip lama.
           </p>
+          <div className="s5-editorial-meta s5-telemetry-pills">
+            <TelemetrySpecPill tone="neutral">{systemCount} Bawaan</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone="emerald">{madrasahCount} Madrasah</TelemetrySpecPill>
+            <TelemetrySpecPill showDot={inactiveCount > 0} tone={inactiveCount > 0 ? 'amber' : 'neutral'}>
+              {inactiveCount} Nonaktif
+            </TelemetrySpecPill>
+          </div>
         </div>
         <div className="s07-header-actions">
           <div className="s01-utility-dock" role="group" aria-label="Utilitas format dan ekstraksi template">
@@ -402,7 +423,7 @@ export function TemplateManager({
               data-tooltip="Atur pola nomor surat resmi"
               data-tooltip-pos="bottom"
             >
-              <Hash size={14} aria-hidden="true" />
+              <Hash size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Format Nomor Surat</span>
             </button>
             {(state.documents?.length ?? 0) > 0 && (
@@ -419,18 +440,18 @@ export function TemplateManager({
                     setEditorMode('from-doc');
                   }}
                 >
-                  <ShieldCheck size={14} aria-hidden="true" />
+                  <ShieldCheck size={14} strokeWidth={1.5} aria-hidden="true" />
                   <span>Ekstrak dari Dokumen</span>
                 </button>
               </>
             )}
           </div>
           <button type="button" className="s02-btn-secondary" onClick={onBackToGallery}>
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>Galeri</span>
           </button>
           <button type="button" className="s02-btn-primary" onClick={openCreateForm}>
-            <FilePlus2 size={15} aria-hidden="true" />
+            <FilePlus2 size={15} strokeWidth={1.5} aria-hidden="true" />
             <span>Buat Template Baru</span>
           </button>
         </div>
@@ -441,38 +462,37 @@ export function TemplateManager({
         {!isStudioExpanded && (
         <div className="s07-panel">
           <div className="s07-filter-bar">
-            <div className="s07-search-wrap">
-              <Search size={14} className="s07-search-icon" aria-hidden="true" />
-              <input
-                type="search"
-                className="s07-input has-icon"
-                placeholder="Cari kode, nama, atau kategori template…"
-                aria-label="Cari template di Template Manager"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+            <ExpandableSearchBar
+              size="sm"
+              placeholder="Cari kode, nama, atau kategori template…"
+              ariaLabel="Cari template di Template Manager"
+              value={search}
+              onChange={setSearch}
+              fullWidthWhenExpanded
+            />
+            <div className="s5-jewel-seg-scroll">
+              <JewelSegmentedControl<ManagerScope>
+                ariaLabel="Filter Sumber Template"
+                layoutId="templateManagerScopePill"
+                roleMode="radiogroup"
+                size="sm"
+                className="s02-collection-tabs"
+                tabClassName="s02-collection-tab"
+                countClassName="s02-count-num"
+                activeClassName="is-active"
+                activeId={scope}
+                onChange={setScope}
+                items={[
+                  { id: 'ALL', label: 'Semua', count: allTemplates.length },
+                  { id: 'MADRASAH', label: 'Madrasah', count: madrasahCount },
+                  { id: 'SYSTEM', label: 'Bawaan', count: systemCount },
+                  { id: 'INACTIVE', label: 'Nonaktif', count: inactiveCount },
+                ]}
               />
             </div>
-            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }} role="tablist" aria-label="Filter Sumber Template">
-              {(
-                [
-                  ['ALL', `Semua (${allTemplates.length})`],
-                  ['MADRASAH', `Madrasah (${madrasahCount})`],
-                  ['SYSTEM', `Bawaan (${systemCount})`],
-                  ['INACTIVE', `Nonaktif (${inactiveCount})`],
-                ] as Array<[ManagerScope, string]>
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={scope === id}
-                  className={`s02-collection-tab ${scope === id ? 'is-active' : ''}`}
-                  onClick={() => setScope(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ViewCounterCapsule>
+              {filteredList.length} / {allTemplates.length} template
+            </ViewCounterCapsule>
           </div>
 
           <div className="s07-table-list">
@@ -493,7 +513,7 @@ export function TemplateManager({
                     }`}
                   >
                     <div className="s07-row-main">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11px', color: '#526861' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '12px', color: '#526861' }}>
                         <span className="s02-code-tag">{tpl.code}</span>
                         <span>{getCategoryLabel(tpl.category)}</span>
                         <span className="s5-tnum">· v{tpl.version}</span>
@@ -792,7 +812,7 @@ export function TemplateManager({
                 </summary>
                 <div className="p5-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '11.5px', color: '#526861' }}>
+                    <span style={{ fontSize: '12px', color: '#526861' }}>
                       Tentukan daftar field yang harus diisi operator saat membuat surat dari template ini.
                     </span>
                     <button
@@ -837,7 +857,7 @@ export function TemplateManager({
                           )
                         }
                       />
-                      <label style={{ fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                      <label style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
                         <input
                           type="checkbox"
                           checked={f.required}
@@ -962,7 +982,7 @@ export function TemplateManager({
                       className="s02-btn-secondary"
                       style={{ color: '#8f2d24', borderColor: '#e2b5af' }}
                       disabled={isSaving}
-                      onClick={() => void handleDeleteTemplate(selectedTemplate)}
+                      onClick={() => setPendingDeleteTemplate(selectedTemplate)}
                     >
                       <Trash2 size={14} />
                       <span>Hapus</span>
@@ -1046,6 +1066,70 @@ export function TemplateManager({
             onNotify?.('Format penomoran surat madrasah berhasil diperbarui.', 'success');
           }}
         />
+      )}
+
+      {pendingDeleteTemplate && (
+        <Modal
+          title="Konfirmasi Hapus Template Madrasah"
+          subtitle="Template kustom akan dihapus permanen dari daftar Galeri & Pengelola Template."
+          icon={AlertTriangle}
+          onClose={() => {
+            if (!isSaving) setPendingDeleteTemplate(null);
+          }}
+        >
+          <div className="s5-bulk-confirm-body">
+            <div className="s5-bulk-confirm-callout is-danger" role="alert">
+              <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </div>
+              <div className="s5-bulk-confirm-callout-copy">
+                <strong>
+                  Hapus template &ldquo;{pendingDeleteTemplate.name}&rdquo; ({pendingDeleteTemplate.code})?
+                </strong>
+                <p>
+                  Template ini tidak akan tersedia lagi untuk pembuatan surat baru. Surat atau arsip lama yang pernah diterbitkan menggunakan template ini tetap utuh.
+                </p>
+              </div>
+            </div>
+
+            <div className="s5-bulk-confirm-preview">
+              <span className="s5-bulk-confirm-preview-title">Identitas Template Terpilih</span>
+              <div className="s5-bulk-confirm-chips">
+                <span className="s5-bulk-confirm-chip">
+                  <span>{pendingDeleteTemplate.name}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{pendingDeleteTemplate.code}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{getCategoryLabel(pendingDeleteTemplate.category)}</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <Button
+                variant="quiet"
+                disabled={isSaving}
+                onClick={() => setPendingDeleteTemplate(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                icon={Trash2}
+                disabled={isSaving}
+                onClick={() => {
+                  const target = pendingDeleteTemplate;
+                  setPendingDeleteTemplate(null);
+                  void handleDeleteTemplate(target);
+                }}
+              >
+                Ya, Hapus Template
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );

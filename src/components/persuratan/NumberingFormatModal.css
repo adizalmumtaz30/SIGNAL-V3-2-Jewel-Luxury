@@ -77,12 +77,20 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  flex-shrink: 0;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nfm-close-btn:hover {
   background: #f4f7f5;
   color: #0b241f;
+}
+
+.nfm-close-btn:active {
+  transform: scale(0.98);
 }
 
 .nfm-body {
@@ -127,7 +135,7 @@
 }
 
 .nfm-preview-pill {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -194,7 +202,11 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nfm-preset-btn:hover,
@@ -202,6 +214,11 @@
   background: #f0f5f2;
   border-color: #113b33;
   color: #113b33;
+}
+
+.nfm-preset-btn:active,
+.nfm-token-btn:active {
+  transform: scale(0.98);
 }
 
 .nfm-preset-btn.is-active {
@@ -294,7 +311,7 @@
 }
 
 .nfm-kinds-count {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #5a6e67;
   background: #eef3f0;
@@ -352,11 +369,19 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.nfm-ghost-btn:hover {
+.nfm-ghost-btn:hover:not(:disabled) {
   background: #eef3f0;
   color: #0b241f;
+}
+
+.nfm-ghost-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .nfm-sec-btn {
@@ -369,10 +394,18 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.nfm-sec-btn:hover {
+.nfm-sec-btn:hover:not(:disabled) {
   background: #f4f7f5;
+}
+
+.nfm-sec-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .nfm-pri-btn {
@@ -388,13 +421,57 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nfm-pri-btn:hover:not(:disabled) {
   background: #185146;
 }
 
-.nfm-pri-btn:disabled {
+.nfm-pri-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.nfm-pri-btn:disabled,
+.nfm-sec-btn:disabled,
+.nfm-ghost-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.nfm-dialog button:focus-visible {
+  outline: 2px solid #4D7368;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .nfm-scrim {
+    padding: 12px;
+  }
+
+  .nfm-head,
+  .nfm-body,
+  .nfm-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .nfm-foot {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfm-close-btn,
+  .nfm-preset-btn,
+  .nfm-token-btn,
+  .nfm-ghost-btn,
+  .nfm-sec-btn,
+  .nfm-pri-btn {
+    transition: none;
+    transform: none;
+  }
 }

@@ -1,22 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import TextAlign from '@tiptap/extension-text-align';
+import { toast } from 'sonner';
+import { useEditor } from '@tiptap/react';
 import {
   AlertTriangle,
-  AlignCenter,
-  AlignJustify,
-  AlignLeft,
-  AlignRight,
   AlignVerticalJustifyCenter,
   ArrowDownToLine,
   ArrowLeft,
   ArrowUpDown,
   ArrowUpToLine,
+  AtSign,
   BetweenHorizontalStart,
   BetweenVerticalStart,
-  Bold,
-  Check,
+  BookOpen,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -24,18 +20,19 @@ import {
   Combine,
   Copy,
   Database,
+  Download,
   FileCheck2,
   FileText,
+  FileUp,
   GitCompare,
   Heading1,
   Heading2,
   Heading3,
   HelpCircle,
+  History,
   ImagePlus,
   Info,
-  Italic,
   Keyboard,
-  List,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -48,7 +45,7 @@ import {
   Pencil,
   Pilcrow,
   Plus,
-  Redo2,
+  QrCode,
   RemoveFormatting,
   RotateCcw,
   Rows,
@@ -58,13 +55,13 @@ import {
   Slash,
   Split,
   SplitSquareHorizontal,
+  Stamp,
   Table2,
   TableProperties,
   Tag,
   Trash2,
-  Underline as UnderlineIcon,
-  Undo2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import type { AppState } from '../../domain/types';
@@ -83,12 +80,12 @@ import {
 } from '../../domain/persuratan/studio/contentGenerator';
 import type { KopIdentityOverrideInput, KopRenderMode } from '../../domain/kopIdentity';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
+import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import {
   detectRasterImageMimeFromBytes,
   extractPlainTextAndTokens,
   getEffectivePaperDimensionsMm,
   isSafeInlineImageDataUrl,
-  sanitizePastedHtml,
   validateStudioPageSettings,
   validateTipTapContent,
 } from '../../domain/persuratan/studio/contentValidation';
@@ -129,11 +126,51 @@ import { formatIndonesianDate } from '../../domain/persuratan/selectors';
 import { computeNextSequentialNumber } from '../../domain/persuratan/finalization/numberingEngine';
 import { copyTextSafe, useTransientConfirm } from '../KpiMotion';
 import { FinalizationSlideDrawer } from './FinalizationSlideDrawer';
+import {
+  createJewelRichTextExtensions,
+  JewelEditorStatusBar,
+  JewelLinterIssuePopover,
+  JewelMentionSuggestionPopover,
+  JewelRichTextEditor,
+  JewelRichTextToolbar,
+  type MentionPopupState,
+} from './JewelRichTextEditor';
+import {
+  findIndonesianLintIssues,
+  type IndonesianLintIssue,
+} from './extensions/indonesianLinter';
+import {
+  buildEventScheduleBlockNodes,
+  buildKonsideransSkNodes,
+  buildLetterNumberAssistantPreview,
+  buildSmartVariableCatalog,
+  buildTeacherWorkloadTableNodes,
+  buildTembusanYthNodes,
+  cleanPastedOfficialHtml,
+  containsRecipientVariables,
+  deleteRevisionCheckpoint,
+  exportOfficialLetterToDocxBytes,
+  generateVerificationQrSvg,
+  hydrateMentionNodesInContent,
+  importDocxArrayBufferToCleanHtml,
+  listRevisionCheckpoints,
+  MADRASAH_CLASSIFICATION_CODES,
+  normalizeStudioContentForPersistence,
+  resolveSmartVariablesInContent,
+  saveRevisionCheckpoint,
+  upsertTableAutoTotalRow,
+  type SmartVariableCatalogItem,
+  type StudioRevisionCheckpoint,
+} from './persuratanStudioTools';
 import './DocumentStudio.css';
 
 interface StudioSlashCommandItem {
   id:
     | 'table'
+    | 'jadwal'
+    | 'beban'
+    | 'konsiderans'
+    | 'tembusanYth'
     | 'logo'
     | 'pagebreak'
     | 'hr'
@@ -151,13 +188,16 @@ interface StudioSlashCommandItem {
 }
 
 const SLASH_COMMANDS: StudioSlashCommandItem[] = [
-  { id: 'table', command: '/tabel', label: 'Tabel 3×3', description: 'Sisipkan tabel baru dengan baris header' },
-  { id: 'identitas', command: '/identitas', label: 'Blok Identitas / Rincian', description: 'Sisipkan blok rincian titik dua lurus tanpa kotak (borderless)' },
+  { id: 'table', command: '/tabel', label: 'Tabel Rincian 3×3', description: 'Sisipkan tabel baru dengan baris header' },
+  { id: 'jadwal', command: '/jadwal', label: 'Blok Hari / Tanggal / Tempat', description: 'Blok rincian acara titik dua sejajar (borderless)' },
+  { id: 'beban', command: '/beban', label: 'Tabel Beban Mengajar Guru', description: 'Tarik otomatis data jadwal & JP guru aktif dari SIGNAL' },
+  { id: 'konsiderans', command: '/konsiderans', label: 'Konsiderans SK Resmi', description: 'Sisipkan Menimbang, Mengingat & Memutuskan dengan indent presisi' },
+  { id: 'tembusanYth', command: '/tembusan', label: 'Blok Tembusan Yth.', description: 'Sisipkan daftar tembusan bernomor standar dinas' },
+  { id: 'salam', command: '/salam', label: 'Salam Pembuka & Penutup', description: 'Sisipkan Assalamu’alaikum & Wassalamu’alaikum' },
+  { id: 'identitas', command: '/identitas', label: 'Blok Identitas / Rincian', description: 'Sisipkan blok rincian titik dua lurus tanpa kotak' },
   { id: 'ttd', command: '/ttd', label: 'Blok Tanda Tangan', description: 'Sisipkan pengesahan Kepala Madrasah di kolom kanan' },
   { id: 'ttdganda', command: '/ttdganda', label: 'Tanda Tangan Ganda', description: 'Sisipkan blok 2 penandatangan (kiri & kanan)' },
-  { id: 'tembusan', command: '/tembusan', label: 'Blok Tembusan', description: 'Sisipkan daftar tembusan bernomor standar dinas' },
   { id: 'lampiran', command: '/lampiran', label: 'Halaman Lampiran', description: 'Sisipkan pemisah halaman dan tajuk Lampiran resmi' },
-  { id: 'salam', command: '/salam', label: 'Salam Pembuka & Penutup', description: 'Sisipkan Assalamu’alaikum & Wassalamu’alaikum' },
   { id: 'logo', command: '/logo', label: 'Logo / Gambar', description: 'Sisipkan logo madrasah atau gambar' },
   { id: 'pagebreak', command: '/halaman', label: 'Pemisah Halaman', description: 'Pindah ke halaman baru (Page Break)' },
   { id: 'hr', command: '/garis', label: 'Garis Pembatas', description: 'Sisipkan garis horizontal pemisah' },
@@ -547,11 +587,15 @@ export function DocumentStudio({
   const [isDiffModalOpen, setIsDiffModalOpen] = useState<boolean>(false);
   const [selectedDiffKeys, setSelectedDiffKeys] = useState<string[]>([]);
 
-  // Fase B: Inline Title Rename, Streamlined Dropdowns, Bubble Menu, Slash Command & Inline Attachments
+  // Fase B + Phase 24/25: Inline Title Rename, Dropdowns, @ Mention, Slash Command, Linter, Checkpoints, Mail-Merge, QR & DOCX
   const [isRenamingTitle, setIsRenamingTitle] = useState<boolean>(false);
   const [titleDraftInput, setTitleDraftInput] = useState<string>(draft.title);
-  const [openToolMenu, setOpenToolMenu] = useState<'style' | 'align' | 'list' | 'insert' | null>(null);
-  const [bubblePos, setBubblePos] = useState<{ top: number; left: number } | null>(null);
+  const [openToolMenu, setOpenToolMenu] = useState<'style' | 'insert' | 'variables' | null>(null);
+  const [mentionState, setMentionState] = useState<MentionPopupState | null>(null);
+  const [activeLintIssue, setActiveLintIssue] = useState<{
+    issue: IndonesianLintIssue;
+    anchorEl: HTMLElement | null;
+  } | null>(null);
   const [slashState, setSlashState] = useState<{
     query: string;
     from: number;
@@ -562,11 +606,53 @@ export function DocumentStudio({
   } | null>(null);
   const [isStudioAttUploading, setIsStudioAttUploading] = useState<boolean>(false);
   const [isZoomActive, setIsZoomActive] = useState<boolean>(false);
+  const [isCheckpointModalOpen, setIsCheckpointModalOpen] = useState<boolean>(false);
+  const [checkpointLabelInput, setCheckpointLabelInput] = useState<string>('');
+  const [checkpoints, setCheckpoints] = useState<StudioRevisionCheckpoint[]>(() =>
+    listRevisionCheckpoints(draft.id)
+  );
+  const [isMailMergeModalOpen, setIsMailMergeModalOpen] = useState<boolean>(false);
+  const [selectedMergeTeacherIds, setSelectedMergeTeacherIds] = useState<string[]>(() =>
+    (state.teachers ?? []).filter((t) => t.isActive !== false).slice(0, 3).map((t) => t.id)
+  );
+  const [includeQrSeal, setIncludeQrSeal] = useState<boolean>(false);
+  const [showStampPreview, setShowStampPreview] = useState<boolean>(false);
+  const [qrSvgMarkup, setQrSvgMarkup] = useState<string>('');
+  const [assistantClassCode, setAssistantClassCode] = useState<string>(
+    () =>
+      state.settings.documentNumbering?.kindCodes?.[
+        draft.templateSnapshot.documentKind ?? 'SURAT_KELUAR'
+      ] ?? ''
+  );
+  const [isDocxBusy, setIsDocxBusy] = useState<boolean>(false);
+
   const { confirmed: numberCopied, trigger: triggerNumberCopied } = useTransientConfirm(1500);
   const studioAttachmentInputRef = useRef<HTMLInputElement | null>(null);
+  const docxImportInputRef = useRef<HTMLInputElement | null>(null);
   const slashStateRef = useRef(slashState);
   slashStateRef.current = slashState;
   const executeSlashRef = useRef<(cmdId: StudioSlashCommandItem['id']) => void>(() => {});
+
+  const variableCatalog = useMemo(() => buildSmartVariableCatalog(state), [state]);
+  const variableCatalogRef = useRef<SmartVariableCatalogItem[]>(variableCatalog);
+  variableCatalogRef.current = variableCatalog;
+
+  useEffect(() => {
+    setCheckpoints(listRevisionCheckpoints(draft.id));
+  }, [draft.id]);
+
+  const docKind = draft.templateSnapshot.documentKind ?? 'SURAT_KELUAR';
+  const letterNumberAssistant = useMemo(
+    () =>
+      buildLetterNumberAssistantPreview({
+        state,
+        kind: docKind,
+        documentDate: draft.documentDate,
+        classificationCode: assistantClassCode || undefined,
+        excludeDocumentId: draft.documentId,
+      }),
+    [state, docKind, draft.documentDate, assistantClassCode, draft.documentId]
+  );
 
   const copyableDocumentNumber = useMemo(() => {
     const existingDoc = (state.documents ?? []).find((d) => d.id === draft.documentId);
@@ -583,9 +669,46 @@ export function DocumentStudio({
     return { value: preview.suggestedNumber, isOfficial: false };
   }, [state, draft.documentId, draft.documentDate, draft.templateSnapshot.documentKind]);
 
+  useEffect(() => {
+    if (!includeQrSeal) {
+      setQrSvgMarkup('');
+      return;
+    }
+    let cancelled = false;
+    void generateVerificationQrSvg({
+      nomorSurat: copyableDocumentNumber.value,
+      tanggal: draft.documentDate,
+      perihal: draft.title,
+      nipPenandatangan: studioKopMeta.signatoryNip,
+      namaPenandatangan: studioKopMeta.signatoryName,
+      madrasah: studioKopMeta.schoolName,
+    }).then((svg) => {
+      if (!cancelled) setQrSvgMarkup(svg);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    includeQrSeal,
+    copyableDocumentNumber.value,
+    draft.documentDate,
+    draft.title,
+    studioKopMeta.signatoryNip,
+    studioKopMeta.signatoryName,
+    studioKopMeta.schoolName,
+  ]);
+
   const handleCopyDocNumber = () => {
     void copyTextSafe(copyableDocumentNumber.value).then((ok) => {
-      if (ok) triggerNumberCopied();
+      if (ok) {
+        triggerNumberCopied();
+        toast.success(
+          copyableDocumentNumber.isOfficial
+            ? 'Nomor surat resmi disalin.'
+            : 'Pratinjau nomor surat disalin.',
+          { description: copyableDocumentNumber.value }
+        );
+      }
     });
   };
 
@@ -785,36 +908,33 @@ export function DocumentStudio({
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-        blockquote: false,
-        code: false,
-        codeBlock: false,
-        strike: false,
-        link: false,
-      }),
-      TextAlign.configure({
-        types: ['heading', 'paragraph'],
-      }),
-      ExtendedTable.configure({
-        resizable: true,
-        cellMinWidth: 45,
-      }),
-      ExtendedTableRow,
-      ExtendedTableHeader,
-      ExtendedTableCell,
-      PageBreakNode,
-      DocImageNode,
-    ],
-    content: hasSavedStudio ? draft.studio!.content : initialGeneration.content,
+    extensions: createJewelRichTextExtensions({
+      getVariableItems: () => variableCatalogRef.current,
+      onMentionStateChange: setMentionState,
+      onSelectLintIssue: (issue, anchorEl) =>
+        setActiveLintIssue({ issue, anchorEl: anchorEl ?? null }),
+      extraExtensions: [
+        ExtendedTable.configure({
+          resizable: true,
+          cellMinWidth: 45,
+        }),
+        ExtendedTableRow,
+        ExtendedTableHeader,
+        ExtendedTableCell,
+        PageBreakNode,
+        DocImageNode,
+      ],
+    }),
+    content: hydrateMentionNodesInContent(
+      hasSavedStudio ? draft.studio!.content : initialGeneration.content
+    ),
     editorProps: {
       attributes: {
-        class: 's04-prosemirror',
+        class: 'jewel-rte-prosemirror s04-prosemirror',
         'aria-label': 'Editor naskah Dokumen Resmi',
         spellcheck: 'true',
       },
-      transformPastedHTML: (html: string) => sanitizePastedHtml(html),
+      transformPastedHTML: (html: string) => cleanPastedOfficialHtml(html),
       handleKeyDown: (_view, event) => {
         const currentSlash = slashStateRef.current;
         if (!currentSlash) return false;
@@ -858,6 +978,7 @@ export function DocumentStudio({
       const json = ed.getJSON() as TipTapJSONContent;
       setDocJson(json);
       setSaveError(null);
+      setActiveLintIssue(null);
       markDirty(true);
 
       // Detect Slash Command "/" at start of block or after whitespace
@@ -907,25 +1028,6 @@ export function DocumentStudio({
         return true;
       });
       setActiveHeadingIndex(matchedIdx);
-
-      // Position Floating Bubble Menu when text is highlighted
-      try {
-        const { from, to, empty } = ed.state.selection;
-        if (!empty && !ed.isActive('docImage')) {
-          const startCoords = ed.view.coordsAtPos(from);
-          const endCoords = ed.view.coordsAtPos(to);
-          const centerX = (startCoords.left + endCoords.left) / 2;
-          const topY = Math.min(startCoords.top, endCoords.top) - 48;
-          setBubblePos({
-            top: Math.max(76, topY),
-            left: Math.max(120, Math.min(centerX, window.innerWidth - 160)),
-          });
-        } else {
-          setBubblePos(null);
-        }
-      } catch {
-        setBubblePos(null);
-      }
     },
   });
 
@@ -978,6 +1080,84 @@ export function DocumentStudio({
     ]
   );
 
+  const handleInsertWorkloadBridge = useCallback(() => {
+    const workload = buildTeacherWorkloadTableNodes(state);
+    if (editor) {
+      editor.chain().focus().insertContent(workload.nodes).run();
+    } else {
+      setDocJson((prev) => ({
+        ...prev,
+        content: [...(prev.content ?? []), ...workload.nodes],
+      }));
+    }
+    onNotify?.(
+      `Tabel beban mengajar (${workload.teacherCount} guru · ${workload.totalJP} JP dari ${workload.sourceLabel}) disisipkan.`,
+      'success'
+    );
+  }, [editor, state, onNotify]);
+
+  const handleInsertKonsideransSk = useCallback(() => {
+    const nodes = buildKonsideransSkNodes({
+      schoolName: studioKopMeta.schoolName,
+      academicYear: state.settings.academicYear || '2026/2027',
+      semester: state.settings.semester || 'Ganjil',
+    });
+    if (editor) {
+      editor.chain().focus().insertContent(nodes).run();
+    } else {
+      setDocJson((prev) => ({ ...prev, content: [...(prev.content ?? []), ...nodes] }));
+    }
+    onNotify?.('Struktur Konsiderans SK (Menimbang, Mengingat, Memutuskan) disisipkan.', 'success');
+  }, [editor, studioKopMeta.schoolName, state.settings.academicYear, state.settings.semester, onNotify]);
+
+  const handleInsertEventScheduleBlock = useCallback(() => {
+    const nodes = buildEventScheduleBlockNodes({
+      dateText: formatIndonesianDate(draft.documentDate),
+    });
+    if (editor) {
+      editor.chain().focus().insertContent(nodes).run();
+    } else {
+      setDocJson((prev) => ({ ...prev, content: [...(prev.content ?? []), ...nodes] }));
+    }
+    onNotify?.('Blok rincian Hari / Tanggal / Tempat disisipkan.', 'success');
+  }, [editor, draft.documentDate, onNotify]);
+
+  const handleInsertTembusanYth = useCallback(() => {
+    const nodes = buildTembusanYthNodes();
+    if (editor) {
+      editor.chain().focus().insertContent(nodes).run();
+    } else {
+      setDocJson((prev) => ({ ...prev, content: [...(prev.content ?? []), ...nodes] }));
+    }
+    onNotify?.('Blok Tembusan Yth. berhasil disisipkan.', 'success');
+  }, [editor, onNotify]);
+
+  const handleInsertSmartVariable = useCallback(
+    (item: SmartVariableCatalogItem) => {
+      if (!editor) return;
+      if (item.insertMode === 'text' && item.textToInsert) {
+        editor.chain().focus().insertContent(`${item.textToInsert} `).run();
+      } else {
+        editor
+          .chain()
+          .focus()
+          .insertContent([
+            {
+              type: 'mention',
+              attrs: {
+                id: item.key,
+                label: `{{${item.key}}}`,
+              },
+            },
+            { type: 'text', text: ' ' },
+          ])
+          .run();
+      }
+      setOpenToolMenu(null);
+    },
+    [editor]
+  );
+
   const executeSlashCommand = useCallback(
     (cmdId: StudioSlashCommandItem['id']) => {
       const current = slashStateRef.current;
@@ -988,6 +1168,14 @@ export function DocumentStudio({
       setSlashState(null);
       if (cmdId === 'table') {
         editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+      } else if (cmdId === 'jadwal') {
+        handleInsertEventScheduleBlock();
+      } else if (cmdId === 'beban') {
+        handleInsertWorkloadBridge();
+      } else if (cmdId === 'konsiderans') {
+        handleInsertKonsideransSk();
+      } else if (cmdId === 'tembusanYth') {
+        handleInsertTembusanYth();
       } else if (cmdId === 'logo') {
         setImageError(null);
         setIsImageModalOpen(true);
@@ -1010,7 +1198,14 @@ export function DocumentStudio({
         handleInsertTataNaskahSnippet(cmdId);
       }
     },
-    [editor, handleInsertTataNaskahSnippet]
+    [
+      editor,
+      handleInsertEventScheduleBlock,
+      handleInsertWorkloadBridge,
+      handleInsertKonsideransSk,
+      handleInsertTembusanYth,
+      handleInsertTataNaskahSnippet,
+    ]
   );
 
   executeSlashRef.current = executeSlashCommand;
@@ -1044,8 +1239,20 @@ export function DocumentStudio({
     return () => ro.disconnect();
   }, [pageSettings.paperSize, pageSettings.orientation, docJson, drawerOpen, outlineOpen, isCanvasMaximized, zoomMode]);
 
-  const textStats = useMemo(() => extractPlainTextAndTokens(docJson), [docJson]);
-  const docOutline = useMemo(() => extractDocumentOutline(docJson), [docJson]);
+  const canonicalDocJson = useMemo(
+    () => normalizeStudioContentForPersistence(docJson),
+    [docJson]
+  );
+  const textStats = useMemo(() => extractPlainTextAndTokens(canonicalDocJson), [canonicalDocJson]);
+  const docOutline = useMemo(() => extractDocumentOutline(canonicalDocJson), [canonicalDocJson]);
+  const hasRecipientMergeVars = useMemo(
+    () => containsRecipientVariables(docJson),
+    [docJson]
+  );
+  const lintIssues = useMemo(() => {
+    if (!editor) return [];
+    return findIndonesianLintIssues(editor.state.doc);
+  }, [editor, docJson]);
   const { wordCount, charCount } = useMemo(() => {
     const trimmed = textStats.plainText.trim();
     return {
@@ -1060,12 +1267,12 @@ export function DocumentStudio({
   const authenticityReport = useMemo(
     () =>
       evaluateTataNaskahAuthenticity({
-        content: docJson,
+        content: canonicalDocJson,
         includeKopSurat: studioKopMeta.includeKop,
         draft,
         signatoryName: studioKopMeta.signatoryName,
       }),
-    [docJson, studioKopMeta.includeKop, studioKopMeta.signatoryName, draft]
+    [canonicalDocJson, studioKopMeta.includeKop, studioKopMeta.signatoryName, draft]
   );
 
   const paperDims = useMemo(
@@ -1093,6 +1300,142 @@ export function DocumentStudio({
     markDirty(true);
   };
 
+  const handleFixAllLint = useCallback(() => {
+    if (!editor) return;
+    const issues = findIndonesianLintIssues(editor.state.doc);
+    if (issues.length === 0) return;
+    let tr = editor.state.tr;
+    for (const issue of [...issues].sort((a, b) => b.from - a.from)) {
+      tr = tr.insertText(issue.suggestion, issue.from, issue.to);
+    }
+    editor.view.dispatch(tr);
+    setActiveLintIssue(null);
+    onNotify?.(`${issues.length} kata tidak baku / spasi ganda dirapikan.`, 'success');
+  }, [editor, onNotify]);
+
+  const handleImportDocxFile = async (file: File | null) => {
+    if (!file || !editor) return;
+    setIsDocxBusy(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const imported = await importDocxArrayBufferToCleanHtml(buf);
+      editor.chain().focus().setContent(imported.html).run();
+      markDirty(true);
+      onNotify?.(`Berkas Word "${file.name}" berhasil diimpor ke badan surat.`, 'success');
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'Gagal mengimpor file .docx.', 'error');
+    } finally {
+      setIsDocxBusy(false);
+    }
+  };
+
+  const handleExportOfficialDocx = async (recipientOverride?: (typeof state.teachers)[number] | null) => {
+    setIsDocxBusy(true);
+    try {
+      const bytes = await exportOfficialLetterToDocxBytes({
+        state,
+        title: draft.title,
+        documentNumber: copyableDocumentNumber.isOfficial
+          ? copyableDocumentNumber.value
+          : undefined,
+        documentDate: draft.documentDate,
+        includeKopSurat: studioKopMeta.includeKop,
+        content: canonicalDocJson,
+        pageSettings,
+        recipientTeacher: recipientOverride ?? null,
+      });
+      const suffix = recipientOverride ? `_${recipientOverride.name.replace(/\s+/g, '_')}` : '';
+      const fileName = `${draft.title.replace(/[/\\:*?"<>|]/g, '_')}${suffix}.docx`;
+      const blob = new Blob([bytes.buffer as ArrayBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      onNotify?.(`Dokumen resmi "${fileName}" berhasil diunduh (.docx).`, 'success');
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'Gagal mengekspor berkas .docx.', 'error');
+    } finally {
+      setIsDocxBusy(false);
+    }
+  };
+
+  const handleSaveCheckpoint = () => {
+    const next = saveRevisionCheckpoint({
+      draftId: draft.id,
+      label: checkpointLabelInput,
+      content: canonicalDocJson,
+      wordCount,
+    });
+    setCheckpoints(next);
+    setCheckpointLabelInput('');
+    onNotify?.('Checkpoint revisi lokal tersimpan aman.', 'success');
+  };
+
+  const handleRestoreCheckpoint = (cp: StudioRevisionCheckpoint) => {
+    const hydrated = hydrateMentionNodesInContent(cp.content);
+    if (editor) {
+      editor.chain().focus().setContent(hydrated).run();
+    }
+    setDocJson(hydrated);
+    markDirty(true);
+    setIsCheckpointModalOpen(false);
+    onNotify?.(`Naskah dipulihkan ke "${cp.label}".`, 'info');
+  };
+
+  const handleJumpToSection = (section: 'kop' | 'pembuka' | 'isi' | 'penutup' | 'ttd') => {
+    if (section === 'kop') {
+      viewportRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (!editor) return;
+    if (section === 'pembuka') {
+      editor.chain().focus('start').scrollIntoView().run();
+      return;
+    }
+    if (section === 'isi') {
+      let targetPos: number | null = null;
+      editor.state.doc.descendants((node, pos) => {
+        if (targetPos !== null) return false;
+        if (node.type.name === 'table' || node.type.name === 'heading') {
+          if (node.attrs?.tableLayout !== 'signature' && node.attrs?.tableLayout !== 'letter_header') {
+            targetPos = pos + 1;
+            return false;
+          }
+        }
+        return true;
+      });
+      editor.chain().focus(targetPos ?? 'start').scrollIntoView().run();
+      return;
+    }
+    if (section === 'penutup') {
+      let targetPos: number | null = null;
+      editor.state.doc.descendants((node, pos) => {
+        const txt = node.textContent.toLowerCase();
+        if (txt.includes('demikian') || txt.includes('tembusan') || txt.includes('wassalamu')) {
+          targetPos = pos + 1;
+        }
+        return true;
+      });
+      editor.chain().focus(targetPos ?? 'end').scrollIntoView().run();
+      return;
+    }
+    // ttd
+    let sigPos: number | null = null;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'table' && node.attrs?.tableLayout === 'signature') {
+        sigPos = pos + 1;
+      }
+      return true;
+    });
+    editor.chain().focus(sigPos ?? 'end').scrollIntoView().run();
+  };
+
   const handleSaveStudio = useCallback(
     async (overrideOptions?: {
       overrideContent?: TipTapJSONContent;
@@ -1110,9 +1453,10 @@ export function DocumentStudio({
         return;
       }
 
-      const latestJson =
+      const rawLatest =
         overrideOptions?.overrideContent ??
         (editor ? (editor.getJSON() as TipTapJSONContent) : docJson);
+      const latestJson = normalizeStudioContentForPersistence(rawLatest);
 
       const contentCheck = validateTipTapContent(latestJson);
       if (!contentCheck.valid) {
@@ -1147,7 +1491,6 @@ export function DocumentStudio({
 
         if (!isMountedRef.current) return;
 
-        setDocJson(latestJson);
         setLastSavedAt(now);
 
         // Hanya bersihkan dirty flag jika tidak ada ketikan baru selama proses write async
@@ -1160,7 +1503,7 @@ export function DocumentStudio({
 
         if (!isAuto) {
           onNotify?.(
-            `Naskah draft (${saved.documentRecord.id}) berhasil disimpan ke penyimpanan lokal.`,
+            `Naskah draft (${saved.documentRecord.id}) berhasil disimpan ke database Neon.`,
             'success'
           );
         }
@@ -1169,7 +1512,7 @@ export function DocumentStudio({
         const msg =
           error instanceof Error
             ? error.message
-            : 'Gagal menyimpan naskah Editor Naskah ke penyimpanan lokal.';
+            : 'Gagal menyimpan naskah Editor Naskah ke database Neon.';
         setSaveError(msg);
         setSaveMode('error');
         if (!isAuto) {
@@ -1477,7 +1820,7 @@ export function DocumentStudio({
             data-tooltip="Kembali ke Pusat Persuratan & Arsip"
             data-tooltip-pos="bottom"
           >
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>Arsip</span>
           </button>
 
@@ -1509,15 +1852,15 @@ export function DocumentStudio({
                 title="Klik untuk mengubah judul dokumen"
               >
                 <h1 className="s04-doc-title">{draft.title}</h1>
-                <Pencil size={12} className="s04-title-edit-icon" aria-hidden="true" />
+                <Pencil size={12} strokeWidth={1.5} className="s04-title-edit-icon" aria-hidden="true" />
               </button>
             )}
             <div className="s04-meta-line s5-tnum">
-              <span className="s04-meta-code">{draft.templateSnapshot.code}</span>
-              <span aria-hidden="true">·</span>
-              <span>{draft.templateSnapshot.name}</span>
-              <span aria-hidden="true">·</span>
-              <span>
+              <span className="s5-telemetry-pill is-tone-neutral">
+                <span className="s04-meta-code">{draft.templateSnapshot.code}</span>
+                <span>{draft.templateSnapshot.name}</span>
+              </span>
+              <span className={`s5-telemetry-pill ${copyableDocumentNumber.isOfficial ? 'is-tone-emerald' : 'is-tone-neutral'}`}>
                 {copyableDocumentNumber.isOfficial
                   ? copyableDocumentNumber.value
                   : 'Draft Belum Bernomor'}
@@ -1528,26 +1871,22 @@ export function DocumentStudio({
                 onClick={handleCopyDocNumber}
                 title={`Salin ${copyableDocumentNumber.isOfficial ? 'nomor surat' : 'pratinjau nomor surat'}: ${copyableDocumentNumber.value}`}
                 aria-label={numberCopied ? 'Nomor surat tersalin' : 'Salin nomor surat'}
+                aria-live="polite"
               >
                 {numberCopied ? (
-                  <>
-                    <Check size={11} aria-hidden="true" />
-                    <span>Tersalin</span>
-                  </>
+                  <span>✓ Tersalin</span>
                 ) : (
                   <>
-                    <Copy size={11} aria-hidden="true" />
+                    <Copy size={11} strokeWidth={1.5} aria-hidden="true" />
                     <span>Salin Nomor</span>
                   </>
                 )}
               </button>
               {isDemoSnapshot && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="s04-meta-demo" title="Draft ini memuat snapshot dari mode dataset demo">
-                    Dataset Demo
-                  </span>
-                </>
+                <span className="s5-telemetry-pill is-tone-amber" title="Draft ini memuat snapshot dari mode dataset demo">
+                  <span className="s5-telemetry-dot" aria-hidden="true" />
+                  <span className="s04-meta-demo">Dataset Demo</span>
+                </span>
               )}
             </div>
           </div>
@@ -1573,13 +1912,13 @@ export function DocumentStudio({
             aria-live="polite"
           >
             {saveMode === 'dirty' || saveMode === 'error' ? (
-              <AlertTriangle size={13} aria-hidden="true" />
+              <AlertTriangle size={13} strokeWidth={1.5} aria-hidden="true" />
             ) : saveMode === 'saving' || saveMode === 'autosaving' ? (
-              <Clock size={13} aria-hidden="true" />
+              <Clock size={13} strokeWidth={1.5} aria-hidden="true" />
             ) : saveMode === 'saved_auto' || saveMode === 'saved_manual' || lastSavedAt ? (
-              <CheckCircle2 size={13} aria-hidden="true" />
+              <CheckCircle2 size={13} strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <Info size={13} aria-hidden="true" />
+              <Info size={13} strokeWidth={1.5} aria-hidden="true" />
             )}
             <span>{statusBadgeText}</span>
           </span>
@@ -1596,7 +1935,7 @@ export function DocumentStudio({
             }
             data-tooltip-pos="bottom"
           >
-            <Clock size={12} aria-hidden="true" />
+            <Clock size={12} strokeWidth={1.5} aria-hidden="true" />
             <span>{autosaveEnabled ? 'Autosave' : 'Manual'}</span>
           </button>
 
@@ -1614,9 +1953,9 @@ export function DocumentStudio({
             onClick={() => toggleFocusMode()}
           >
             {isFocusMode ? (
-              <Minimize2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <Minimize2 size={14} strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <Maximize2 size={14} strokeWidth={1.5} aria-hidden="true" />
             )}
             <span className="sr-only">{isFocusMode ? 'Keluar Fokus' : 'Mode Fokus'}</span>
           </button>
@@ -1628,7 +1967,7 @@ export function DocumentStudio({
               disabled={isSaving}
               onClick={() => void handleOpenExpressFinalize()}
             >
-              <FileCheck2 size={14} aria-hidden="true" />
+              <FileCheck2 size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Sahkan &amp; Terbitkan</span>
             </button>
           ) : null}
@@ -1705,42 +2044,29 @@ export function DocumentStudio({
         </div>
       )}
 
-      {/* Sticky Streamlined Capsule Toolbar + Contextual Table Sub-Bar */}
+      {/* Sticky Streamlined Capsule Toolbar (JewelRichTextToolbar) + Contextual Table Sub-Bar */}
       <div className="s04-toolbar-stack">
-        <div
+        <input
+          ref={docxImportInputRef}
+          type="file"
+          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          style={{ display: 'none' }}
+          aria-label="Impor file Microsoft Word (.docx) ke badan surat"
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            e.target.value = '';
+            void handleImportDocxFile(file);
+          }}
+        />
+        <JewelRichTextToolbar
+          editor={editor}
           className="s04-toolbar-wrap s04-capsule-toolbar"
-          role="toolbar"
-          data-studio-toolbar-mode="capsule"
-          aria-label="Toolbar pemformatan naskah dokumen"
-        >
-          <div className="s04-toolbar-groups" data-s04-tool-menu="true">
-            {/* Undo / Redo */}
-            <div className="s04-tool-group">
-              <button
-                type="button"
-                className="s04-tool-btn"
-                aria-label="Urungkan (Undo)"
-                data-tooltip="Urungkan (Ctrl+Z)"
-                disabled={!editor?.can().undo()}
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor?.chain().focus().undo().run()}
-              >
-                <Undo2 size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="s04-tool-btn"
-                aria-label="Ulangi (Redo)"
-                data-tooltip="Ulangi (Ctrl+Y)"
-                disabled={!editor?.can().redo()}
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor?.chain().focus().redo().run()}
-              >
-                <Redo2 size={14} aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Gaya Teks Dropdown */}
+          toolbarMode="capsule"
+          dataStudioToolbarMode="capsule"
+          ariaLabel="Toolbar pemformatan naskah dokumen"
+          isZenMode={isFocusMode}
+          onToggleZenMode={() => toggleFocusMode()}
+          beforeFormatSlot={
             <div className="s04-tool-group s04-dropdown-anchor">
               <button
                 type="button"
@@ -1834,396 +2160,376 @@ export function DocumentStudio({
                 </div>
               )}
             </div>
+          }
+          afterFormatSlot={
+            <>
+              {/* Smart Variable Picker (@ Variabel) */}
+              <div className="s04-tool-group s04-dropdown-anchor">
+                <button
+                  type="button"
+                  className={`s04-tool-btn ${openToolMenu === 'variables' ? 'is-active' : ''}`}
+                  aria-haspopup="menu"
+                  aria-expanded={openToolMenu === 'variables'}
+                  data-tooltip="Sisipkan variabel pintar (@) atau data Guru & Kelas"
+                  onMouseDown={preserveFocusMouseDown}
+                  onClick={() => setOpenToolMenu((prev) => (prev === 'variables' ? null : 'variables'))}
+                >
+                  <AtSign size={13} aria-hidden="true" />
+                  <span>Variabel</span>
+                  <ChevronDown size={12} aria-hidden="true" />
+                </button>
 
-            {/* Essential Inline Styling: B / I / U */}
-            <div className="s04-tool-group">
-              <button
-                type="button"
-                className="s04-tool-btn"
-                aria-label="Tebal (Bold)"
-                aria-pressed={editor?.isActive('bold') ?? false}
-                data-tooltip="Tebal (Ctrl+B)"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor?.chain().focus().toggleBold().run()}
-              >
-                <Bold size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="s04-tool-btn"
-                aria-label="Miring (Italic)"
-                aria-pressed={editor?.isActive('italic') ?? false}
-                data-tooltip="Miring (Ctrl+I)"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor?.chain().focus().toggleItalic().run()}
-              >
-                <Italic size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="s04-tool-btn"
-                aria-label="Garis Bawah (Underline)"
-                aria-pressed={editor?.isActive('underline') ?? false}
-                data-tooltip="Garis Bawah (Ctrl+U)"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor?.chain().focus().toggleUnderline().run()}
-              >
-                <UnderlineIcon size={14} aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Alignment Dropdown */}
-            <div className="s04-tool-group s04-dropdown-anchor">
-              <button
-                type="button"
-                className={`s04-tool-btn ${openToolMenu === 'align' ? 'is-active' : ''}`}
-                aria-label="Perataan Paragraf"
-                aria-haspopup="menu"
-                aria-expanded={openToolMenu === 'align'}
-                data-tooltip="Perataan teks"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => setOpenToolMenu((prev) => (prev === 'align' ? null : 'align'))}
-              >
-                {editor?.isActive({ textAlign: 'center' }) ? (
-                  <AlignCenter size={14} aria-hidden="true" />
-                ) : editor?.isActive({ textAlign: 'right' }) ? (
-                  <AlignRight size={14} aria-hidden="true" />
-                ) : editor?.isActive({ textAlign: 'justify' }) ? (
-                  <AlignJustify size={14} aria-hidden="true" />
-                ) : (
-                  <AlignLeft size={14} aria-hidden="true" />
+                {openToolMenu === 'variables' && (
+                  <div
+                    className="s04-tool-popover is-wide"
+                    role="menu"
+                    aria-label="Sisipkan variabel pintar dan data master"
+                    style={{ maxHeight: '320px', overflowY: 'auto' }}
+                  >
+                    {variableCatalog.slice(0, 18).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        className="s04-popover-item"
+                        onMouseDown={preserveFocusMouseDown}
+                        onClick={() => handleInsertSmartVariable(item)}
+                      >
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', fontWeight: 700, color: '#064e3b' }}>
+                          {item.label}
+                        </span>
+                        <kbd>{item.category === 'penerima' ? 'Merge' : item.category}</kbd>
+                      </button>
+                    ))}
+                  </div>
                 )}
-                <ChevronDown size={11} aria-hidden="true" />
-              </button>
-              {openToolMenu === 'align' && (
-                <div className="s04-tool-popover" role="menu" aria-label="Pilih perataan teks">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().setTextAlign('left').run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <AlignLeft size={13} aria-hidden="true" />
-                    <span>Rata Kiri</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().setTextAlign('center').run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <AlignCenter size={13} aria-hidden="true" />
-                    <span>Rata Tengah</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().setTextAlign('right').run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <AlignRight size={13} aria-hidden="true" />
-                    <span>Rata Kanan</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().setTextAlign('justify').run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <AlignJustify size={13} aria-hidden="true" />
-                    <span>Rata Kiri-Kanan</span>
-                  </button>
-                </div>
-              )}
-            </div>
+              </div>
 
-            {/* Daftar Dropdown */}
-            <div className="s04-tool-group s04-dropdown-anchor">
+              <div className="s04-tool-group s04-dropdown-anchor">
+                <button
+                  type="button"
+                  className={`s04-tool-btn s04-insert-trigger ${openToolMenu === 'insert' ? 'is-active' : ''}`}
+                  aria-haspopup="menu"
+                  aria-expanded={openToolMenu === 'insert'}
+                  data-tooltip="Sisipkan Blok, Tabel Beban Guru, Konsiderans SK, atau Logo/Gambar (ketik /)"
+                  onMouseDown={preserveFocusMouseDown}
+                  onClick={() => setOpenToolMenu((prev) => (prev === 'insert' ? null : 'insert'))}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  <span>Sisipkan</span>
+                  <ChevronDown size={12} aria-hidden="true" />
+                </button>
+
+                {openToolMenu === 'insert' && (
+                  <div className="s04-tool-popover is-wide" role="menu" aria-label="Sisipkan elemen dokumen">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertWorkloadBridge();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <Users size={14} aria-hidden="true" />
+                      <span>Tabel Beban Mengajar Guru</span>
+                      <kbd>/beban</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertKonsideransSk();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <BookOpen size={14} aria-hidden="true" />
+                      <span>Konsiderans SK (Menimbang/Mengingat)</span>
+                      <kbd>/konsiderans</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertEventScheduleBlock();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <Clock size={14} aria-hidden="true" />
+                      <span>Blok Hari/Tanggal/Tempat</span>
+                      <kbd>/jadwal</kbd>
+                    </button>
+                    <hr className="s04-popover-divider" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <Table2 size={14} aria-hidden="true" />
+                      <span>Tabel 3×3</span>
+                      <kbd>/tabel</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        setImageError(null);
+                        setIsImageModalOpen(true);
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <ImagePlus size={14} aria-hidden="true" />
+                      <span>Logo/Gambar</span>
+                      <kbd>/logo</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        editor?.chain().focus().insertPageBreak().run();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <SplitSquareHorizontal size={14} aria-hidden="true" />
+                      <span>Page Break</span>
+                      <kbd>/halaman</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        editor?.chain().focus().setHorizontalRule().run();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <Minus size={14} aria-hidden="true" />
+                      <span>Garis Pembatas</span>
+                      <kbd>/garis</kbd>
+                    </button>
+                    <hr className="s04-popover-divider" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertTataNaskahSnippet('identitas');
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <TableProperties size={14} aria-hidden="true" />
+                      <span>Blok Identitas / Rincian</span>
+                      <kbd>/identitas</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertTataNaskahSnippet('salam');
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <FileText size={14} aria-hidden="true" />
+                      <span>Salam Pembuka &amp; Penutup</span>
+                      <kbd>/salam</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertTataNaskahSnippet('ttd');
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      <span>Blok Tanda Tangan</span>
+                      <kbd>/ttd</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertTataNaskahSnippet('ttdganda');
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      <span>Tanda Tangan Ganda</span>
+                      <kbd>/ttdganda</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertTembusanYth();
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <ListOrdered size={14} aria-hidden="true" />
+                      <span>Blok Tembusan Yth.</span>
+                      <kbd>/tembusan</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s04-popover-item"
+                      onMouseDown={preserveFocusMouseDown}
+                      onClick={() => {
+                        handleInsertTataNaskahSnippet('lampiran');
+                        setOpenToolMenu(null);
+                      }}
+                    >
+                      <SplitSquareHorizontal size={14} aria-hidden="true" />
+                      <span>Halaman Lampiran</span>
+                      <kbd>/lampiran</kbd>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <span
+                className="s04-slash-hint"
+                tabIndex={0}
+                data-tooltip="Ketik / untuk sisip cepat elemen surat"
+                data-tooltip-pos="bottom"
+              >
+                <kbd className="p5-kbd-badge">
+                  <Slash size={10} aria-hidden="true" />
+                </kbd>
+                <span className="sr-only">Ketik / untuk sisip cepat</span>
+              </span>
+            </>
+          }
+          rightSlot={
+            <div className="s04-panel-toggles">
               <button
                 type="button"
-                className={`s04-tool-btn ${openToolMenu === 'list' ? 'is-active' : ''}`}
-                aria-label="Daftar Poin dan Bernomor"
-                aria-haspopup="menu"
-                aria-expanded={openToolMenu === 'list'}
-                data-tooltip="Daftar poin / bernomor"
+                className="s04-tool-btn"
+                disabled={isDocxBusy}
                 onMouseDown={preserveFocusMouseDown}
-                onClick={() => setOpenToolMenu((prev) => (prev === 'list' ? null : 'list'))}
+                onClick={() => docxImportInputRef.current?.click()}
+                data-tooltip="Impor isi naskah dari berkas Microsoft Word (.docx)"
+                data-tooltip-pos="bottom"
               >
-                <ListOrdered size={14} aria-hidden="true" />
-                <ChevronDown size={11} aria-hidden="true" />
+                <FileUp size={13} aria-hidden="true" />
+                <span>Impor .docx</span>
               </button>
-              {openToolMenu === 'list' && (
-                <div className="s04-tool-popover" role="menu" aria-label="Pilih jenis daftar">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().toggleBulletList().run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <List size={13} aria-hidden="true" />
-                    <span>Daftar Poin</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().toggleOrderedList().run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <ListOrdered size={13} aria-hidden="true" />
-                    <span>Daftar Bernomor</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* + Sisipkan Dropdown (Tabel, Logo/Gambar, Page Break, Garis) */}
-            <div className="s04-tool-group s04-dropdown-anchor">
               <button
                 type="button"
-                className={`s04-tool-btn s04-insert-trigger ${openToolMenu === 'insert' ? 'is-active' : ''}`}
-                aria-haspopup="menu"
-                aria-expanded={openToolMenu === 'insert'}
-                data-tooltip="Sisipkan Tabel, Logo/Gambar, Page Break, atau Garis (ketik /)"
+                className="s04-tool-btn"
+                disabled={isDocxBusy}
                 onMouseDown={preserveFocusMouseDown}
-                onClick={() => setOpenToolMenu((prev) => (prev === 'insert' ? null : 'insert'))}
+                onClick={() => void handleExportOfficialDocx(null)}
+                data-tooltip="Unduh surat resmi lengkap dalam format .docx"
+                data-tooltip-pos="bottom"
               >
-                <Plus size={14} aria-hidden="true" />
-                <span>Sisipkan</span>
-                <ChevronDown size={12} aria-hidden="true" />
+                <Download size={13} aria-hidden="true" />
+                <span>Unduh .docx</span>
+              </button>
+              <button
+                type="button"
+                className={`s04-panel-toggle-btn ${checkpoints.length > 0 ? 'is-active' : ''}`}
+                aria-label={`Riwayat Revisi Lokal (${checkpoints.length})`}
+                data-tooltip={`Riwayat Revisi Lokal (${checkpoints.length})`}
+                data-tooltip-pos="bottom"
+                onClick={() => setIsCheckpointModalOpen(true)}
+              >
+                <History size={15} strokeWidth={1.75} aria-hidden="true" />
+                {checkpoints.length > 0 && (
+                  <span className="s04-panel-badge s5-tnum" aria-hidden="true">
+                    {checkpoints.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className={`s04-panel-toggle-btn ${outlineOpen ? 'is-active' : ''}`}
+                aria-expanded={outlineOpen}
+                aria-label={
+                  outlineOpen
+                    ? `Sembunyikan Struktur Naskah (${docOutline.headings.length} bagian)`
+                    : `Tampilkan Struktur Naskah (${docOutline.headings.length} bagian)`
+                }
+                data-tooltip={
+                  outlineOpen
+                    ? `Sembunyikan struktur (${docOutline.headings.length})`
+                    : `Tampilkan struktur (${docOutline.headings.length})`
+                }
+                data-tooltip-pos="left"
+                onClick={() => setOutlineOpen((prev) => !prev)}
+              >
+                {outlineOpen ? (
+                  <PanelLeftClose size={15} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <PanelLeftOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                {docOutline.headings.length > 0 && (
+                  <span className="s04-panel-badge s5-tnum" aria-hidden="true">
+                    {docOutline.headings.length}
+                  </span>
+                )}
               </button>
 
-              {openToolMenu === 'insert' && (
-                <div className="s04-tool-popover is-wide" role="menu" aria-label="Sisipkan elemen dokumen">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <Table2 size={14} aria-hidden="true" />
-                    <span>Tabel 3×3</span>
-                    <kbd>/tabel</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      setImageError(null);
-                      setIsImageModalOpen(true);
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <ImagePlus size={14} aria-hidden="true" />
-                    <span>Logo/Gambar</span>
-                    <kbd>/logo</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().insertPageBreak().run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <SplitSquareHorizontal size={14} aria-hidden="true" />
-                    <span>Page Break</span>
-                    <kbd>/halaman</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      editor?.chain().focus().setHorizontalRule().run();
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <Minus size={14} aria-hidden="true" />
-                    <span>Garis Pembatas</span>
-                    <kbd>/garis</kbd>
-                  </button>
-                  <hr className="s04-popover-divider" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      handleInsertTataNaskahSnippet('identitas');
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <TableProperties size={14} aria-hidden="true" />
-                    <span>Blok Identitas / Rincian</span>
-                    <kbd>/identitas</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      handleInsertTataNaskahSnippet('salam');
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <FileText size={14} aria-hidden="true" />
-                    <span>Salam Pembuka &amp; Penutup</span>
-                    <kbd>/salam</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      handleInsertTataNaskahSnippet('ttd');
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <ShieldCheck size={14} aria-hidden="true" />
-                    <span>Blok Tanda Tangan</span>
-                    <kbd>/ttd</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      handleInsertTataNaskahSnippet('ttdganda');
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <ShieldCheck size={14} aria-hidden="true" />
-                    <span>Tanda Tangan Ganda</span>
-                    <kbd>/ttdganda</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      handleInsertTataNaskahSnippet('tembusan');
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <ListOrdered size={14} aria-hidden="true" />
-                    <span>Blok Tembusan</span>
-                    <kbd>/tembusan</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="s04-popover-item"
-                    onMouseDown={preserveFocusMouseDown}
-                    onClick={() => {
-                      handleInsertTataNaskahSnippet('lampiran');
-                      setOpenToolMenu(null);
-                    }}
-                  >
-                    <SplitSquareHorizontal size={14} aria-hidden="true" />
-                    <span>Halaman Lampiran</span>
-                    <kbd>/lampiran</kbd>
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                className={`s04-panel-toggle-btn ${drawerOpen ? 'is-active' : ''}`}
+                aria-expanded={drawerOpen}
+                aria-label={drawerOpen ? 'Tutup Properti & Kertas' : 'Buka Properti & Kertas'}
+                data-tooltip={drawerOpen ? 'Tutup properti & kertas' : 'Properti & kertas'}
+                data-tooltip-pos="left"
+                onClick={() => setDrawerOpen((prev) => !prev)}
+              >
+                {drawerOpen ? (
+                  <PanelRightClose size={15} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <PanelRightOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
             </div>
+          }
+        />
 
-            <span
-              className="s04-slash-hint"
-              tabIndex={0}
-              data-tooltip="Ketik / untuk sisip cepat elemen surat"
-              data-tooltip-pos="bottom"
-            >
-              <kbd className="p5-kbd-badge">
-                <Slash size={10} aria-hidden="true" />
-              </kbd>
-              <span className="sr-only">Ketik / untuk sisip cepat</span>
-            </span>
-          </div>
-
-          <div className="s04-panel-toggles">
-            <button
-              type="button"
-              className={`s04-panel-toggle-btn ${outlineOpen ? 'is-active' : ''}`}
-              aria-expanded={outlineOpen}
-              aria-label={
-                outlineOpen
-                  ? `Sembunyikan Struktur Naskah (${docOutline.headings.length} bagian)`
-                  : `Tampilkan Struktur Naskah (${docOutline.headings.length} bagian)`
-              }
-              data-tooltip={
-                outlineOpen
-                  ? `Sembunyikan struktur (${docOutline.headings.length})`
-                  : `Tampilkan struktur (${docOutline.headings.length})`
-              }
-              data-tooltip-pos="left"
-              onClick={() => setOutlineOpen((prev) => !prev)}
-            >
-              {outlineOpen ? (
-                <PanelLeftClose size={15} strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <PanelLeftOpen size={15} strokeWidth={1.75} aria-hidden="true" />
-              )}
-              {docOutline.headings.length > 0 && (
-                <span className="s04-panel-badge s5-tnum" aria-hidden="true">
-                  {docOutline.headings.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className={`s04-panel-toggle-btn ${drawerOpen ? 'is-active' : ''}`}
-              aria-expanded={drawerOpen}
-              aria-label={drawerOpen ? 'Tutup Properti & Kertas' : 'Buka Properti & Kertas'}
-              data-tooltip={drawerOpen ? 'Tutup properti & kertas' : 'Properti & kertas'}
-              data-tooltip-pos="left"
-              onClick={() => setDrawerOpen((prev) => !prev)}
-            >
-              {drawerOpen ? (
-                <PanelRightClose size={15} strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <PanelRightOpen size={15} strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
+        {/* Thin Bottom-Style Telemetry Status Bar (Words, Chars, A4/F4 Fit Status, & Indonesian Linter) */}
+        <JewelEditorStatusBar
+          editor={editor}
+          docJson={canonicalDocJson}
+          pageSettings={pageSettings}
+          measuredPages={estimatedPages}
+          lintIssues={lintIssues}
+          onFixAllLint={handleFixAllLint}
+          onSelectLintIssue={(issue) => {
+            if (!editor) return;
+            editor.chain().focus().setTextSelection({ from: issue.from, to: issue.to }).run();
+            const domEl = editor.view.dom.querySelector(
+              `[data-lint-id="${issue.id}"]`,
+            ) as HTMLElement | null;
+            setActiveLintIssue({ issue, anchorEl: domEl });
+          }}
+        />
 
         {/* Contextual Table Sub-Bar — appears ONLY when cursor is inside a table */}
         {isInsideTable && (
@@ -2349,6 +2655,22 @@ export function DocumentStudio({
             <span className="s04-table-sep" aria-hidden="true" />
             <button
               type="button"
+              className="s04-tool-btn"
+              aria-label="Hitung Jumlah dan Total Baris Tabel"
+              data-tooltip="Sisipkan / perbarui baris Jumlah & Total angka otomatis"
+              data-tooltip-pos="bottom"
+              onMouseDown={preserveFocusMouseDown}
+              onClick={() => {
+                const res = upsertTableAutoTotalRow(editor);
+                onNotify?.(res.message, res.ok ? 'success' : 'warning');
+              }}
+            >
+              <Calculator size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Jumlah/Total</span>
+            </button>
+            <span className="s04-table-sep" aria-hidden="true" />
+            <button
+              type="button"
               className="s04-tool-btn is-icon-only is-danger"
               aria-label="Hapus Baris Tabel"
               data-tooltip="Hapus baris aktif"
@@ -2463,6 +2785,41 @@ export function DocumentStudio({
           ref={viewportRef}
           className={`s04-canvas-viewport ${isCanvasMaximized ? 'is-maximized' : ''}`}
         >
+          {/* Responsive Section Outline Navigation Pills + Mail-Merge Trigger */}
+          <div className="s04-section-nav-strip">
+            <nav className="s04-section-pills" aria-label="Navigasi bagian surat">
+              {(
+                [
+                  ['kop', 'Kop'],
+                  ['pembuka', 'Pembuka'],
+                  ['isi', 'Isi / Tabel'],
+                  ['penutup', 'Penutup'],
+                  ['ttd', 'TTD'],
+                ] as const
+              ).map(([secKey, label]) => (
+                <button
+                  key={secKey}
+                  type="button"
+                  className="s04-section-pill-btn"
+                  onClick={() => handleJumpToSection(secKey)}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+
+            {hasRecipientMergeVars && (
+              <button
+                type="button"
+                className="s04-mailmerge-trigger"
+                onClick={() => setIsMailMergeModalOpen(true)}
+              >
+                <Users size={13} aria-hidden="true" />
+                <span>Pratinjau Surat Massal ({selectedMergeTeacherIds.length} Guru)</span>
+              </button>
+            )}
+          </div>
+
           <div className="s04-canvas-meta-bar s5-tnum">
             <span>
               <strong>{PAPER_DIMENSIONS_MM[pageSettings.paperSize].label}</strong> ·{' '}
@@ -2557,11 +2914,47 @@ export function DocumentStudio({
                 </div>
               )}
 
-              {editor ? (
-                <EditorContent editor={editor} />
-              ) : (
-                <div className="s04-prosemirror" aria-label="Pratinjau naskah awal editor">
-                  {renderStaticPreviewNodes(docJson.content)}
+              <JewelRichTextEditor
+                editor={editor}
+                showToolbar={false}
+                showBubbleMenu={true}
+                showStatusBar={false}
+                variant="paper-body"
+                ariaLabel="Pratinjau naskah awal editor"
+                mentionState={mentionState}
+                onCloseMention={() => setMentionState(null)}
+                activeLintIssue={activeLintIssue}
+                onCloseLintPopover={() => setActiveLintIssue(null)}
+                ssrFallback={renderStaticPreviewNodes(canonicalDocJson.content)}
+              />
+
+              {/* Optional Verification QR Seal & Digital Madrasah Stamp Preview */}
+              {(includeQrSeal || showStampPreview) && (
+                <div className="s04-paper-seal-band" aria-label="Segel Verifikasi QR dan Pratinjau Stempel">
+                  {includeQrSeal && qrSvgMarkup && (
+                    <div className="s04-qr-seal-box">
+                      <img
+                        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvgMarkup)}`}
+                        alt={`QR Verifikasi ${copyableDocumentNumber.value}`}
+                        className="s04-qr-seal-img"
+                      />
+                      <div className="s04-qr-seal-meta s5-tnum">
+                        <strong>DOKUMEN TERVERIFIKASI</strong>
+                        <span>{copyableDocumentNumber.value}</span>
+                        <span>{studioKopMeta.signatoryName}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {showStampPreview && (
+                    <div className="s04-digital-stamp-preview" aria-label="Pratinjau Stempel Resmi Madrasah">
+                      <div className="s04-stamp-ring">
+                        <span className="s04-stamp-top">MADRASAH RESMI</span>
+                        <strong className="s04-stamp-mid">{studioKopMeta.schoolName.slice(0, 18)}</strong>
+                        <span className="s04-stamp-bot">TERVERIFIKASI</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2580,80 +2973,16 @@ export function DocumentStudio({
             </div>
           </div>
 
-          {/* Floating Selection Bubble Menu */}
-          {bubblePos && editor && (
-            <div
-              className="s04-bubble-menu"
-              role="toolbar"
-              aria-label="Format cepat teks terpilih"
-              style={{ top: `${bubblePos.top}px`, left: `${bubblePos.left}px` }}
-            >
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive('bold') ? 'is-active' : ''}`}
-                aria-label="Tebal"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().toggleBold().run()}
-              >
-                <Bold size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive('italic') ? 'is-active' : ''}`}
-                aria-label="Miring"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().toggleItalic().run()}
-              >
-                <Italic size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive('underline') ? 'is-active' : ''}`}
-                aria-label="Garis bawah"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().toggleUnderline().run()}
-              >
-                <UnderlineIcon size={13} aria-hidden="true" />
-              </button>
-              <span className="s04-bubble-sep" aria-hidden="true" />
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive('heading', { level: 2 }) ? 'is-active' : ''}`}
-                aria-label="Subjudul H2"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-              >
-                <Heading2 size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive({ textAlign: 'left' }) ? 'is-active' : ''}`}
-                aria-label="Rata kiri"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().setTextAlign('left').run()}
-              >
-                <AlignLeft size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive({ textAlign: 'center' }) ? 'is-active' : ''}`}
-                aria-label="Rata tengah"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().setTextAlign('center').run()}
-              >
-                <AlignCenter size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`s04-bubble-btn ${editor.isActive({ textAlign: 'right' }) ? 'is-active' : ''}`}
-                aria-label="Rata kanan"
-                onMouseDown={preserveFocusMouseDown}
-                onClick={() => editor.chain().focus().setTextAlign('right').run()}
-              >
-                <AlignRight size={13} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+          <JewelMentionSuggestionPopover
+            mentionState={mentionState}
+            onClose={() => setMentionState(null)}
+          />
+          <JewelLinterIssuePopover
+            editor={editor}
+            activeIssue={activeLintIssue?.issue ?? null}
+            anchorEl={activeLintIssue?.anchorEl ?? null}
+            onClose={() => setActiveLintIssue(null)}
+          />
 
           {/* Floating Notion-Style Slash Command Menu (/) */}
           {slashState && filteredSlashCommands.length > 0 && (
@@ -2766,47 +3095,38 @@ export function DocumentStudio({
         {/* Collapsible Right Properties & Inspector Drawer */}
         {drawerOpen && (
           <aside className="s04-drawer" aria-label="Panel informasi & properti Editor Naskah">
-            <div className="s04-drawer-tabs" role="tablist" aria-label="Tab panel properti naskah">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={drawerTab === 'detail'}
-                className={`s04-drawer-tab ${drawerTab === 'detail' ? 'is-active' : ''}`}
-                onClick={() => setDrawerTab('detail')}
-              >
-                <FileText size={13} aria-hidden="true" />
-                <span>Detail Dokumen</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={drawerTab === 'snapshots'}
-                className={`s04-drawer-tab ${drawerTab === 'snapshots' ? 'is-active' : ''}`}
-                onClick={() => setDrawerTab('snapshots')}
-              >
-                <Database size={13} aria-hidden="true" />
-                <span>Sumber Snapshot</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={drawerTab === 'placeholders'}
-                className={`s04-drawer-tab ${drawerTab === 'placeholders' ? 'is-active' : ''}`}
-                onClick={() => setDrawerTab('placeholders')}
-              >
-                <Tag size={13} aria-hidden="true" />
-                <span>Token ({textStats.unresolvedTokens.length})</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={drawerTab === 'page'}
-                className={`s04-drawer-tab ${drawerTab === 'page' ? 'is-active' : ''}`}
-                onClick={() => setDrawerTab('page')}
-              >
-                <Settings2 size={13} aria-hidden="true" />
-                <span>Pengaturan Halaman</span>
-              </button>
+            <div className="s04-drawer-tabs-wrap">
+              <JewelSegmentedControl<'detail' | 'snapshots' | 'placeholders' | 'page'>
+                ariaLabel="Tab panel properti naskah"
+                layoutId="s04DrawerTabPill"
+                size="sm"
+                columns={2}
+                activeId={drawerTab}
+                onChange={setDrawerTab}
+                items={[
+                  {
+                    id: 'detail',
+                    label: 'Detail Dokumen',
+                    icon: <FileText size={13} aria-hidden="true" />,
+                  },
+                  {
+                    id: 'snapshots',
+                    label: 'Sumber Snapshot',
+                    icon: <Database size={13} aria-hidden="true" />,
+                  },
+                  {
+                    id: 'placeholders',
+                    label: 'Token',
+                    icon: <Tag size={13} aria-hidden="true" />,
+                    count: textStats.unresolvedTokens.length,
+                  },
+                  {
+                    id: 'page',
+                    label: 'Pengaturan Halaman',
+                    icon: <Settings2 size={13} aria-hidden="true" />,
+                  },
+                ]}
+              />
             </div>
 
             <div className="s04-drawer-body">
@@ -2870,12 +3190,10 @@ export function DocumentStudio({
                           className={`s5-copy-confirm-btn ${numberCopied ? 'is-copied' : ''}`}
                           onClick={handleCopyDocNumber}
                           aria-label={numberCopied ? 'Nomor surat tersalin' : 'Salin nomor surat'}
+                          aria-live="polite"
                         >
                           {numberCopied ? (
-                            <>
-                              <Check size={11} aria-hidden="true" />
-                              <span>Tersalin</span>
-                            </>
+                            <span>✓ Tersalin</span>
                           ) : (
                             <>
                               <Copy size={11} aria-hidden="true" />
@@ -2920,13 +3238,80 @@ export function DocumentStudio({
                     </div>
                   </dl>
 
+                  {/* Asisten Nomor Surat & Bulan Romawi Otomatis */}
+                  <div className="s04-assistant-box" role="region" aria-label="Asisten Nomor Surat dan Bulan Romawi">
+                    <div className="s04-assistant-head">
+                      <strong>Asisten Nomor Surat &amp; Romawi</strong>
+                      <span className="s5-tnum">Bulan {letterNumberAssistant.romanMonth}</span>
+                    </div>
+                    <div className="s04-field">
+                      <label htmlFor="s04-class-code-select">Kode Klasifikasi Madrasah</label>
+                      <select
+                        id="s04-class-code-select"
+                        value={letterNumberAssistant.classificationCode}
+                        onChange={(e) => setAssistantClassCode(e.target.value)}
+                      >
+                        {MADRASAH_CLASSIFICATION_CODES.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="s04-assistant-preview s5-tnum">
+                      <span>{letterNumberAssistant.suggestedNumber}</span>
+                      <button
+                        type="button"
+                        className="s5-copy-confirm-btn"
+                        onClick={() => {
+                          void copyTextSafe(letterNumberAssistant.suggestedNumber);
+                          onNotify?.(`Nomor ${letterNumberAssistant.suggestedNumber} disalin.`, 'success');
+                        }}
+                      >
+                        <Copy size={11} aria-hidden="true" />
+                        <span>Salin</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Segel Verifikasi QR & Stempel / TTD Digital */}
+                  <div className="s04-assistant-box" role="region" aria-label="Segel QR Verifikasi dan Stempel">
+                    <div className="s04-assistant-head">
+                      <strong>Keabsahan &amp; Segel Dokumen</strong>
+                    </div>
+                    <div className="s04-checkbox-stack">
+                      <label className="s04-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={includeQrSeal}
+                          onChange={(e) => setIncludeQrSeal(e.target.checked)}
+                        />
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <QrCode size={13} aria-hidden="true" />
+                          <span>Sertakan QR Verifikasi</span>
+                        </span>
+                      </label>
+                      <label className="s04-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={showStampPreview}
+                          onChange={(e) => setShowStampPreview(e.target.checked)}
+                        />
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Stamp size={13} aria-hidden="true" />
+                          <span>Pratinjau Stempel / TTD Digital</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
                   {/* Inline Draft Attachment Dropzone inside Studio Inspector */}
                   {onPersistState && (
                     <div className="s04-drawer-attach-box">
                       <div className="s04-drawer-attach-head">
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                           <Paperclip size={13} aria-hidden="true" />
-                          <strong>Lampiran Draft ({draftAttachments.length})</strong>
+                          <strong className="s5-tnum">Lampiran Draft ({draftAttachments.length})</strong>
                         </span>
                         <input
                           ref={studioAttachmentInputRef}
@@ -2945,7 +3330,7 @@ export function DocumentStudio({
                         <button
                           type="button"
                           className="s04-tool-btn"
-                          style={{ height: '26px', fontSize: '11.5px' }}
+                          style={{ height: '26px', fontSize: '12px' }}
                           disabled={isStudioAttUploading}
                           onClick={() => studioAttachmentInputRef.current?.click()}
                         >
@@ -2954,7 +3339,7 @@ export function DocumentStudio({
                         </button>
                       </div>
                       {draftAttachments.length === 0 ? (
-                        <div style={{ fontSize: '11.5px', color: '#526861' }}>
+                        <div style={{ fontSize: '12px', color: '#526861' }}>
                           Belum ada lampiran pendukung (PDF/gambar).
                         </div>
                       ) : (
@@ -3070,17 +3455,17 @@ export function DocumentStudio({
                   {draft.sourceSnapshots.map((snap, idx) => (
                     <div key={`${snap.sourceKey}-${idx}`} className="s04-snapshot-card">
                       <div style={{ fontWeight: 700, color: '#0e3c2f' }}>{snap.sourceLabel}</div>
-                      <div style={{ fontSize: '11px', color: '#536d65' }}>
+                      <div style={{ fontSize: '12px', color: '#536d65' }}>
                         Sumber: {snap.provenance} · Status: {snap.status}
                         {snap.isDemoData ? ' · Dataset Demo' : ''}
                       </div>
-                      <div className="s5-tnum" style={{ fontSize: '11px', color: '#5d756d' }}>
+                      <div className="s5-tnum" style={{ fontSize: '12px', color: '#5d756d' }}>
                         Diambil: {snap.capturedAt ? snap.capturedAt.replace('T', ' ').slice(0, 19) : '—'}
                       </div>
                       {snap.sourceIdentity && (
                         <div
                           style={{
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontFamily: 'var(--font-mono)',
                             color: '#34524a',
                           }}
@@ -3406,7 +3791,7 @@ export function DocumentStudio({
           open={isFinalizeDrawerOpen}
           state={state}
           draft={draft}
-          content={editor ? (editor.getJSON() as TipTapJSONContent) : docJson}
+          content={canonicalDocJson}
           pageSettings={pageSettings}
           onClose={() => setIsFinalizeDrawerOpen(false)}
           onPersistState={onPersistState}
@@ -3447,7 +3832,7 @@ export function DocumentStudio({
                 </div>
                 <div>
                   <h2 id="s04-delete-draft-title">Hapus Draft Dokumen Ini?</h2>
-                  <p>Naskah surat dan isian data terkait akan dihapus dari penyimpanan lokal.</p>
+                  <p>Naskah surat dan isian data terkait akan dihapus dari database Neon.</p>
                 </div>
               </div>
               <button
@@ -3463,7 +3848,7 @@ export function DocumentStudio({
             <div className="s01-modal-body">
               <p style={{ margin: 0 }}>
                 Draft <strong>{draft.title}</strong> (<code>{draft.documentId}</code>) akan dihapus permanen
-                dari penyimpanan lokal. Data Master dan jadwal resmi tetap utuh.
+                dari database Neon. Data Master dan jadwal resmi tetap utuh.
               </p>
             </div>
             <div className="s01-modal-foot">
@@ -3754,7 +4139,7 @@ export function DocumentStudio({
                       <tr key={item.id} className={item.status !== 'UNCHANGED' ? 'is-changed' : ''}>
                         <td>
                           <strong>{item.fieldLabel}</strong>
-                          <div style={{ fontSize: '11px', color: '#536d65' }}>{item.categoryLabel}</div>
+                          <div style={{ fontSize: '12px', color: '#536d65' }}>{item.categoryLabel}</div>
                         </td>
                         <td>{item.snapshotValue}</td>
                         <td>{item.liveValue}</td>
@@ -3823,6 +4208,215 @@ export function DocumentStudio({
                   <span>Perbarui Snapshot Pilihan (Pertahankan Naskah)</span>
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      {isCheckpointModalOpen && (
+        <div
+          className="s01-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setIsCheckpointModalOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setIsCheckpointModalOpen(false);
+            }
+          }}
+        >
+          <div
+            className="s01-modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="s04-checkpoint-title"
+          >
+            <div className="s01-modal-head">
+              <div className="s01-modal-title-wrap">
+                <div className="s01-modal-icon" aria-hidden="true">
+                  <History size={19} />
+                </div>
+                <div>
+                  <h2 id="s04-checkpoint-title">Riwayat Revisi Lokal (Checkpoints)</h2>
+                  <p>Simpan titik pemulihan redaksi lokal sebelum mengubah isi surat.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="s01-modal-close"
+                onClick={() => setIsCheckpointModalOpen(false)}
+                aria-label="Tutup dialog riwayat revisi"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="s01-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className="s04-checkpoint-input"
+                  placeholder="Nama checkpoint (mis. Sebelum ubah konsiderans)"
+                  value={checkpointLabelInput}
+                  onChange={(e) => setCheckpointLabelInput(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="s02-btn-primary"
+                  onClick={handleSaveCheckpoint}
+                >
+                  <Save size={14} aria-hidden="true" />
+                  <span>Simpan Checkpoint</span>
+                </button>
+              </div>
+              {checkpoints.length === 0 ? (
+                <p style={{ margin: 0, color: '#526861', fontSize: '13px' }}>
+                  Belum ada checkpoint revisi tersimpan untuk draft ini.
+                </p>
+              ) : (
+                <ul className="s04-checkpoint-list">
+                  {checkpoints.map((cp) => (
+                    <li key={cp.id} className="s04-checkpoint-item">
+                      <div>
+                        <strong>{cp.label}</strong>
+                        <span className="s5-tnum">
+                          {cp.createdAt.replace('T', ' ').slice(0, 16)} · {cp.wordCount} kata
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="s02-btn-secondary"
+                          style={{ height: '30px', fontSize: '12px' }}
+                          onClick={() => handleRestoreCheckpoint(cp)}
+                        >
+                          Pulihkan
+                        </button>
+                        <button
+                          type="button"
+                          className="s04-tool-btn is-icon-only is-danger"
+                          aria-label={`Hapus checkpoint ${cp.label}`}
+                          onClick={() =>
+                            setCheckpoints(deleteRevisionCheckpoint(draft.id, cp.id))
+                          }
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isMailMergeModalOpen && (
+        <div
+          className="s01-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setIsMailMergeModalOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setIsMailMergeModalOpen(false);
+            }
+          }}
+        >
+          <div
+            className="s01-modal-panel s04-diff-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="s04-mailmerge-title"
+          >
+            <div className="s01-modal-head">
+              <div className="s01-modal-title-wrap">
+                <div className="s01-modal-icon" aria-hidden="true">
+                  <Users size={19} />
+                </div>
+                <div>
+                  <h2 id="s04-mailmerge-title">Mode Surat Massal (Batch Mail-Merge)</h2>
+                  <p>Pilih beberapa guru dari Data Master untuk merender surat individual otomatis.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="s01-modal-close"
+                onClick={() => setIsMailMergeModalOpen(false)}
+                aria-label="Tutup dialog surat massal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="s01-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '65vh', overflowY: 'auto' }}>
+              <div className="s04-merge-teacher-grid">
+                {(state.teachers ?? []).map((t) => {
+                  const checked = selectedMergeTeacherIds.includes(t.id);
+                  return (
+                    <label key={t.id} className="s04-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          setSelectedMergeTeacherIds((prev) =>
+                            e.target.checked ? [...prev, t.id] : prev.filter((id) => id !== t.id)
+                          );
+                        }}
+                      />
+                      <span>
+                        <strong>{t.name}</strong>
+                        {t.nip ? ` (NIP ${t.nip})` : ''}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="s04-merge-preview-stack">
+                {(state.teachers ?? [])
+                  .filter((t) => selectedMergeTeacherIds.includes(t.id))
+                  .map((teacher, idx) => {
+                    const resolvedDoc = resolveSmartVariablesInContent(
+                      canonicalDocJson,
+                      state,
+                      teacher
+                    );
+                    return (
+                      <article key={teacher.id} className="s04-merge-preview-card">
+                        <div className="s04-merge-preview-head">
+                          <span className="s5-tnum">
+                            Surat #{idx + 1} · {teacher.name}
+                          </span>
+                          <button
+                            type="button"
+                            className="s02-btn-secondary"
+                            style={{ height: '28px', fontSize: '12px' }}
+                            disabled={isDocxBusy}
+                            onClick={() => void handleExportOfficialDocx(teacher)}
+                          >
+                            <Download size={12} aria-hidden="true" />
+                            <span>Unduh .docx</span>
+                          </button>
+                        </div>
+                        <div className="s04-merge-preview-paper">
+                          {renderStaticPreviewNodes(resolvedDoc.content)}
+                        </div>
+                      </article>
+                    );
+                  })}
+              </div>
+            </div>
+            <div className="s01-modal-foot">
+              <button
+                type="button"
+                className="s02-btn-secondary"
+                onClick={() => setIsMailMergeModalOpen(false)}
+              >
+                Tutup
+              </button>
             </div>
           </div>
         </div>

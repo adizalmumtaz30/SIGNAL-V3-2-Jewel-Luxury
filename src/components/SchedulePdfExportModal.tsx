@@ -511,7 +511,7 @@ export function SchedulePdfExportModal({
                   <div className="s5-studio-card">
                     <div className="s5-studio-section-head">
                       <span className="s5-studio-kicker">1. Jenis Dokumen Jadwal</span>
-                      <span className="s5-tnum" style={{ fontSize: '11px', color: '#1B5E43', fontWeight: 600 }}>
+                      <span className="s5-tnum" style={{ fontSize: '12px', color: '#1B5E43', fontWeight: 600 }}>
                         {classPreviewStats.classCount} Rombel · {classPreviewStats.totalJp} JP
                       </span>
                     </div>
@@ -550,7 +550,7 @@ export function SchedulePdfExportModal({
                                 {mode.title}
                               </span>
                             </div>
-                            <span style={{ fontSize: '11px', color: isActive ? '#1B5E43' : '#5C706A' }}>
+                            <span style={{ fontSize: '12px', color: isActive ? '#1B5E43' : '#5C706A' }}>
                               {mode.sub}
                             </span>
                           </button>
@@ -580,7 +580,7 @@ export function SchedulePdfExportModal({
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923' }}>
                               1 Halaman Terpadu
                             </span>
-                            <span style={{ fontSize: '11px', color: '#526861' }}>
+                            <span style={{ fontSize: '12px', color: '#526861' }}>
                               Matriks + Rekap &amp; TTD dalam 1 lembar
                             </span>
                           </button>
@@ -594,7 +594,7 @@ export function SchedulePdfExportModal({
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923' }}>
                               2 Halaman Lengkap
                             </span>
-                            <span style={{ fontSize: '11px', color: '#526861' }}>
+                            <span style={{ fontSize: '12px', color: '#526861' }}>
                               Hal 1 Matriks lega, Hal 2 Rekap &amp; TTD
                             </span>
                           </button>
@@ -602,8 +602,9 @@ export function SchedulePdfExportModal({
 
                         <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '10px' }}>
                           <div className="field-group">
-                            <label style={{ fontSize: '11px' }}>Kelas Sasaran</label>
+                            <label htmlFor="spdf-target-class" style={{ fontSize: '12px' }}>Kelas Sasaran</label>
                             <select
+                              id="spdf-target-class"
                               value={targetClassId}
                               onChange={(e) => setTargetClassId(e.target.value)}
                               style={{ height: '36px', fontSize: '12.5px' }}
@@ -618,8 +619,9 @@ export function SchedulePdfExportModal({
                           </div>
 
                           <div className="field-group">
-                            <label style={{ fontSize: '11px' }}>Orientasi ({paperSize.toUpperCase()})</label>
+                            <label htmlFor="spdf-class-orientation" style={{ fontSize: '12px' }}>Orientasi ({paperSize.toUpperCase()})</label>
                             <select
+                              id="spdf-class-orientation"
                               value={classOrientation}
                               onChange={(e) =>
                                 setClassOrientation(e.target.value as 'landscape' | 'portrait')
@@ -637,8 +639,9 @@ export function SchedulePdfExportModal({
                     {exportType === 'teacher' && (
                       <div style={{ paddingTop: '8px', borderTop: '0.75px solid #E8EFEA' }}>
                         <div className="field-group">
-                          <label style={{ fontSize: '11px' }}>Pilih Tenaga Pendidik</label>
+                          <label htmlFor="spdf-target-teacher" style={{ fontSize: '12px' }}>Pilih Tenaga Pendidik</label>
                           <select
+                            id="spdf-target-teacher"
                             value={targetTeacherId}
                             onChange={(e) => setTargetTeacherId(e.target.value)}
                             style={{ height: '36px', fontSize: '12.5px' }}
@@ -658,7 +661,7 @@ export function SchedulePdfExportModal({
                   <div className="s5-studio-card">
                     <div className="s5-studio-section-head">
                       <span className="s5-studio-kicker">2. Ukuran Kertas Cetak</span>
-                      <span className="s5-tnum" style={{ fontSize: '11px', color: '#526861' }}>
+                      <span className="s5-tnum" style={{ fontSize: '12px', color: '#526861' }}>
                         {paperDimensionText}
                       </span>
                     </div>
@@ -689,7 +692,7 @@ export function SchedulePdfExportModal({
                             <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0B2923' }}>
                               {opt.title}
                             </span>
-                            <span style={{ fontSize: '11px', color: '#526861' }}>{opt.sub}</span>
+                            <span style={{ fontSize: '12px', color: '#526861' }}>{opt.sub}</span>
                           </button>
                         );
                       })}
@@ -707,13 +710,16 @@ export function SchedulePdfExportModal({
                           border: 0,
                           background: 'transparent',
                           color: '#124037',
-                          fontSize: '11.5px',
+                          fontSize: '12px',
                           fontWeight: 600,
                           cursor: 'pointer',
                           padding: 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
                         }}
                       >
-                        Edit Teks &amp; TTD →
+                        <span>Edit Teks &amp; TTD</span>
                       </button>
                     </div>
 
@@ -786,7 +792,7 @@ export function SchedulePdfExportModal({
                                 <Icon size={13} color="#1B5E43" />
                                 <span>{item.label}</span>
                               </div>
-                              <div style={{ fontSize: '11px', color: '#526861', marginTop: '1px' }}>
+                              <div style={{ fontSize: '12px', color: '#526861', marginTop: '1px' }}>
                                 {item.sub}
                               </div>
                             </div>

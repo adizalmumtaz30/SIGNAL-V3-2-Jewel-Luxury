@@ -151,7 +151,7 @@ export function ScheduleClassViewport({
           <span className="class-level-tag">{levelLabel}</span>
         </div>
         <div className="class-stats">
-          <span className="jp-counter">
+          <span className="jp-counter s5-tnum">
             {filledCount} / {requiredCount > 0 ? requiredCount : filledCount} JP
           </span>
           {headerExtra}

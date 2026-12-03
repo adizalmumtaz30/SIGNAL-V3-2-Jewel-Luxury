@@ -23,7 +23,8 @@ import {
 } from '../domain/validationLabels';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AiConflictHelper } from './AiConflictHelper';
-import { MICRO_EASE, MotionModalDialog } from './KpiMotion';
+import { MICRO_EASE, MICRO_EASE_OUT, MotionModalDialog } from './KpiMotion';
+import { JewelSegmentedControl } from './ui/JewelSegmentedControl';
 
 interface QuickValidationModalProps {
   state: AppState;
@@ -89,50 +90,49 @@ export function QuickValidationModal({
   return (
     <MotionModalDialog
       isOpen={isOpen}
+      onClose={onClose}
       ariaLabel="Laporan Pemeriksaan Cepat Jadwal"
       panelStyle={{ maxWidth: '820px', width: '92vw', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}
       onBackdropMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
         {/* Modal Head */}
         <div className="modal-head" style={{ borderBottom: '1px solid #e7e5da', paddingBottom: '14px' }}>
-          <div className="modal-title-icon" style={{ background: statusType === 'PASS' ? '#e9f5ee' : statusType === 'FAIL' ? '#fdf0ee' : '#fdf8ec' }}>
+          <div className="modal-title-icon" aria-hidden="true" style={{ background: statusType === 'PASS' ? '#e9f5ee' : statusType === 'FAIL' ? '#fdf0ee' : '#fdf8ec' }}>
             {statusType === 'PASS' ? (
-              <ShieldCheck size={22} color="#1f6952" />
+              <ShieldCheck size={22} color="#1f6952" aria-hidden="true" />
             ) : statusType === 'FAIL' ? (
-              <ShieldAlert size={22} color="#b24c3d" />
+              <ShieldAlert size={22} color="#9e2a21" aria-hidden="true" />
             ) : (
-              <AlertTriangle size={22} color="#a1752b" />
+              <AlertTriangle size={22} color="#7d5618" aria-hidden="true" />
             )}
           </div>
           <div>
             <h2 style={{ fontSize: '18px', margin: 0, color: '#173637' }}>Ringkasan Pemeriksaan Jadwal</h2>
-            <p style={{ margin: 0, fontSize: '11.5px', color: '#526861' }}>
+            <p style={{ margin: 0, fontSize: '12px', color: '#526861' }}>
               Hasil audit otomatis seluruh aturan wajib bebas bentrok dan preferensi jadwal
             </p>
           </div>
-          <button className="icon-button" onClick={onClose} aria-label="Tutup dialog">
-            <X size={18} />
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Tutup dialog">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Status Highlight Banner */}
         <div
+          className={`s5-modal-banner ${statusType === 'PASS' ? '' : statusType === 'FAIL' ? 'is-danger' : 'is-warning'}`}
           style={{
             margin: '16px 20px 0',
-            padding: '14px 18px',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
             justifyContent: 'space-between',
-            background: statusType === 'PASS' ? '#eff7f2' : statusType === 'FAIL' ? '#fdf2f0' : '#fdfaf2',
-            border: `1px solid ${statusType === 'PASS' ? '#c3e5d0' : statusType === 'FAIL' ? '#f8d0c8' : '#f4e3c1'}`,
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
           }}
         >
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.06em', color: statusType === 'PASS' ? '#1f6952' : statusType === 'FAIL' ? '#b24c3d' : '#a1752b' }}>
-              {statusType === 'PASS' ? 'STATUS: LOLOS PEMERIKSAAN' : statusType === 'FAIL' ? 'STATUS: PERLU TINDAKAN SEGERA' : 'STATUS: LOLOS DENGAN CATATAN'}
+            <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.03em', color: statusType === 'PASS' ? '#1f6952' : statusType === 'FAIL' ? '#9e2a21' : '#7d5618' }}>
+              {statusType === 'PASS' ? 'Status: Lolos Pemeriksaan' : statusType === 'FAIL' ? 'Status: Perlu Tindakan Segera' : 'Status: Lolos dengan Catatan'}
             </div>
-            <strong style={{ fontSize: '15px', color: '#173637' }}>
+            <strong className="s5-tnum" style={{ fontSize: '15px', color: '#173637' }}>
               {statusType === 'PASS'
                 ? 'Semua aturan validasi terpenuhi. Jadwal siap diterbitkan.'
                 : statusType === 'FAIL'
@@ -141,51 +141,46 @@ export function QuickValidationModal({
             </strong>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="button button-sm button-secondary" onClick={onRevalidate}>
-              <RefreshCw size={13} /> Uji Ulang
+            <button type="button" className="button button-sm button-secondary" onClick={onRevalidate}>
+              <RefreshCw size={13} aria-hidden="true" /> Uji Ulang
             </button>
           </div>
         </div>
 
         {/* Category Filter Tabs */}
-        <div style={{ display: 'flex', gap: '8px', padding: '14px 20px 0', overflowX: 'auto' }}>
-          <button
-            type="button"
-            className={`filter-tab-btn ${activeCategory === 'all' ? 'active' : ''}`}
-            onClick={() => setActiveCategory('all')}
-          >
-            Semua ({allIssues.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-tab-btn ${activeCategory === 'teacher_clash' ? 'active' : ''}`}
-            onClick={() => setActiveCategory('teacher_clash')}
-          >
-            <Users size={12} />
-            Guru &amp; Beban ({categorized.teacher_clash.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-tab-btn ${activeCategory === 'class_clash' ? 'active' : ''}`}
-            onClick={() => setActiveCategory('class_clash')}
-          >
-            <GraduationCap size={12} />
-            Kelas &amp; Blok ({categorized.class_clash.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-tab-btn ${activeCategory === 'time_activity' ? 'active' : ''}`}
-            onClick={() => setActiveCategory('time_activity')}
-          >
-            Waktu &amp; Hari ({categorized.time_activity.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-tab-btn ${activeCategory === 'coverage' ? 'active' : ''}`}
-            onClick={() => setActiveCategory('coverage')}
-          >
-            Alokasi &amp; Master ({categorized.coverage.length})
-          </button>
+        <div className="s5-jewel-seg-scroll" style={{ padding: '14px 20px 0' }}>
+          <JewelSegmentedControl<'all' | 'teacher_clash' | 'class_clash' | 'time_activity' | 'coverage'>
+            ariaLabel="Kategori konflik validasi cepat"
+            layoutId="quickValidationCategoryPill"
+            size="sm"
+            activeId={activeCategory}
+            onChange={setActiveCategory}
+            items={[
+              { id: 'all', label: 'Semua', count: allIssues.length },
+              {
+                id: 'teacher_clash',
+                label: 'Guru & Beban',
+                icon: <Users size={13} aria-hidden="true" />,
+                count: categorized.teacher_clash.length,
+              },
+              {
+                id: 'class_clash',
+                label: 'Kelas & Blok',
+                icon: <GraduationCap size={13} aria-hidden="true" />,
+                count: categorized.class_clash.length,
+              },
+              {
+                id: 'time_activity',
+                label: 'Waktu & Hari',
+                count: categorized.time_activity.length,
+              },
+              {
+                id: 'coverage',
+                label: 'Alokasi & Master',
+                count: categorized.coverage.length,
+              },
+            ]}
+          />
         </div>
 
         {/* AI Explainer Box (Optional) */}
@@ -204,7 +199,7 @@ export function QuickValidationModal({
         <div style={{ flex: 1, overflowY: 'auto', padding: '14px 20px', minHeight: '180px' }}>
           {currentList.length === 0 ? (
             <div className="empty-state" style={{ padding: '30px' }}>
-              <CheckCircle2 size={32} color="#1f6952" />
+              <CheckCircle2 size={32} color="#1f6952" aria-hidden="true" />
               <h3>Kategori ini bersih dari masalah</h3>
               <p>Tidak ada konflik atau peringatan yang ditemukan pada kelompok ini.</p>
               {activeCategory !== 'all' && allIssues.length > 0 && (
@@ -213,7 +208,7 @@ export function QuickValidationModal({
                   className="button button-sm button-secondary"
                   onClick={() => setActiveCategory('all')}
                 >
-                  Tampilkan Semua Temuan ({allIssues.length})
+                  Tampilkan Semua Temuan (<span className="s5-tnum">{allIssues.length}</span>)
                 </button>
               )}
             </div>
@@ -225,13 +220,14 @@ export function QuickValidationModal({
 
                 return (
                   <div key={issue.id} className={`issue-item issue-${issue.severity}`}>
-                    <div
+                    <button
+                      type="button"
                       className="issue-item-main"
+                      aria-expanded={isExpanded}
                       onClick={() => setExpandedIssueId(isExpanded ? null : issue.id)}
-                      style={{ cursor: 'pointer' }}
                     >
-                      <div className="issue-severity-icon">
-                        {isError ? <XCircle size={18} /> : <AlertTriangle size={18} />}
+                      <div className="issue-severity-icon" aria-hidden="true">
+                        {isError ? <XCircle size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
                       </div>
                       <div className="issue-copy">
                         <div className="issue-title-row">
@@ -244,23 +240,31 @@ export function QuickValidationModal({
                       <ChevronDown
                         className={`issue-chevron ${isExpanded ? 'is-open' : ''}`}
                         size={17}
+                        aria-hidden="true"
                       />
-                    </div>
+                    </button>
 
                     <AnimatePresence initial={false}>
                       {isExpanded && (
                         <motion.div
                           key={`issue-exp-${issue.id}`}
                           className="issue-expanded"
-                          style={{ borderTop: '1px solid #f0eee6', padding: '12px 16px', overflow: 'hidden' }}
-                          initial={shouldReduceMotion ? false : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }}
-                          animate={{ opacity: 1, height: 'auto', paddingTop: 12, paddingBottom: 12 }}
-                          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 }}
-                          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.19, ease: MICRO_EASE }}
+                          style={{ borderTop: '1px solid #f0eee6', padding: '12px 16px' }}
+                          initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+                          animate={{
+                            opacity: 1,
+                            y: 0,
+                            transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: MICRO_EASE },
+                          }}
+                          exit={{
+                            opacity: 0,
+                            y: -3,
+                            transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.15, ease: MICRO_EASE_OUT },
+                          }}
                         >
                           <div>
-                            <span style={{ fontSize: '11px', fontWeight: 600, color: '#526861' }}>
-                              REKOMENDASI PENYELESAIAN
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#526861' }}>
+                              Rekomendasi Penyelesaian
                             </span>
                             <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#274744' }}>
                               {issue.action || 'Periksa data terkait dan lakukan validasi ulang.'}
@@ -269,8 +273,7 @@ export function QuickValidationModal({
                           <div style={{ marginTop: '10px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                             <button
                               type="button"
-                              className="button button-secondary"
-                              style={{ height: '32px', fontSize: '11.5px', padding: '0 12px' }}
+                              className="button button-secondary s5-quick-action-btn"
                               onClick={() => {
                                 onClose();
                                 if (issue.targetSlot && onNavigateToSlot) {
@@ -280,7 +283,7 @@ export function QuickValidationModal({
                                 }
                               }}
                             >
-                              {getActionLabelForIssue(issue)} <ArrowRight size={13} />
+                              {getActionLabelForIssue(issue)} <ArrowRight size={13} aria-hidden="true" />
                             </button>
                           </div>
                         </motion.div>
@@ -308,8 +311,8 @@ export function QuickValidationModal({
             borderRadius: '0 0 14px 14px',
           }}
         >
-          <span style={{ fontSize: '11.5px', color: '#526861', display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <FileCheck2 size={14} /> Pemeriksaan Terpadu SAKALA · Mengacu Data Aktif
+          <span style={{ fontSize: '12px', color: '#526861', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <FileCheck2 size={14} aria-hidden="true" /> Pemeriksaan Terpadu SAKALA · Mengacu Data Aktif
           </span>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             {onOpenPdfModal && (
@@ -319,7 +322,7 @@ export function QuickValidationModal({
                 onClick={onOpenPdfModal}
                 title="Tetap cetak atau ekspor PDF jadwal walaupun masih ada konflik"
               >
-                <FileText size={14} /> Cetak / Ekspor PDF
+                <FileText size={14} aria-hidden="true" /> Cetak / Ekspor PDF
               </button>
             )}
             <button type="button" className="button button-primary" onClick={onClose}>

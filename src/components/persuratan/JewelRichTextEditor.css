@@ -1,0 +1,753 @@
+/* ==========================================================================
+   SIGNAL V3.2 JEWEL LUXURY — JewelRichTextEditor
+   Minimalist 1px hairline toolbar, frosted BubbleMenu, Smart Variable chips,
+   Indonesian Linter underlines, tabular-nums status bar, & print parity.
+   ========================================================================== */
+
+.jewel-rte-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.jewel-rte-shell.is-standalone {
+  background: #ffffff;
+  border: 1px solid rgba(18, 64, 55, 0.14);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 4px 18px rgba(11, 41, 35, 0.05);
+}
+
+.jewel-rte-shell.is-paper-body {
+  gap: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Minimalist Jewel Luxury Toolbar (1px hairline border + subtle emerald wash)
+   -------------------------------------------------------------------------- */
+.jewel-rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(18, 64, 55, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 4px 16px rgba(11, 41, 35, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  max-width: 100%;
+}
+
+.jewel-rte-toolbar.is-capsule {
+  border-radius: 14px;
+  padding: 7px 11px;
+}
+
+.jewel-rte-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jewel-rte-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 8px;
+  border-right: 1px solid rgba(18, 64, 55, 0.11);
+}
+
+.jewel-rte-group:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.jewel-rte-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--s5-ink-secondary, #2f443e);
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.jewel-rte-btn.is-icon {
+  width: 30px;
+  padding: 0;
+}
+
+.jewel-rte-btn:hover:not(:disabled) {
+  background: rgba(6, 78, 59, 0.06);
+  border-color: rgba(6, 78, 59, 0.18);
+  color: #064e3b;
+}
+
+.jewel-rte-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.jewel-rte-btn[aria-pressed='true'],
+.jewel-rte-btn.is-active {
+  background: rgba(6, 78, 59, 0.11);
+  border-color: rgba(6, 78, 59, 0.35);
+  color: #064e3b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.jewel-rte-btn:focus-visible {
+  outline: 2px solid #064e3b;
+  outline-offset: 2px;
+}
+
+.jewel-rte-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.jewel-rte-right-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Frosted Hairline Bubble Menu (@tiptap/react/menus + Floating UI)
+   -------------------------------------------------------------------------- */
+.jewel-bubble-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(6, 78, 59, 0.18);
+  box-shadow:
+    0 12px 28px rgba(11, 41, 35, 0.14),
+    0 2px 6px rgba(11, 41, 35, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+
+.jewel-bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #1f3b34;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.jewel-bubble-btn:hover {
+  background: rgba(6, 78, 59, 0.08);
+  color: #064e3b;
+}
+
+.jewel-bubble-btn:active {
+  transform: scale(0.98);
+}
+
+.jewel-bubble-btn[aria-pressed='true'] {
+  background: rgba(6, 78, 59, 0.14);
+  border-color: rgba(6, 78, 59, 0.34);
+  color: #064e3b;
+}
+
+.jewel-bubble-btn:focus-visible {
+  outline: 2px solid #064e3b;
+  outline-offset: 1px;
+}
+
+.jewel-bubble-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(18, 64, 55, 0.14);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Smart Variable Chips (Inline Jewel Badge Pill) & @ Mention Dropdown
+   -------------------------------------------------------------------------- */
+.jewel-var-pill,
+.ProseMirror span[data-type='mention'] {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  margin: 0 1px;
+  border-radius: 6px;
+  border: 1px solid rgba(6, 78, 59, 0.28);
+  background: rgba(6, 78, 59, 0.08);
+  color: #064e3b;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 9.25pt;
+  font-weight: 600;
+  line-height: 1.35;
+  vertical-align: baseline;
+  user-select: all;
+}
+
+.jewel-mention-popover {
+  z-index: 120;
+  width: min(340px, calc(100vw - 20px));
+  background: #ffffff;
+  border: 1px solid rgba(18, 64, 55, 0.18);
+  border-radius: 12px;
+  box-shadow: 0 16px 38px rgba(11, 41, 35, 0.16);
+  overflow: hidden;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+}
+
+.jewel-mention-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #f5f9f7;
+  border-bottom: 1px solid #e1ece7;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #124037;
+}
+
+.jewel-mention-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #526861;
+  cursor: pointer;
+}
+
+.jewel-mention-close:hover {
+  background: rgba(6, 78, 59, 0.09);
+  color: #064e3b;
+}
+
+.jewel-mention-empty {
+  padding: 12px;
+  font-size: 12.5px;
+  color: #526861;
+}
+
+.jewel-mention-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jewel-mention-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jewel-mention-item:hover,
+.jewel-mention-item.is-selected {
+  background: #edf5f1;
+  border-color: rgba(6, 78, 59, 0.18);
+}
+
+.jewel-mention-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jewel-mention-pill-preview {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: #064e3b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jewel-mention-item-main small {
+  font-size: 11.5px;
+  color: #526861;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jewel-mention-cat {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f0f5f2;
+  color: #2f443e;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Indonesian Formal Word Linter (DecorationSet Underlines + 1-Click Popover)
+   -------------------------------------------------------------------------- */
+.jewel-lint-underline {
+  text-decoration: underline wavy #b45309;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  background: rgba(245, 158, 11, 0.1);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.jewel-lint-underline.is-spacing {
+  text-decoration-color: #0369a1;
+  background: rgba(14, 165, 233, 0.12);
+}
+
+.jewel-linter-popover {
+  z-index: 125;
+  width: min(290px, calc(100vw - 20px));
+  padding: 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(18, 64, 55, 0.18);
+  box-shadow: 0 14px 32px rgba(11, 41, 35, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+}
+
+.jewel-linter-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #064e3b;
+}
+
+.jewel-linter-popover-head > .jewel-mention-close {
+  margin-left: auto;
+}
+
+.jewel-linter-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jewel-linter-reason {
+  font-size: 11.5px;
+  color: #526861;
+}
+
+.jewel-linter-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.jewel-linter-diff del {
+  color: #9f2d20;
+  background: #fcece9;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.jewel-linter-diff strong {
+  color: #064e3b;
+  background: #e8f5ee;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.jewel-linter-fix-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #064e3b;
+  background: #064e3b;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.jewel-linter-fix-btn:hover {
+  background: #0b5d47;
+}
+
+.jewel-linter-fix-btn:active {
+  transform: scale(0.98);
+}
+
+/* --------------------------------------------------------------------------
+   Thin Bottom Telemetry Status Bar (tabular-nums)
+   -------------------------------------------------------------------------- */
+.jewel-rte-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 64, 55, 0.12);
+  background: #f8fbf9;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #38514b;
+  max-width: 100%;
+}
+
+.jewel-rte-status-metrics {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jewel-rte-metric {
+  font-weight: 600;
+  color: #26413a;
+}
+
+.jewel-rte-metric-sep {
+  color: #93aaa2;
+}
+
+.jewel-rte-fit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.jewel-rte-fit-badge.is-fit {
+  background: #e8f5ee;
+  color: #064e3b;
+  border: 1px solid rgba(6, 78, 59, 0.22);
+}
+
+.jewel-rte-fit-badge.is-warn {
+  background: #fdf4e7;
+  color: #855318;
+  border: 1px solid #e6c67c;
+}
+
+.jewel-rte-status-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jewel-rte-lint-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.jewel-rte-lint-pill,
+.jewel-rte-lint-fixall {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jewel-rte-lint-pill {
+  border: 1px solid #e6c67c;
+  background: #fdf4e7;
+  color: #855318;
+}
+
+.jewel-rte-lint-fixall {
+  border: 1px solid rgba(6, 78, 59, 0.26);
+  background: #ffffff;
+  color: #064e3b;
+}
+
+.jewel-rte-lint-fixall:hover {
+  background: #e8f5ee;
+}
+
+.jewel-rte-lint-clean {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #1b5e43;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jewel-rte-btn,
+  .jewel-bubble-btn,
+  .jewel-linter-fix-btn {
+    transition: none;
+  }
+
+  .jewel-rte-btn:active:not(:disabled),
+  .jewel-bubble-btn:active,
+  .jewel-linter-fix-btn:active {
+    transform: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .jewel-rte-toolbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .jewel-rte-statusbar {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Print & Official Document Typography Parity
+   Matches OfficialKopSuratPreview.css, LivePreviewViewport, & A4/F4 PDF output
+   -------------------------------------------------------------------------- */
+.jewel-rte-surface {
+  width: 100%;
+  min-width: 0;
+}
+
+.jewel-rte-shell.is-standalone .jewel-rte-surface {
+  border: 1px solid rgba(18, 64, 55, 0.12);
+  border-radius: 10px;
+  padding: 16px 18px;
+  background: #ffffff;
+  min-height: 200px;
+}
+
+.jewel-rte-prosemirror,
+.jewel-rte-surface .ProseMirror {
+  outline: none;
+  font-family: 'Times New Roman', Georgia, Cambria, serif;
+  font-size: 11.5pt;
+  line-height: 1.5;
+  color: #000000;
+  word-break: break-word;
+}
+
+.jewel-rte-shell.is-paper-body .jewel-rte-prosemirror,
+.jewel-rte-shell.is-paper-body .ProseMirror {
+  min-height: 220mm;
+}
+
+.jewel-rte-prosemirror p,
+.jewel-rte-surface .ProseMirror p {
+  margin: 0 0 6px;
+}
+
+.jewel-rte-prosemirror p.is-editor-empty:first-child::before,
+.jewel-rte-surface .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #7b8e88;
+  font-style: italic;
+  pointer-events: none;
+  height: 0;
+}
+
+.jewel-rte-prosemirror u,
+.jewel-rte-surface .ProseMirror u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.jewel-rte-prosemirror strong,
+.jewel-rte-surface .ProseMirror strong {
+  font-weight: 700;
+}
+
+.jewel-rte-prosemirror em,
+.jewel-rte-surface .ProseMirror em {
+  font-style: italic;
+}
+
+.jewel-rte-prosemirror h1,
+.jewel-rte-surface .ProseMirror h1 {
+  font-size: 13.5pt;
+  font-weight: 700;
+  margin: 8px 0 5px;
+  line-height: 1.3;
+  color: #000000;
+}
+
+.jewel-rte-prosemirror h2,
+.jewel-rte-surface .ProseMirror h2 {
+  font-size: 12pt;
+  font-weight: 700;
+  margin: 8px 0 5px;
+  line-height: 1.35;
+  color: #000000;
+}
+
+.jewel-rte-prosemirror h3,
+.jewel-rte-surface .ProseMirror h3 {
+  font-size: 11.5pt;
+  font-weight: 700;
+  margin: 6px 0 4px;
+  line-height: 1.4;
+  color: #000000;
+}
+
+.jewel-rte-prosemirror ul,
+.jewel-rte-surface .ProseMirror ul {
+  list-style-type: disc;
+  margin: 4px 0 8px 20px;
+  padding: 0;
+}
+
+.jewel-rte-prosemirror ol,
+.jewel-rte-surface .ProseMirror ol {
+  list-style-type: decimal;
+  margin: 4px 0 8px 20px;
+  padding: 0;
+}
+
+.jewel-rte-prosemirror li,
+.jewel-rte-surface .ProseMirror li {
+  margin-bottom: 2px;
+}
+
+.jewel-rte-prosemirror li > p,
+.jewel-rte-surface .ProseMirror li > p {
+  margin: 0;
+}
+
+.jewel-rte-prosemirror hr,
+.jewel-rte-surface .ProseMirror hr {
+  border: none;
+  border-top: 1.5px solid #000000;
+  margin: 10px 0;
+}
+
+.jewel-rte-prosemirror table,
+.jewel-rte-surface .ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0;
+  font-size: 10pt;
+}
+
+.jewel-rte-prosemirror th,
+.jewel-rte-prosemirror td,
+.jewel-rte-surface .ProseMirror th,
+.jewel-rte-surface .ProseMirror td {
+  border: 1px solid #222222;
+  padding: 5px 7px;
+  vertical-align: top;
+  color: #000000;
+}
+
+.jewel-rte-prosemirror th,
+.jewel-rte-surface .ProseMirror th {
+  background: #f2f2f2;
+  font-weight: 700;
+}
+
+@media print {
+  .jewel-rte-toolbar,
+  .jewel-rte-statusbar,
+  .jewel-bubble-menu,
+  .jewel-mention-popover,
+  .jewel-linter-popover {
+    display: none !important;
+  }
+
+  .jewel-lint-underline {
+    text-decoration: none !important;
+    background: transparent !important;
+  }
+
+  .jewel-var-pill,
+  .ProseMirror span[data-type='mention'] {
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .jewel-rte-shell.is-standalone {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .jewel-rte-shell.is-standalone .jewel-rte-surface {
+    border: none;
+    padding: 0;
+  }
+}

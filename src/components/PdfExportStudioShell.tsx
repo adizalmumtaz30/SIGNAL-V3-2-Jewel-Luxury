@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
-import { Check, Download, RotateCcw, X } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
+import { Download, RotateCcw, X } from 'lucide-react';
 import type { KopRenderMode } from '../domain/kopIdentity';
 import { MotionModalDialog } from './KpiMotion';
+import { JewelSegmentedControl } from './ui/JewelSegmentedControl';
 
 export interface PdfStudioTabItem<T extends string> {
   id: T;
@@ -73,21 +74,20 @@ export function PdfExportStudioShell<T extends string>({
       <div className="s5-studio-body">
         <div className="s5-pdf-studio-grid">
           <div className="s5-studio-left-pane">
-            <div className="s5-studio-tabs" role="tablist" aria-label={tabAriaLabel}>
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  className={`s5-studio-tab-btn ${activeTab === tab.id ? 'is-active' : ''}`}
-                  onClick={() => onTabChange(tab.id)}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                </button>
-              ))}
-            </div>
+            <JewelSegmentedControl<T>
+              ariaLabel={tabAriaLabel}
+              layoutId="pdfStudioMainTabPill"
+              className="s5-studio-tabs"
+              size="sm"
+              fullWidth
+              activeId={activeTab}
+              onChange={onTabChange}
+              items={tabs.map((tab) => ({
+                id: tab.id,
+                label: tab.label,
+                icon: tab.icon,
+              }))}
+            />
 
             {leftPaneContent}
           </div>
@@ -111,12 +111,10 @@ export function PdfExportStudioShell<T extends string>({
             className={`button button-primary s5-pdf-footer-btn-primary ${exportDone ? 'is-export-done' : ''}`}
             onClick={onExport}
             disabled={isExporting || exportDisabled || exportDone}
+            aria-live="polite"
           >
             {exportDone ? (
-              <>
-                <Check size={15} aria-hidden="true" />
-                <span>Selesai</span>
-              </>
+              <span>✓ Selesai</span>
             ) : (
               <>
                 <Download size={15} aria-hidden="true" />
@@ -240,30 +238,25 @@ export function PdfKopSignerContentEditor({
   rightSignerNip,
   onRightSignerNipChange,
 }: PdfKopSignerContentEditorProps) {
+  const uid = useId();
   return (
     <div className="s5-studio-card">
       <div className="s5-pdf-subtabs-bar">
-        <div className="s5-pdf-subtabs-group">
-          {(
-            [
-              { id: 'kop', label: 'Kop Madrasah' },
-              { id: 'title', label: 'Judul & Periode' },
-              { id: 'signer', label: 'Pejabat & TTD' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSubTabChange(tab.id)}
-              className={`s5-studio-preset-btn s5-pdf-subtab-btn ${subTab === tab.id ? 'is-active' : ''}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <JewelSegmentedControl<PdfContentSubTab>
+          ariaLabel="Sub-bagian konten dokumen PDF"
+          layoutId="pdfStudioContentSubtabPill"
+          size="sm"
+          activeId={subTab}
+          onChange={onSubTabChange}
+          items={[
+            { id: 'kop', label: 'Kop Madrasah' },
+            { id: 'title', label: 'Judul & Periode' },
+            { id: 'signer', label: 'Pejabat & TTD' },
+          ]}
+        />
 
         <button type="button" onClick={onResetDefault} className="s5-pdf-reset-btn">
-          <RotateCcw size={12} />
+          <RotateCcw size={12} aria-hidden="true" />
           <span>Reset Default</span>
         </button>
       </div>
@@ -271,27 +264,27 @@ export function PdfKopSignerContentEditor({
       {subTab === 'kop' && (
         <div className="s5-pdf-field-grid">
           <div className="field-group is-span-2">
-            <label>Mode Tampilan Kop Surat</label>
-            <div className="s5-pdf-mode-pair">
-              <button
-                type="button"
-                onClick={() => onKopModeChange('structured')}
-                className={`s5-studio-preset-btn ${kopMode === 'structured' ? 'is-active' : ''}`}
-              >
-                Kop Terstruktur (Editable)
-              </button>
-              <button
-                type="button"
-                onClick={() => onKopModeChange('image')}
-                className={`s5-studio-preset-btn ${kopMode === 'image' ? 'is-active' : ''}`}
-              >
-                Gambar Kop Resmi Penuh
-              </button>
-            </div>
+            <span id={`${uid}-kop-mode-label`} className="field-label-text" style={{ fontSize: '12px', fontWeight: 700, color: '#28473e', display: 'block', marginBottom: '4px' }}>
+              Mode Tampilan Kop Surat
+            </span>
+            <JewelSegmentedControl<KopRenderMode>
+              ariaLabel="Mode Tampilan Kop Surat"
+              layoutId="pdfStudioKopModePill"
+              roleMode="radiogroup"
+              size="sm"
+              fullWidth
+              activeId={kopMode}
+              onChange={onKopModeChange}
+              items={[
+                { id: 'structured', label: 'Kop Terstruktur (Editable)' },
+                { id: 'image', label: 'Gambar Kop Resmi Penuh' },
+              ]}
+            />
           </div>
           <div className="field-group is-span-2">
-            <label>Nama Resmi Madrasah</label>
+            <label htmlFor={`${uid}-school-name`}>Nama Resmi Madrasah</label>
             <input
+              id={`${uid}-school-name`}
               type="text"
               className="is-strong"
               value={schoolName}
@@ -299,52 +292,55 @@ export function PdfKopSignerContentEditor({
             />
           </div>
           <div className="field-group is-span-2">
-            <label>Yayasan / Lembaga Menaungi</label>
-            <input type="text" value={ministry} onChange={(e) => onMinistryChange(e.target.value)} />
+            <label htmlFor={`${uid}-ministry`}>Yayasan / Lembaga Menaungi</label>
+            <input id={`${uid}-ministry`} type="text" value={ministry} onChange={(e) => onMinistryChange(e.target.value)} />
           </div>
           <div className="field-group is-span-2">
-            <label>Akte Notaris / SK Pendirian</label>
+            <label htmlFor={`${uid}-regional`}>Akte Notaris / SK Pendirian</label>
             <input
+              id={`${uid}-regional`}
               type="text"
               value={regionalOffice}
               onChange={(e) => onRegionalOfficeChange(e.target.value)}
             />
           </div>
           <div className="field-group is-span-2">
-            <label>Keputusan Menkumham / SK Legalitas</label>
+            <label htmlFor={`${uid}-legal`}>Keputusan Menkumham / SK Legalitas</label>
             <input
+              id={`${uid}-legal`}
               type="text"
               value={legalDecree}
               onChange={(e) => onLegalDecreeChange(e.target.value)}
             />
           </div>
           <div className="field-group">
-            <label>NSM</label>
-            <input type="text" value={nsm} onChange={(e) => onNsmChange(e.target.value)} />
+            <label htmlFor={`${uid}-nsm`}>NSM</label>
+            <input id={`${uid}-nsm`} type="text" className="s5-tnum" value={nsm} onChange={(e) => onNsmChange(e.target.value)} />
           </div>
           <div className="field-group">
-            <label>NPSN</label>
-            <input type="text" value={npsn} onChange={(e) => onNpsnChange(e.target.value)} />
+            <label htmlFor={`${uid}-npsn`}>NPSN</label>
+            <input id={`${uid}-npsn`} type="text" className="s5-tnum" value={npsn} onChange={(e) => onNpsnChange(e.target.value)} />
           </div>
           <div className="field-group is-span-2">
-            <label>Status Akreditasi</label>
+            <label htmlFor={`${uid}-accred`}>Status Akreditasi</label>
             <input
+              id={`${uid}-accred`}
               type="text"
               value={accreditation}
               onChange={(e) => onAccreditationChange(e.target.value)}
             />
           </div>
           <div className="field-group is-span-2">
-            <label>Alamat Lengkap</label>
-            <input type="text" value={address} onChange={(e) => onAddressChange(e.target.value)} />
+            <label htmlFor={`${uid}-address`}>Alamat Lengkap</label>
+            <input id={`${uid}-address`} type="text" value={address} onChange={(e) => onAddressChange(e.target.value)} />
           </div>
           <div className="field-group">
-            <label>Kota / Kabupaten</label>
-            <input type="text" value={city} onChange={(e) => onCityChange(e.target.value)} />
+            <label htmlFor={`${uid}-city`}>Kota / Kabupaten</label>
+            <input id={`${uid}-city`} type="text" value={city} onChange={(e) => onCityChange(e.target.value)} />
           </div>
           <div className="field-group">
-            <label>Telepon</label>
-            <input type="text" value={phone} onChange={(e) => onPhoneChange(e.target.value)} />
+            <label htmlFor={`${uid}-phone`}>Telepon</label>
+            <input id={`${uid}-phone`} type="text" className="s5-tnum" value={phone} onChange={(e) => onPhoneChange(e.target.value)} />
           </div>
         </div>
       )}
@@ -352,8 +348,9 @@ export function PdfKopSignerContentEditor({
       {subTab === 'title' && (
         <div className="s5-pdf-field-grid">
           <div className="field-group is-span-2">
-            <label>Judul Utama Dokumen</label>
+            <label htmlFor={`${uid}-doc-title`}>Judul Utama Dokumen</label>
             <input
+              id={`${uid}-doc-title`}
               type="text"
               className="is-strong"
               value={documentTitle}
@@ -361,16 +358,19 @@ export function PdfKopSignerContentEditor({
             />
           </div>
           <div className="field-group">
-            <label>Tahun Ajaran</label>
+            <label htmlFor={`${uid}-acad-year`}>Tahun Ajaran</label>
             <input
+              id={`${uid}-acad-year`}
               type="text"
+              className="s5-tnum"
               value={academicYear}
               onChange={(e) => onAcademicYearChange(e.target.value)}
             />
           </div>
           <div className="field-group">
-            <label>Semester</label>
+            <label htmlFor={`${uid}-semester`}>Semester</label>
             <select
+              id={`${uid}-semester`}
               value={semester}
               onChange={(e) => onSemesterChange(e.target.value as 'Ganjil' | 'Genap')}
             >
@@ -380,8 +380,9 @@ export function PdfKopSignerContentEditor({
           </div>
           {onExtraNotesChange && (
             <div className="field-group is-span-2">
-              <label>Catatan Tambahan Dokumen (Opsional)</label>
+              <label htmlFor={`${uid}-extra-notes`}>Catatan Tambahan Dokumen (Opsional)</label>
               <input
+                id={`${uid}-extra-notes`}
                 type="text"
                 value={extraNotes ?? ''}
                 onChange={(e) => onExtraNotesChange(e.target.value)}
@@ -397,16 +398,18 @@ export function PdfKopSignerContentEditor({
           {showSignerDateFields && onSignerCityChange && onSignerDateChange && (
             <div className="s5-pdf-field-grid">
               <div className="field-group">
-                <label>Kota Titimangsa</label>
+                <label htmlFor={`${uid}-signer-city`}>Kota Titimangsa</label>
                 <input
+                  id={`${uid}-signer-city`}
                   type="text"
                   value={signerCity}
                   onChange={(e) => onSignerCityChange(e.target.value)}
                 />
               </div>
               <div className="field-group">
-                <label>Tanggal Pengesahan</label>
+                <label htmlFor={`${uid}-signer-date`}>Tanggal Pengesahan</label>
                 <input
+                  id={`${uid}-signer-date`}
                   type="text"
                   value={signerDate}
                   onChange={(e) => onSignerDateChange(e.target.value)}
@@ -418,25 +421,29 @@ export function PdfKopSignerContentEditor({
           <div className="s5-pdf-signer-box tone-left">
             <div className="s5-pdf-signer-box-title">Penandatangan Kiri (Pemeriksa)</div>
             <div className="field-group">
-              <label>Jabatan</label>
+              <label htmlFor={`${uid}-left-title`}>Jabatan</label>
               <input
+                id={`${uid}-left-title`}
                 type="text"
                 value={leftSignerTitle}
                 onChange={(e) => onLeftSignerTitleChange(e.target.value)}
               />
             </div>
             <div className="field-group">
-              <label>Nama &amp; Gelar</label>
+              <label htmlFor={`${uid}-left-name`}>Nama &amp; Gelar</label>
               <input
+                id={`${uid}-left-name`}
                 type="text"
                 value={leftSignerName}
                 onChange={(e) => onLeftSignerNameChange(e.target.value)}
               />
             </div>
             <div className="field-group is-span-2">
-              <label>NIP / NPK</label>
+              <label htmlFor={`${uid}-left-nip`}>NIP / NPK</label>
               <input
+                id={`${uid}-left-nip`}
                 type="text"
+                className="s5-tnum"
                 value={leftSignerNip}
                 onChange={(e) => onLeftSignerNipChange(e.target.value)}
               />
@@ -446,25 +453,29 @@ export function PdfKopSignerContentEditor({
           <div className="s5-pdf-signer-box tone-right">
             <div className="s5-pdf-signer-box-title">Penandatangan Kanan (Pengesah Utama)</div>
             <div className="field-group">
-              <label>Jabatan</label>
+              <label htmlFor={`${uid}-right-title`}>Jabatan</label>
               <input
+                id={`${uid}-right-title`}
                 type="text"
                 value={rightSignerTitle}
                 onChange={(e) => onRightSignerTitleChange(e.target.value)}
               />
             </div>
             <div className="field-group">
-              <label>Nama &amp; Gelar</label>
+              <label htmlFor={`${uid}-right-name`}>Nama &amp; Gelar</label>
               <input
+                id={`${uid}-right-name`}
                 type="text"
                 value={rightSignerName}
                 onChange={(e) => onRightSignerNameChange(e.target.value)}
               />
             </div>
             <div className="field-group is-span-2">
-              <label>NIP / NPK</label>
+              <label htmlFor={`${uid}-right-nip`}>NIP / NPK</label>
               <input
+                id={`${uid}-right-nip`}
                 type="text"
+                className="s5-tnum"
                 value={rightSignerNip}
                 onChange={(e) => onRightSignerNipChange(e.target.value)}
               />

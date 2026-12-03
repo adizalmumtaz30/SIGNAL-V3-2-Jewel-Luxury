@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -10,11 +11,9 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  Search,
   Trash2,
   TrendingUp,
   WandSparkles,
-  X,
 } from 'lucide-react';
 import type { AppState, Requirement, ValidationIssue } from '../domain/types';
 import { teachingPeriodsForDay } from '../domain/time';
@@ -23,8 +22,12 @@ import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { KpiAnimatedNumber, KpiMotionCard } from '../components/KpiMotion';
 import { TableRowActions } from '../components/TableRowActions';
 import { UnifiedPagination } from '../components/UnifiedPagination';
+import { ExpandableSearchBar } from '../components/ExpandableSearchBar';
 import {
   Button,
+  Modal,
+  TelemetrySpecPill,
+  ViewCounterCapsule,
   getClass,
   getSubject,
   getTeacher,
@@ -68,6 +71,18 @@ export function RequirementsScreen({
   const [copyModalOpen, setCopyModalOpen] = useState(false);
   const [copySourceClassId, setCopySourceClassId] = useState<string>(() => state.classes[0]?.id ?? '');
   const [copyTargetClassId, setCopyTargetClassId] = useState<string>(() => state.classes[1]?.id ?? state.classes[0]?.id ?? '');
+  const [pendingDeleteReq, setPendingDeleteReq] = useState<Requirement | null>(null);
+
+  useEffect(() => {
+    if (!pendingDeleteReq) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPendingDeleteReq(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingDeleteReq]);
 
   useEffect(() => {
     setReqPage(1);
@@ -227,9 +242,18 @@ export function RequirementsScreen({
         subtitle="Atur target jam pelajaran mingguan tiap kelas."
         meta={
           <>
-            <span>{totalJP} JP terdaftar</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>Kapasitas {totalCapacityJP} JP</span>
+            <TelemetrySpecPill>{totalJP} JP terdaftar</TelemetrySpecPill>
+            <TelemetrySpecPill>Kapasitas {totalCapacityJP} JP</TelemetrySpecPill>
+            <TelemetrySpecPill
+              showDot
+              tone={balanceExact ? 'emerald' : balanceSurplus ? 'rose' : 'amber'}
+            >
+              {balanceExact
+                ? 'Seimbang Penuh'
+                : balanceSurplus
+                  ? `Surplus ${totalJP - totalCapacityJP} JP`
+                  : `${incompleteClassCount} rombel belum lengkap`}
+            </TelemetrySpecPill>
           </>
         }
         ruleInfo={{
@@ -246,107 +270,75 @@ export function RequirementsScreen({
             id: 'copy-req',
             label: 'Salin Alokasi Rombel',
             description: 'Duplikasi struktur JP antar kelas paralel',
-            icon: <Copy size={15} />,
+            icon: <Copy size={15} strokeWidth={1.5} />,
             onClick: () => setCopyModalOpen(true),
           },
           {
             id: 'auto-generate',
             label: 'Susun Jadwal Otomatis',
             description: 'Jalankan penyusunan dari alokasi saat ini',
-            icon: <WandSparkles size={15} />,
+            icon: <WandSparkles size={15} strokeWidth={1.5} />,
             onClick: () => (criticalIssues.length > 0 && onNavigate ? onNavigate('generator') : onGenerate()),
           },
         ]}
         primaryAction={{
           label: 'Tambah Alokasi',
-          icon: <Plus size={15} />,
+          icon: <Plus size={15} strokeWidth={1.5} />,
           onClick: () => onOpenAddModal?.(),
         }}
       />
 
       {copyModalOpen && (
-        <div className="s5-drawer-overlay" style={{ display: 'grid', placeItems: 'center' }}>
-          <div
-            className="surface-card"
-            style={{
-              width: '460px',
-              maxWidth: '92vw',
-              padding: '24px',
-              boxShadow: 'var(--s5-shadow-floating)',
-              borderRadius: '14px',
-              animation: 's5MenuFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: '#92400E', letterSpacing: '0.05em' }}>
-                  SALIN ALOKASI PARALEL
-                </span>
-                <h3 style={{ margin: '2px 0 0', fontSize: '16px', fontWeight: 700, color: '#0B2923' }}>
-                  Salin Alokasi Kurikulum Rombel
-                </h3>
-              </div>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setCopyModalOpen(false)}
-                aria-label="Tutup modal"
+        <Modal
+          title="Salin Alokasi Kurikulum Rombel"
+          subtitle="Duplikasi seluruh alokasi mapel dan jam mengajar dari kelas sumber ke kelas tujuan (ideal untuk kelas paralel)."
+          icon={Copy}
+          onClose={() => setCopyModalOpen(false)}
+        >
+          <div className="s5-modal-body-stack" style={{ padding: '20px 24px 22px' }}>
+            <div className="field-group">
+              <label htmlFor="req-copy-source">Rombel Asal (Sumber Template)</label>
+              <select
+                id="req-copy-source"
+                value={copySourceClassId}
+                onChange={(e) => setCopySourceClassId(e.target.value)}
+                className="input-select"
               >
-                <X size={16} />
-              </button>
-            </div>
-
-            <p style={{ fontSize: '12px', color: '#556663', marginBottom: '18px', lineHeight: 1.5 }}>
-              Duplikasi seluruh alokasi mapel dan jam mengajar dari kelas sumber ke kelas tujuan. Sangat ideal untuk kelas paralel (contoh: 7A ke 7B).
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#0B2923', marginBottom: '6px' }}>
-                  Rombel Asal (Sumber Template)
-                </label>
-                <select
-                  value={copySourceClassId}
-                  onChange={(e) => setCopySourceClassId(e.target.value)}
-                  className="input-select"
-                  style={{ width: '100%', height: '38px', borderRadius: '8px' }}
-                >
-                  {state.classes.filter((c) => c.isActive).map((c) => {
-                    const reqCount = state.requirements.filter((r) => r.classId === c.id).length;
-                    const totalJp = state.requirements.filter((r) => r.classId === c.id).reduce((s, r) => s + r.requiredJP, 0);
-                    return (
-                      <option key={c.id} value={c.id}>
-                        Kelas {c.name} ({reqCount} mapel · {totalJp} JP)
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#0B2923', marginBottom: '6px' }}>
-                  Rombel Tujuan (Akan Diisi)
-                </label>
-                <select
-                  value={copyTargetClassId}
-                  onChange={(e) => setCopyTargetClassId(e.target.value)}
-                  className="input-select"
-                  style={{ width: '100%', height: '38px', borderRadius: '8px' }}
-                >
-                  {state.classes.filter((c) => c.isActive).map((c) => (
-                    <option key={c.id} value={c.id} disabled={c.id === copySourceClassId}>
-                      Kelas {c.name} {c.id === copySourceClassId ? '(Kelas Asal)' : ''}
+                {state.classes.filter((c) => c.isActive).map((c) => {
+                  const reqCount = state.requirements.filter((r) => r.classId === c.id).length;
+                  const totalJp = state.requirements.filter((r) => r.classId === c.id).reduce((s, r) => s + r.requiredJP, 0);
+                  return (
+                    <option key={c.id} value={c.id}>
+                      Kelas {c.name} ({reqCount} mapel · {totalJp} JP)
                     </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ padding: '10px 14px', background: '#F8FAF7', borderRadius: '8px', border: '0.75px solid #CCD8D2', fontSize: '11.5px', color: '#556663' }}>
-                <strong style={{ color: '#124037' }}>Catatan Operasional:</strong> Alokasi kelas tujuan sebelumnya akan digantikan secara presisi dengan alokasi baru dari kelas asal.
-              </div>
+                  );
+                })}
+              </select>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px' }}>
+            <div className="field-group">
+              <label htmlFor="req-copy-target">Rombel Tujuan (Akan Diisi)</label>
+              <select
+                id="req-copy-target"
+                value={copyTargetClassId}
+                onChange={(e) => setCopyTargetClassId(e.target.value)}
+                className="input-select"
+              >
+                {state.classes.filter((c) => c.isActive).map((c) => (
+                  <option key={c.id} value={c.id} disabled={c.id === copySourceClassId}>
+                    Kelas {c.name} {c.id === copySourceClassId ? '(Kelas Asal)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="s5-modal-banner is-info">
+              <span>
+                <strong>Catatan Operasional:</strong> Alokasi kelas tujuan sebelumnya akan digantikan secara presisi dengan alokasi baru dari kelas asal.
+              </span>
+            </div>
+
+            <div className="modal-actions" style={{ marginTop: '4px' }}>
               <Button variant="secondary" onClick={() => setCopyModalOpen(false)}>
                 Batal
               </Button>
@@ -361,11 +353,11 @@ export function RequirementsScreen({
                   setCopyModalOpen(false);
                 }}
               >
-                Terapkan Salinan Alokasi →
+                Terapkan Salinan Alokasi <ArrowRight size={13} aria-hidden="true" />
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       <div className="stat-grid">
@@ -460,22 +452,12 @@ export function RequirementsScreen({
 
       {liveIssues.length > 0 && (
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '8px',
-            padding: '10px 16px',
-            background: '#FFFDF5',
-            border: '1px solid #EAD39C',
-            borderRadius: '10px',
-            fontSize: '12px',
-          }}
+          className="s5-inline-callout is-warning"
+          style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#78350F' }}>
-            <AlertTriangle size={15} color="#B45309" />
-            <span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertTriangle size={15} aria-hidden="true" />
+            <span className="s5-tnum">
               <strong>{criticalIssues.length} isu kritis</strong> · <strong>{warningIssues.length} peringatan alokasi</strong>
             </span>
           </div>
@@ -485,34 +467,21 @@ export function RequirementsScreen({
               className="button button-sm button-secondary"
               onClick={() => onNavigate('validation')}
             >
-              Lihat Audit Validasi →
+              <span>Lihat Audit Validasi</span>
+              <ArrowRight size={13} aria-hidden="true" />
             </button>
           )}
         </div>
       )}
 
       <div className="toolbar-card" style={{ gap: '10px', flexWrap: 'wrap' }}>
-        <div className="table-search s5-toolbar-search" style={{ flex: 1, minWidth: '210px' }}>
-          <Search size={15} />
-          <input
-            type="text"
-            aria-label="Cari kelas, mata pelajaran, atau guru"
-            placeholder="Cari kelas, mapel, atau guru…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="search-clear-btn"
-              onClick={() => setSearchQuery('')}
-              aria-label="Hapus kata kunci"
-              title="Hapus pencarian"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
+        <ExpandableSearchBar
+          ariaLabel="Cari kelas, mata pelajaran, atau guru"
+          placeholder="Cari kelas, mapel, atau guru…"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          fullWidthWhenExpanded
+        />
 
         <select
           aria-label="Filter berdasarkan rombongan belajar"
@@ -606,9 +575,13 @@ export function RequirementsScreen({
           </button>
         )}
 
-        <span className="s5-tnum" style={{ fontSize: '12px', color: '#526861', fontWeight: 600, marginLeft: 'auto' }}>
-          Menampilkan {filteredRequirements.length} dari {state.requirements.length} alokasi
-        </span>
+        <div style={{ marginLeft: 'auto' }}>
+          <ViewCounterCapsule ariaLabel="Ringkasan alokasi tampil">
+            <span>Menampilkan</span>
+            <strong>{filteredRequirements.length}</strong>
+            <span>dari {state.requirements.length} alokasi</span>
+          </ViewCounterCapsule>
+        </div>
       </div>
 
       <div className="surface-card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -671,7 +644,7 @@ export function RequirementsScreen({
                           <span
                             className="s5-tnum"
                             style={{
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               color: isClsOver ? '#9E2A21' : isClsUnder ? '#92400E' : '#166534',
                               fontWeight: 600,
                             }}
@@ -688,7 +661,7 @@ export function RequirementsScreen({
                           <div>
                             <strong style={{ fontSize: '13px' }}>{sub?.name}</strong>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
-                              <span style={{ fontSize: '11px', color: '#526861' }}>Kode: {sub?.code}</span>
+                              <span style={{ fontSize: '12px', color: '#526861' }}>Kode: {sub?.code}</span>
                               {splitMeta && splitMeta.count > 1 && (
                                 <span
                                   className="s5-inline-badge tone-warn"
@@ -755,7 +728,7 @@ export function RequirementsScreen({
                               <Plus size={12} />
                             </button>
                           </div>
-                          <span style={{ fontSize: '11.5px', color: '#526861' }}>JP/mgg</span>
+                          <span style={{ fontSize: '12px', color: '#526861' }}>JP/mgg</span>
                         </div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -778,7 +751,7 @@ export function RequirementsScreen({
                               label: 'Hapus Alokasi',
                               icon: <Trash2 size={13} />,
                               tone: 'danger',
-                              onClick: () => onDelete(r),
+                              onClick: () => setPendingDeleteReq(r),
                             },
                           ]}
                         />
@@ -804,6 +777,72 @@ export function RequirementsScreen({
           />
         </div>
       </div>
+
+      {pendingDeleteReq && (() => {
+        const sub = getSubject(state, pendingDeleteReq.subjectId);
+        const teacher = getTeacher(state, pendingDeleteReq.teacherId);
+        const cls = getClass(state, pendingDeleteReq.classId);
+        return (
+          <Modal
+            title="Konfirmasi Hapus Alokasi JP"
+            subtitle="Alokasi kebutuhan jam pelajaran akan dihapus dari daftar kebutuhan mengajar."
+            icon={AlertTriangle}
+            onClose={() => setPendingDeleteReq(null)}
+          >
+            <div className="s5-bulk-confirm-body">
+              <div className="s5-bulk-confirm-callout is-danger" role="alert">
+                <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                  <AlertTriangle size={16} />
+                </div>
+                <div className="s5-bulk-confirm-callout-copy">
+                  <strong>
+                    Hapus alokasi {sub?.name ?? 'Mata Pelajaran'} ({pendingDeleteReq.requiredJP} JP/mgg)?
+                  </strong>
+                  <p>
+                    {state.draft && state.draft.length > 0
+                      ? 'Draf jadwal yang belum diterbitkan akan direset agar susunan jadwal tetap selaras dengan kebutuhan JP terbaru.'
+                      : 'Alokasi kebutuhan mengajar ini akan dihapus secara permanen dari kelas terkait.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="s5-bulk-confirm-preview">
+                <span className="s5-bulk-confirm-preview-title">Rincian Alokasi yang Dihapus</span>
+                <div className="s5-bulk-confirm-chips">
+                  <span className="s5-bulk-confirm-chip">
+                    <span>Kelas {cls?.name ?? '-'}</span>
+                  </span>
+                  <span className="s5-bulk-confirm-chip">
+                    <span>{sub ? `${sub.name} (${sub.code})` : '-'}</span>
+                  </span>
+                  <span className="s5-bulk-confirm-chip">
+                    <span>{teacher?.name ?? '-'}</span>
+                  </span>
+                  <span className="s5-bulk-confirm-chip">
+                    <span>{pendingDeleteReq.requiredJP} JP/minggu</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="modal-actions">
+                <Button variant="quiet" onClick={() => setPendingDeleteReq(null)}>
+                  Batal
+                </Button>
+                <Button
+                  variant="danger"
+                  icon={Trash2}
+                  onClick={() => {
+                    onDelete(pendingDeleteReq);
+                    setPendingDeleteReq(null);
+                  }}
+                >
+                  Ya, Hapus Alokasi
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
     </>
   );
 }

@@ -14,7 +14,7 @@
 }
 
 .s01-header {
-  margin-bottom: 0 !important;
+  margin-bottom: 0;
 }
 
 .s01-header-actions {
@@ -33,9 +33,11 @@
   height: auto;
   padding: 2px;
   border-radius: 10px;
-  border: 1px solid #cdd9d3;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(11, 41, 35, 0.03);
+  border: 1px solid #c6d5ce;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 1px 2px rgba(11, 41, 35, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .s01-utility-btn {
@@ -53,7 +55,16 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.s01-utility-btn svg,
+.s01-cta-btn svg,
+.s01-btn-secondary svg {
+  stroke-width: 1.5;
 }
 
 .s01-utility-btn.is-icon-only {
@@ -65,8 +76,12 @@
 }
 
 .s01-utility-btn:hover:not(:disabled) {
-  background: #f0f5f2;
+  background: #eff5f2;
   color: var(--s5-emerald-primary, #124037);
+}
+
+.s01-utility-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .s01-utility-btn:focus-visible {
@@ -93,8 +108,8 @@
   height: 38px;
   padding: 0 1.38em;
   border-radius: 10px;
-  border: 1px solid #4D7368;
-  background: linear-gradient(135deg, #124037 0%, #0b2923 100%);
+  border: 1px solid #0e362d;
+  background: linear-gradient(180deg, #164d42 0%, #0e362d 100%);
   color: #ffffff;
   font-family: var(--font-sans);
   font-size: 0.84375rem;
@@ -102,15 +117,25 @@
   white-space: nowrap;
   cursor: pointer;
   box-shadow:
-    0 3px 10px rgba(11, 41, 35, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  transition: background-color 160ms var(--s5-spring-fast), transform 160ms var(--s5-spring-fast), box-shadow 160ms ease;
+    0 2px 6px rgba(11, 41, 35, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .s01-cta-btn:hover {
-  background: linear-gradient(135deg, #174f44 0%, #10372f 100%);
+  background: linear-gradient(180deg, #19584c 0%, #113f35 100%);
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(11, 41, 35, 0.24);
+  box-shadow:
+    0 6px 16px rgba(11, 41, 35, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.s01-cta-btn:active {
+  transform: scale(0.98);
 }
 
 .s01-cta-btn:focus-visible,
@@ -385,68 +410,16 @@
   flex-direction: column;
 }
 
-/* Category Tabs */
-.s01-tabs-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 20px;
-  border-bottom: 1px solid #e1e8e4;
-  background: var(--s5-surface-elevated, #FCFDFB);
-  flex-wrap: wrap;
-}
-
-.s01-tablist {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow-x: auto;
-}
-
-.s01-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 1.04em 1.19em;
-  border: none;
-  background: transparent;
-  color: var(--s5-ink-tertiary, #526861);
-  font-family: var(--font-sans);
-  font-size: 0.90625rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: color 150ms ease, border-color 150ms ease;
-}
-
-.s01-tab:hover {
-  color: var(--s5-emerald-primary, #124037);
-}
-
-.s01-tab.is-active {
-  color: var(--s5-emerald-primary, #124037);
-  border-bottom-color: var(--s5-emerald-primary, #124037);
-}
-
-.s01-tab-count {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.78125rem;
-  font-weight: 700;
-  color: var(--s5-ink-tertiary, #526861);
-}
-
-.s01-tab.is-active .s01-tab-count {
-  color: var(--s5-emerald-primary, #124037);
-}
+/* Category Tabs — Unified Figma-Pro Porcelain Segmented Rail (governed by sakala-design-system.css) */
 
 .s01-summary-meta {
-  font-size: 0.84375rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--s5-ink-tertiary, #526861);
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 /* Single-Line Search & Filter Bar */
@@ -547,20 +520,32 @@
   height: 38px;
   padding: 0 1em;
   border-radius: 10px;
-  border: 1px solid #cdd9d3;
-  background: #ffffff;
+  border: 1px solid #c6d5ce;
+  background: rgba(255, 255, 255, 0.92);
   color: var(--s5-ink-secondary, #2F443E);
   font-family: var(--font-sans);
   font-size: 0.84375rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  box-shadow:
+    0 1px 2px rgba(11, 41, 35, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .s01-btn-secondary:hover {
-  background: var(--s5-canvas-subtle, #F0F4F1);
-  border-color: var(--s5-emerald-primary, #124037);
+  background: #f2f7f4;
+  border-color: #9cb5aa;
   color: var(--s5-emerald-primary, #124037);
+}
+
+.s01-btn-secondary:active {
+  transform: scale(0.98);
 }
 
 .s01-btn-secondary.is-active {
@@ -1106,6 +1091,55 @@
   flex-wrap: wrap;
 }
 
+.s01-drawer-number-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.s01-copy-number-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd9d2;
+  background: #ffffff;
+  color: #124037;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.s01-copy-number-btn:hover {
+  background: #edf5f1;
+  border-color: #82a79a;
+}
+
+.s01-copy-number-btn:active {
+  transform: scale(0.98);
+}
+
+.s01-copy-number-btn.is-copied {
+  background: #e6f4ec;
+  border-color: #2f7d5b;
+  color: #145339;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s01-copy-number-btn {
+    transition: none;
+    transform: none;
+  }
+}
+
 .s01-drawer-preview-box {
   display: flex;
   flex-direction: column;
@@ -1257,7 +1291,6 @@
 
 /* Paket 3: Narrow viewport & prefers-reduced-motion polish */
 @media (max-width: 680px) {
-  .s01-tabs-bar,
   .s01-filter-section,
   .s01-pagination {
     padding-left: 14px;

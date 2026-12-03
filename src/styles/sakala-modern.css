@@ -68,16 +68,23 @@
 }
 
 /* Base Reset & Ambient Backdrop */
+html {
+  font-size: 16px;
+}
+
 html, body {
   margin: 0;
   padding: 0;
   background: var(--cp-ambient-bg);
   color: var(--text-body);
   font-family: 'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 13.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+}
+
+body {
+  font-size: 14.5px;
 }
 
 * {
@@ -223,7 +230,7 @@ html, body {
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sidebar-toggle-btn:hover {
@@ -271,7 +278,7 @@ html, body {
   font-weight: 600;
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
 }
 
@@ -426,7 +433,7 @@ html, body {
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sakala-pill-btn:hover {
@@ -454,7 +461,7 @@ html, body {
   place-items: center;
   position: relative;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sakala-bell-btn:hover {
@@ -667,7 +674,7 @@ html, body {
   font-size: 11.5px;
   font-weight: 700;
   color: transparent;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .master-empty-slot:hover {
@@ -826,7 +833,7 @@ html, body {
   align-items: center;
   gap: 6px;
   box-shadow: var(--teal-pill-shadow);
-  transition: all 0.15s ease;
+  transition: filter 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cp-operational-btn:hover {
@@ -1050,7 +1057,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cp-action-banner-btn:hover {
@@ -1126,7 +1133,7 @@ html, body {
   align-items: center;
   gap: 8px;
   box-shadow: var(--teal-pill-shadow);
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .button:hover,
@@ -1156,7 +1163,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .button-secondary:hover,
@@ -1164,6 +1171,11 @@ html, body {
   background: var(--cp-canvas);
   border-color: var(--teal-primary);
   color: var(--teal-primary);
+}
+
+.button-secondary:active:not(:disabled),
+.outline-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .button-danger {
@@ -1269,7 +1281,7 @@ table.matrix-table tbody td {
   padding: 8px 10px;
   box-shadow: 0 2px 8px rgba(14, 93, 102, 0.06);
   cursor: grab;
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1362,7 +1374,7 @@ textarea {
   font-size: 13.5px;
   font-family: inherit;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.03);
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 input:focus,
@@ -1410,7 +1422,7 @@ textarea:focus {
   max-width: 580px;
   width: 100%;
   overflow: hidden;
-  animation: modalEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalEnter 210ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes modalEnter {
@@ -1619,7 +1631,7 @@ textarea:focus {
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .table-row-action:hover {
@@ -1662,48 +1674,7 @@ textarea:focus {
   margin-bottom: 3px;
 }
 
-/* ========================================================================= */
-/* SEGMENTED TABS                                                            */
-/* ========================================================================= */
-.segmented-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--cp-canvas);
-  border: 1px solid var(--cp-border);
-  padding: 4px;
-  border-radius: var(--r-pill);
-  width: fit-content;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.segmented-tabs button {
-  height: 32px;
-  padding: 0 16px;
-  background: transparent;
-  border: none;
-  border-radius: var(--r-pill);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.segmented-tabs button:hover {
-  color: var(--text-title);
-}
-
-.segmented-tabs button.active {
-  background: #ffffff;
-  color: var(--teal-primary);
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
+/* .segmented-tabs governed by canonical PorcelainTabs in sakala-design-system.css */
 
 /* ========================================================================= */
 /* DATA TABLES & PAGINATION                                                  */
@@ -1836,7 +1807,7 @@ table.data-table tbody tr:hover td {
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .page-btn:hover:not(:disabled) {
@@ -2001,7 +1972,7 @@ table.data-table tbody tr:hover td {
   border-radius: var(--r-md);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
   overflow: hidden;
-  transition: all 0.15s ease;
+  transition: box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .issue-item:hover {
@@ -2017,11 +1988,27 @@ table.data-table tbody tr:hover td {
 }
 
 .issue-item-main {
+  width: 100%;
+  border: 0;
+  background: transparent;
   padding: 14px 18px;
   display: flex;
   align-items: flex-start;
   gap: 14px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.issue-item-main:hover {
+  background: #faf9f4;
+}
+
+.issue-item-main:focus-visible {
+  outline: 2px solid #2b6e68;
+  outline-offset: -2px;
 }
 
 .issue-severity-icon {
@@ -2328,7 +2315,7 @@ table.data-table tbody tr:hover td {
   flex-direction: column;
   align-items: center;
   background: #faf8f5;
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .restore-dropzone:hover {
@@ -2401,7 +2388,7 @@ table.data-table tbody tr:hover td {
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .day-toggle:hover {
@@ -2493,7 +2480,7 @@ table.data-table tbody tr:hover td {
   padding: 8px 12px;
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qualification-check:hover {
@@ -2611,7 +2598,7 @@ table.data-table tbody tr:hover td {
   background: #ffffff;
   box-shadow: 0 16px 40px rgba(14, 40, 45, 0.18);
   border: 1px solid var(--cp-border);
-  animation: modalEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
   max-width: 440px;
 }
 

@@ -19,6 +19,7 @@ export type ScreenId =
   | 'workload'
   | 'attendance'
   | 'persuratan'
+  | 'cards'
   | 'generator'
   | 'master'
   | 'requirements'
@@ -27,7 +28,7 @@ export type ScreenId =
   | 'backup'
   | 'settings';
 
-export type MasterTab = 'classes' | 'teachers' | 'subjects';
+export type MasterTab = 'classes' | 'teachers' | 'subjects' | 'students';
 export type AddType = 'class' | 'teacher' | 'subject' | null;
 export interface EditSlotContext {
   classId: string;
@@ -58,6 +59,7 @@ export function titleForScreen(screen: ScreenId) {
     workload: 'Statistik Beban Guru',
     attendance: 'Presensi Guru',
     persuratan: 'Pusat Persuratan & Arsip',
+    cards: 'Studio Kartu Sekolah',
     generator: 'Penyusun Jadwal Otomatis',
     master: 'Data Master Madrasah',
     requirements: 'Kebutuhan & Alokasi JP',
@@ -132,7 +134,7 @@ export function Button({
       className={`button button-${variant} ${sizeClass} ${className}`.trim()}
       onClick={onClick}
     >
-      {Icon && <Icon size={iconSize} className="btn-icon" />}
+      {Icon && <Icon size={iconSize} strokeWidth={1.5} className="btn-icon" aria-hidden="true" />}
       <span className="btn-label">{children}</span>
     </button>
   );
@@ -191,9 +193,50 @@ export function StatusPill({
       : Activity);
   return (
     <span className={`status-pill status-${status} ${className}`.trim()} role="status">
-      <Icon size={12} className="status-pill-icon" aria-hidden="true" />
+      <Icon size={12} strokeWidth={1.5} className="status-pill-icon" aria-hidden="true" />
       <span className="status-pill-text">{children}</span>
     </span>
+  );
+}
+
+export function TelemetrySpecPill({
+  children,
+  tone = 'neutral',
+  showDot = false,
+  icon: Icon,
+  className = '',
+}: {
+  children: ReactNode;
+  tone?: 'neutral' | 'emerald' | 'amber' | 'rose';
+  showDot?: boolean;
+  icon?: LucideIcon;
+  className?: string;
+}) {
+  return (
+    <span className={`s5-telemetry-pill is-tone-${tone} s5-tnum ${className}`.trim()}>
+      {showDot && <span className="s5-telemetry-dot" aria-hidden="true" />}
+      {Icon && <Icon size={12} strokeWidth={1.5} aria-hidden="true" />}
+      <span>{children}</span>
+    </span>
+  );
+}
+
+export function ViewCounterCapsule({
+  children,
+  icon: Icon,
+  className = '',
+  ariaLabel,
+}: {
+  children: ReactNode;
+  icon?: LucideIcon;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <div className={`s5-view-counter-capsule s5-tnum ${className}`.trim()} aria-label={ariaLabel}>
+      {Icon && <Icon size={13} strokeWidth={1.5} className="s5-view-counter-icon" aria-hidden="true" />}
+      {children}
+    </div>
   );
 }
 

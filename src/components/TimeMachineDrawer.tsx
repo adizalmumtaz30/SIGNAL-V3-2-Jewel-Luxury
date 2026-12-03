@@ -26,6 +26,7 @@ import {
 } from '../storage/snapshotEngine';
 import type { BackupParseResult } from '../storage/db';
 import { validateAndRestoreBackupBlobs } from '../domain/persuratan/attachments/attachmentStore';
+import { MotionModalDialog, MotionSlideDrawer } from './KpiMotion';
 
 interface TimeMachineDrawerProps {
   isOpen: boolean;
@@ -51,8 +52,6 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
   const [pendingImport, setPendingImport] = useState<{ fileName: string; parsed: BackupParseResult } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   const loadData = async () => {
     try {
@@ -70,26 +69,9 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      prevFocusRef.current =
-        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
       loadData();
-      setTimeout(() => closeBtnRef.current?.focus(), 30);
-    } else if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
-      prevFocusRef.current.focus();
-      prevFocusRef.current = null;
     }
   }, [isOpen]);
-
-  // Handle escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   const handleCreateMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,7 +110,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
     try {
       await deleteSnapshot(id);
       setSnapshots((prev) => prev.filter((s) => s.id !== id));
-      onNotify('Snapshot berhasil dihapus dari arsip lokal.', 'info');
+      onNotify('Snapshot berhasil dihapus dari riwayat snapshot.', 'info');
     } catch (err) {
       console.error(err);
     }
@@ -217,17 +199,14 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
   const starredSnapshots = snapshots.filter((s) => s.isStarred);
   const autoSnapshots = snapshots.filter((s) => !s.isStarred);
 
-  if (!isOpen) return null;
-
   return (
-    <div className="s5-drawer-overlay" role="presentation" onClick={onClose}>
-      <div
-        className="s5-drawer-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="s5-time-machine-title"
-        style={{ width: '480px', maxWidth: '100%' }}
-        onClick={(e) => e.stopPropagation()}
+    <>
+      <MotionSlideDrawer
+        isOpen={isOpen}
+        onClose={onClose}
+        onBackdropClick={onClose}
+        ariaLabelledBy="s5-time-machine-title"
+        panelStyle={{ width: '480px', maxWidth: '100%' }}
       >
         {/* Header */}
         <div className="s5-drawer-header">
@@ -245,32 +224,25 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 color: '#124037',
               }}
             >
-              <Clock size={16} />
+              <Clock size={16} aria-hidden="true" />
             </div>
             <div>
               <strong id="s5-time-machine-title" style={{ fontSize: '14.5px', color: '#0B2923', display: 'block' }}>
                 Riwayat Versi &amp; Cadangan
               </strong>
-              <small style={{ fontSize: '11px', color: '#4B635D' }}>
+              <small style={{ fontSize: '12px', color: '#4B635D' }}>
                 Titik Pemulihan &amp; Keamanan Data Madrasah
               </small>
             </div>
           </div>
           <button
-            ref={closeBtnRef}
             type="button"
+            className="icon-button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#4B635D',
-              cursor: 'pointer',
-              padding: '6px',
-              borderRadius: '6px',
-            }}
+            style={{ color: '#4B635D' }}
             aria-label="Tutup Riwayat Versi"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -287,7 +259,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              fontSize: '11.5px',
+              fontSize: '12px',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#124037' }}>
@@ -299,78 +271,44 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
             <span
               style={{
                 padding: '2px 8px',
-                borderRadius: '12px',
+                borderRadius: '8px',
                 background: '#E8F5EE',
                 color: '#1B5E43',
                 fontWeight: 600,
-                fontSize: '11px',
+                fontSize: '12px',
               }}
             >
-              STATUS AMAN
+              Status Aman
             </span>
           </div>
 
           {/* Action Ribbon: New Milestone + Export .sakala + Import */}
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => setIsCreating(!isCreating)}
-              style={{
-                flex: 1,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: '#124037',
-                color: '#FFFFFF',
-                border: 'none',
-                fontWeight: 600,
-                fontSize: '11.5px',
-                cursor: 'pointer',
-              }}
+              className="button button-primary button-sm"
+              style={{ flex: 1 }}
             >
-              <Plus size={14} />
+              <Plus size={14} aria-hidden="true" />
               <span>Titik Baru</span>
             </button>
             <button
+              type="button"
               onClick={handleExportFile}
+              className="button button-secondary button-sm"
               title="Unduh Berkas Cadangan Terverifikasi SHA-256 .sakala"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: '#FFFFFF',
-                border: '0.75px solid #CBD8D1',
-                color: '#124037',
-                fontWeight: 600,
-                fontSize: '11.5px',
-                cursor: 'pointer',
-              }}
             >
-              <Download size={14} />
+              <Download size={14} aria-hidden="true" />
               <span>Ekspor .sakala</span>
             </button>
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
+              className="button button-secondary button-sm"
               title="Pulihkan dari Berkas .sakala, .signal, atau .json"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: '#FFFFFF',
-                border: '0.75px solid #CCD8D2',
-                color: '#3B504A',
-                fontWeight: 600,
-                fontSize: '11.5px',
-                cursor: 'pointer',
-              }}
             >
-              <Upload size={14} />
+              <Upload size={14} aria-hidden="true" />
               <span>Impor</span>
             </button>
             <input
@@ -395,9 +333,10 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               }}
             >
               <label
+                htmlFor="tm-new-label"
                 style={{
                   display: 'block',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: '#0B2923',
                   marginBottom: '6px',
@@ -406,6 +345,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 Label Titik Pemulihan Manual
               </label>
               <input
+                id="tm-new-label"
                 type="text"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
@@ -429,7 +369,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                     borderRadius: '6px',
                     border: '0.75px solid #CCD8D2',
                     background: '#FFFFFF',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     cursor: 'pointer',
                   }}
                 >
@@ -443,7 +383,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                     border: 'none',
                     background: '#124037',
                     color: '#FFFFFF',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
@@ -459,7 +399,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
             <div style={{ marginBottom: '22px' }}>
               <div
                 style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   letterSpacing: '0.07em',
                   color: '#855318',
@@ -481,7 +421,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
           <div>
             <div
               style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 letterSpacing: '0.07em',
                 color: '#526861',
@@ -518,208 +458,119 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
 
         {/* Footer */}
         <div className="s5-drawer-footer">
-          <button
-            onClick={onClose}
-            style={{
-              padding: '7px 16px',
-              borderRadius: '7px',
-              border: '0.75px solid #CCD8D2',
-              background: '#FFFFFF',
-              color: '#3B504A',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
+          <button type="button" className="button button-secondary" onClick={onClose}>
             Tutup (Esc)
           </button>
         </div>
-      </div>
+      </MotionSlideDrawer>
 
       {/* Confirmation Modal for Restore */}
-      {confirmRestoreId && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            display: 'grid',
-            placeItems: 'center',
-            zIndex: 350,
-            padding: '16px',
-          }}
-          onClick={() => setConfirmRestoreId(null)}
-        >
-          <div
-            style={{
-              width: '420px',
-              background: '#FFFFFF',
-              borderRadius: '12px',
-              padding: '20px',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                marginBottom: '12px',
-                color: '#8F2D24',
-              }}
+      <MotionModalDialog
+        isOpen={Boolean(confirmRestoreId)}
+        onClose={() => setConfirmRestoreId(null)}
+        ariaLabel="Konfirmasi Pemulihan Data"
+        panelStyle={{ width: 'min(440px, 94vw)' }}
+        onBackdropMouseDown={(e) => e.target === e.currentTarget && setConfirmRestoreId(null)}
+      >
+        <div className="modal-head">
+          <div className="modal-title-icon" style={{ background: '#fef2f0', color: '#9e3223' }} aria-hidden="true">
+            <AlertTriangle size={20} aria-hidden="true" />
+          </div>
+          <div>
+            <h2>Konfirmasi Pemulihan Data</h2>
+            <p>Titik penyelamatan kondisi aktif akan dibuat sebelum pemulihan.</p>
+          </div>
+          <button type="button" className="icon-button" onClick={() => setConfirmRestoreId(null)} aria-label="Tutup dialog">
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="s5-confirm-modal-body">
+          <p className="s5-confirm-copy">
+            Anda akan memulihkan data madrasah ke titik snapshot ini. Sistem akan secara otomatis
+            membuat salinan keselamatan dari kondisi saat ini, sehingga tindakan ini aman dan dapat
+            dibatalkan kembali.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button type="button" className="button button-secondary" onClick={() => setConfirmRestoreId(null)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => confirmRestoreId && executeRestore(confirmRestoreId)}
             >
-              <AlertTriangle size={20} />
-              <strong style={{ fontSize: '15px' }}>Konfirmasi Pemulihan Data</strong>
-            </div>
-            <p style={{ fontSize: '12.5px', color: '#3B504A', lineHeight: 1.5, marginBottom: '16px' }}>
-              Anda akan memulihkan data madrasah ke titik snapshot ini. Sistem akan secara otomatis
-              membuat salinan keselamatan dari kondisi saat ini, sehingga tindakan ini aman dan dapat
-              dibatalkan kembali.
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button
-                onClick={() => setConfirmRestoreId(null)}
-                style={{
-                  padding: '7px 14px',
-                  borderRadius: '7px',
-                  border: '0.75px solid #CCD8D2',
-                  background: '#FFFFFF',
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                Batal
-              </button>
-              <button
-                onClick={() => executeRestore(confirmRestoreId)}
-                style={{
-                  padding: '7px 16px',
-                  borderRadius: '7px',
-                  border: 'none',
-                  background: '#124037',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                Ya, Pulihkan Sekarang
-              </button>
-            </div>
+              Ya, Pulihkan Sekarang
+            </button>
           </div>
         </div>
-      )}
+      </MotionModalDialog>
 
       {/* Confirmation Modal for File Import (.signal / .json) */}
-      {pendingImport && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            display: 'grid',
-            placeItems: 'center',
-            zIndex: 360,
-            padding: '16px',
-          }}
-          onClick={() => setPendingImport(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Konfirmasi Impor Berkas Cadangan"
-            style={{
-              width: '460px',
-              maxWidth: '100%',
-              background: '#FFFFFF',
-              borderRadius: '12px',
-              padding: '20px',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                marginBottom: '10px',
-                color: pendingImport.parsed.verification === 'legacy_unverified' ? '#92400E' : '#124037',
-              }}
-            >
-              <AlertTriangle size={20} />
-              <strong style={{ fontSize: '15px' }}>
-                {pendingImport.parsed.verification === 'legacy_unverified'
-                  ? 'Peringatan: Berkas Lama Tanpa Checksum SHA-256'
-                  : 'Konfirmasi Pemulihan Berkas Terverifikasi SHA-256'}
-              </strong>
-            </div>
-
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background: pendingImport.parsed.verification === 'legacy_unverified' ? '#FEF3C7' : '#ECFDF5',
-                border: `1px solid ${pendingImport.parsed.verification === 'legacy_unverified' ? '#F59E0B' : '#A7F3D0'}`,
-                color: pendingImport.parsed.verification === 'legacy_unverified' ? '#92400E' : '#065F46',
-                fontSize: '11.5px',
-                lineHeight: 1.45,
-                marginBottom: '12px',
-              }}
-            >
-              {pendingImport.parsed.verification === 'legacy_unverified'
-                ? pendingImport.parsed.warnings[0]
-                : 'Checksum SHA-256 cocok. Checksum hanya memverifikasi keutuhan berkas dari kerusakan/perubahan, bukan enkripsi maupun tanda tangan digital.'}
-            </div>
-
-            <p style={{ fontSize: '12px', color: '#3B504A', lineHeight: 1.5, marginBottom: '14px' }}>
-              Berkas <strong>{pendingImport.fileName}</strong> berisi{' '}
-              <strong>{pendingImport.parsed.state.classes.length} kelas</strong>,{' '}
-              <strong>{pendingImport.parsed.state.teachers.length} guru</strong>,{' '}
-              <strong>{pendingImport.parsed.state.subjects.length} mapel</strong>, dan{' '}
-              <strong>{pendingImport.parsed.state.teacherAssignments?.length ?? 0} penugasan guru</strong>.
-              Salinan keselamatan (pre-rollback) dari kondisi saat ini akan dibuat otomatis sebelum data diterapkan.
-            </p>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => setPendingImport(null)}
+      <MotionModalDialog
+        isOpen={Boolean(pendingImport)}
+        onClose={() => setPendingImport(null)}
+        ariaLabel="Konfirmasi Impor Berkas Cadangan"
+        panelStyle={{ width: 'min(480px, 94vw)' }}
+        onBackdropMouseDown={(e) => e.target === e.currentTarget && setPendingImport(null)}
+      >
+        {pendingImport && (
+          <>
+            <div className="modal-head">
+              <div
+                className="modal-title-icon"
                 style={{
-                  padding: '7px 14px',
-                  borderRadius: '7px',
-                  border: '0.75px solid #CCD8D2',
-                  background: '#FFFFFF',
-                  fontSize: '12px',
-                  cursor: 'pointer',
+                  background: pendingImport.parsed.verification === 'legacy_unverified' ? '#fdf6e9' : '#eef7f2',
+                  color: pendingImport.parsed.verification === 'legacy_unverified' ? '#855318' : '#124037',
                 }}
+                aria-hidden="true"
               >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={confirmExecuteImport}
-                style={{
-                  padding: '7px 16px',
-                  borderRadius: '7px',
-                  border: 'none',
-                  background: pendingImport.parsed.verification === 'legacy_unverified' ? '#B45309' : '#124037',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                {pendingImport.parsed.verification === 'legacy_unverified'
-                  ? 'Tetap Pulihkan (Tanpa Verifikasi)'
-                  : 'Ya, Pulihkan Sekarang'}
+                <AlertTriangle size={20} aria-hidden="true" />
+              </div>
+              <div>
+                <h2>
+                  {pendingImport.parsed.verification === 'legacy_unverified'
+                    ? 'Berkas Lama Tanpa Checksum SHA-256'
+                    : 'Pemulihan Berkas Terverifikasi SHA-256'}
+                </h2>
+                <p>Salinan keselamatan (pre-rollback) akan dibuat otomatis.</p>
+              </div>
+              <button type="button" className="icon-button" onClick={() => setPendingImport(null)} aria-label="Tutup dialog">
+                <X size={17} aria-hidden="true" />
               </button>
             </div>
-          </div>
-        </div>
-      )}
-    </div>
+
+            <div className="s5-confirm-modal-body">
+              <div
+                className={`s5-modal-banner ${pendingImport.parsed.verification === 'legacy_unverified' ? 'is-warning' : ''}`}
+              >
+                {pendingImport.parsed.verification === 'legacy_unverified'
+                  ? pendingImport.parsed.warnings[0]
+                  : 'Checksum SHA-256 cocok. Checksum hanya memverifikasi keutuhan berkas dari kerusakan/perubahan, bukan enkripsi maupun tanda tangan digital.'}
+              </div>
+
+              <p className="s5-confirm-copy s5-tnum">
+                Berkas <strong>{pendingImport.fileName}</strong> berisi{' '}
+                <strong>{pendingImport.parsed.state.classes.length} kelas</strong>,{' '}
+                <strong>{pendingImport.parsed.state.teachers.length} guru</strong>,{' '}
+                <strong>{pendingImport.parsed.state.subjects.length} mapel</strong>, dan{' '}
+                <strong>{pendingImport.parsed.state.teacherAssignments?.length ?? 0} penugasan guru</strong>.
+              </p>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" className="button button-secondary" onClick={() => setPendingImport(null)}>
+                  Batal
+                </button>
+                <button type="button" className="button button-primary" onClick={confirmExecuteImport}>
+                  {pendingImport.parsed.verification === 'legacy_unverified'
+                    ? 'Tetap Pulihkan (Tanpa Verifikasi)'
+                    : 'Ya, Pulihkan Sekarang'}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </MotionModalDialog>
+    </>
   );
 
   function renderSnapshotCard(snap: StateSnapshot) {
@@ -746,8 +597,9 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               {snap.label}
             </strong>
             <small
+              className="s5-tnum"
               style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 color: '#526861',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -755,13 +607,15 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 marginTop: '2px',
               }}
             >
-              <Calendar size={11} /> {formatTimestamp(snap.timestamp)}
+              <Calendar size={11} aria-hidden="true" /> {formatTimestamp(snap.timestamp)}
             </small>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <button
+              type="button"
               onClick={(e) => handleToggleStar(snap.id, e)}
               title={snap.isStarred ? 'Hapus Bintang' : 'Tandai Bintang (Kebal Purge)'}
+              aria-label={snap.isStarred ? `Hapus bintang dari ${snap.label}` : `Tandai bintang ${snap.label}`}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -770,11 +624,13 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 padding: '4px',
               }}
             >
-              <Star size={15} fill={snap.isStarred ? '#C68B2C' : 'none'} />
+              <Star size={15} fill={snap.isStarred ? '#C68B2C' : 'none'} aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={(e) => handleDelete(snap.id, e)}
               title="Hapus Snapshot Ini"
+              aria-label={`Hapus snapshot ${snap.label}`}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -783,14 +639,14 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 padding: '4px',
               }}
             >
-              <Trash2 size={13} />
+              <Trash2 size={13} aria-hidden="true" />
             </button>
           </div>
         </div>
 
         <div
           style={{
-            fontSize: '11px',
+            fontSize: '12px',
             color: '#3B504A',
             marginBottom: '10px',
             lineHeight: 1.4,
@@ -801,23 +657,11 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
+            type="button"
+            className="button button-sm button-secondary"
             onClick={() => setConfirmRestoreId(snap.id)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '4px 10px',
-              borderRadius: '6px',
-              border: '0.75px solid #CCD8D2',
-              background: '#FFFFFF',
-              color: '#124037',
-              fontSize: '11px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              transition: 'all 0.14s ease',
-            }}
           >
-            <RotateCcw size={12} />
+            <RotateCcw size={12} aria-hidden="true" />
             <span>Pulihkan Titik Ini</span>
           </button>
         </div>

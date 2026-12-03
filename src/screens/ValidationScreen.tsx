@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -10,11 +11,10 @@ import {
   Info,
   RefreshCw,
   RotateCcw,
-  Search,
   ShieldCheck,
-  X,
   XCircle,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { AppState, Day, ValidationIssue } from '../domain/types';
 import type { validateSchedule } from '../domain/validator';
 import {
@@ -25,8 +25,10 @@ import {
 } from '../domain/validationLabels';
 import { AiConflictHelper } from '../components/AiConflictHelper';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
-import { KpiAnimatedNumber, KpiMotionCard, MotionStaggerItem } from '../components/KpiMotion';
-import { Button, type ScreenId } from '../components/ScreenPrimitives';
+import { KpiAnimatedNumber, KpiMotionCard, MICRO_EASE, MICRO_EASE_OUT, MotionStaggerItem } from '../components/KpiMotion';
+import { ExpandableSearchBar } from '../components/ExpandableSearchBar';
+import { JewelSegmentedControl } from '../components/ui/JewelSegmentedControl';
+import { Button, TelemetrySpecPill, ViewCounterCapsule, type ScreenId } from '../components/ScreenPrimitives';
 
 export function ValidationScreen({
   state,
@@ -51,6 +53,7 @@ export function ValidationScreen({
   onOpenPdfModal?: () => void;
   onExportCSV?: () => void;
 }) {
+  const shouldReduceMotion = useReducedMotion();
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'teacher' | 'class' | 'time' | 'allocation'>('all');
   const [severityFilter, setSeverityFilter] = useState<'all' | 'error' | 'warning'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -95,6 +98,17 @@ export function ValidationScreen({
         kicker="KEPATUHAN ATURAN JADWAL"
         title="Validasi & Konflik Jadwal"
         subtitle="Periksa kepatuhan aturan sebelum jadwal diterbitkan."
+        meta={
+          <>
+            <TelemetrySpecPill showDot tone={hardErrors.length === 0 ? 'emerald' : 'rose'}>
+              {hardErrors.length === 0 ? '0 bentrok wajib' : `${hardErrors.length} bentrok wajib`}
+            </TelemetrySpecPill>
+            <TelemetrySpecPill tone={warningCount > 0 ? 'amber' : 'neutral'}>
+              {warningCount} saran optimalisasi
+            </TelemetrySpecPill>
+            <TelemetrySpecPill>Kepatuhan {complianceScore}%</TelemetrySpecPill>
+          </>
+        }
         ruleInfo={{
           title: 'Aturan Validasi Jadwal',
           items: [
@@ -104,14 +118,14 @@ export function ValidationScreen({
           ],
         }}
         overflowLabel={onExportCSV || onOpenPdfModal ? 'Ekspor' : undefined}
-        overflowIcon={<Download size={15} />}
+        overflowIcon={<Download size={15} strokeWidth={1.5} aria-hidden="true" />}
         overflowActions={[
           ...(onOpenPdfModal
             ? [
                 {
                   id: 'val-pdf',
                   label: 'Cetak & Ekspor PDF',
-                  icon: <FileText size={15} />,
+                  icon: <FileText size={15} strokeWidth={1.5} aria-hidden="true" />,
                   onClick: onOpenPdfModal,
                 },
               ]
@@ -121,7 +135,7 @@ export function ValidationScreen({
                 {
                   id: 'val-csv',
                   label: 'Ekspor CSV',
-                  icon: <FileSpreadsheet size={15} />,
+                  icon: <FileSpreadsheet size={15} strokeWidth={1.5} aria-hidden="true" />,
                   onClick: onExportCSV,
                 },
               ]
@@ -129,15 +143,15 @@ export function ValidationScreen({
         ]}
         primaryAction={{
           label: 'Uji Ulang Jadwal',
-          icon: <RefreshCw size={15} />,
+          icon: <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />,
           onClick: onValidate,
         }}
       />
 
       {combined.length > 0 && (
         <div className={`validation-banner ${hardErrors.length ? 'validation-banner-warning' : 'validation-banner-good'}`}>
-          <div className="validation-banner-mark">
-            {hardErrors.length ? <AlertTriangle size={24} /> : <ShieldCheck size={24} />}
+          <div className="validation-banner-mark" aria-hidden="true">
+            {hardErrors.length ? <AlertTriangle size={24} aria-hidden="true" /> : <ShieldCheck size={24} aria-hidden="true" />}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h2>{hardErrors.length ? 'Terdapat Pelanggaran Aturan Wajib' : 'Jadwal Lolos Aturan Wajib dengan Catatan'}</h2>
@@ -157,7 +171,7 @@ export function ValidationScreen({
           </div>
           <div className="validation-banner-count">
             <strong className="s5-tnum">{hardErrors.length}</strong>
-            <span>BENTROK WAJIB</span>
+            <span>Bentrok Wajib</span>
           </div>
         </div>
       )}
@@ -176,7 +190,7 @@ export function ValidationScreen({
             </strong>
             <span className="stat-unit">kepatuhan</span>
           </div>
-          <div className="stat-sub">
+          <div className="stat-sub s5-tnum">
             {hardErrors.length === 0 ? 'Lolos semua aturan wajib' : `${hardErrors.length} pelanggaran wajib`}
           </div>
         </KpiMotionCard>
@@ -212,7 +226,7 @@ export function ValidationScreen({
             </strong>
             <span className="stat-unit">saran</span>
           </div>
-          <div className="stat-sub">Preferensi blok 2 JP &amp; beban</div>
+          <div className="stat-sub s5-tnum">Preferensi blok 2 JP &amp; beban</div>
         </KpiMotionCard>
 
         <KpiMotionCard index={3} className="stat-card tone-rose">
@@ -241,24 +255,21 @@ export function ValidationScreen({
 
       {combined.length > 0 && (
         <div className="toolbar-card" style={{ gap: '10px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {[
-              { id: 'all', label: `Semua (${categoryCounts.all})` },
-              { id: 'teacher', label: `Guru & Beban (${categoryCounts.teacher})` },
-              { id: 'class', label: `Kelas & Blok (${categoryCounts.class})` },
-              { id: 'time', label: `Waktu & Hari (${categoryCounts.time})` },
-              { id: 'allocation', label: `Alokasi & Master (${categoryCounts.allocation})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`filter-tab-btn ${categoryFilter === tab.id ? 'active' : ''}`}
-                aria-pressed={categoryFilter === tab.id}
-                onClick={() => setCategoryFilter(tab.id as typeof categoryFilter)}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="s5-jewel-seg-scroll">
+            <JewelSegmentedControl<'all' | 'teacher' | 'class' | 'time' | 'allocation'>
+              ariaLabel="Kategori masalah validasi"
+              layoutId="validationCategoryPill"
+              size="sm"
+              activeId={categoryFilter}
+              onChange={setCategoryFilter}
+              items={[
+                { id: 'all', label: 'Semua', count: categoryCounts.all },
+                { id: 'teacher', label: 'Guru & Beban', count: categoryCounts.teacher },
+                { id: 'class', label: 'Kelas & Blok', count: categoryCounts.class },
+                { id: 'time', label: 'Waktu & Hari', count: categoryCounts.time },
+                { id: 'allocation', label: 'Alokasi & Master', count: categoryCounts.allocation },
+              ]}
+            />
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto', flexWrap: 'wrap' }}>
@@ -274,26 +285,17 @@ export function ValidationScreen({
               <option value="warning">Saran Optimalisasi ({warningCount})</option>
             </select>
 
-            <div className="table-search s5-toolbar-search" style={{ minWidth: '200px' }}>
-              <Search size={14} />
-              <input
-                type="text"
-                aria-label="Cari konflik atau rekomendasi"
-                placeholder="Cari konflik, kelas, guru…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="search-clear-btn"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Hapus pencarian"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
+            <ExpandableSearchBar
+              ariaLabel="Cari konflik atau rekomendasi"
+              placeholder="Cari konflik, kelas, guru…"
+              value={searchQuery}
+              onChange={setSearchQuery}
+            />
+
+            <ViewCounterCapsule ariaLabel="Jumlah temuan validasi tampil">
+              <strong>{visibleIssues.length}</strong>
+              <span>/ {combined.length} temuan</span>
+            </ViewCounterCapsule>
 
             {hasActiveValidationFilters && (
               <button
@@ -307,7 +309,7 @@ export function ValidationScreen({
                   setSearchQuery('');
                 }}
               >
-                <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+                <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -316,8 +318,8 @@ export function ValidationScreen({
 
       {combined.length === 0 ? (
         <div className="surface-card" style={{ padding: '32px 24px', textAlign: 'center', background: '#f5faf7', border: '1.5px solid #c3e5d0' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#d1fae5', color: '#065f46', display: 'grid', placeItems: 'center', margin: '0 auto 12px' }}>
-            <CheckCircle2 size={26} />
+          <div aria-hidden="true" style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#d1fae5', color: '#065f46', display: 'grid', placeItems: 'center', margin: '0 auto 12px' }}>
+            <CheckCircle2 size={26} aria-hidden="true" />
           </div>
           <h3 style={{ margin: '0 0 6px', fontSize: '17px', color: '#065f46', fontWeight: 700 }}>
             Audit Kepatuhan: 100% Bebas Bentrok
@@ -346,7 +348,7 @@ export function ValidationScreen({
                 setSearchQuery('');
               }}
             >
-              <RotateCcw size={13} /> Reset Semua Filter
+              <RotateCcw size={13} aria-hidden="true" /> Reset Semua Filter
             </button>
           )}
         </div>
@@ -372,12 +374,15 @@ export function ValidationScreen({
                   index={idx}
                   className={`s5-validation-issue-card ${isError ? 'is-error' : 'is-warning'}`}
                 >
-                <div
-                  className="s5-validation-issue-main"
-                  onClick={() => setExpandedIssue(isExpanded ? null : issue.id)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: 1 }}>
+                <div className="s5-validation-issue-main">
+                  <button
+                    type="button"
+                    className="s5-validation-issue-toggle"
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedIssue(isExpanded ? null : issue.id)}
+                  >
                     <div
+                      aria-hidden="true"
                       style={{
                         width: '32px',
                         height: '32px',
@@ -390,7 +395,7 @@ export function ValidationScreen({
                         marginTop: '2px',
                       }}
                     >
-                      {isError ? <XCircle size={18} /> : <AlertTriangle size={18} />}
+                      {isError ? <XCircle size={18} aria-hidden="true" /> : <AlertTriangle size={18} aria-hidden="true" />}
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -401,14 +406,14 @@ export function ValidationScreen({
                         {issue.message}
                       </p>
                       {issue.context && (
-                        <span style={{ display: 'inline-block', marginTop: '4px', fontSize: '11.5px', color: isError ? '#9E2A21' : '#92400E', fontWeight: 600 }}>
+                        <span style={{ display: 'inline-block', marginTop: '4px', fontSize: '12px', color: isError ? '#9E2A21' : '#92400E', fontWeight: 600 }}>
                           Konteks: {issue.context}
                         </span>
                       )}
                     </div>
-                  </div>
+                  </button>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
                     {(issue.targetSlot || onNavigate) && (
                       <Button
                         variant="secondary"
@@ -421,35 +426,52 @@ export function ValidationScreen({
                           }
                         }}
                       >
-                        {getActionLabelForIssue(issue)} →
+                        {getActionLabelForIssue(issue)} <ArrowRight size={13} aria-hidden="true" />
                       </Button>
                     )}
                     <button
                       type="button"
                       className="icon-button"
+                      aria-expanded={isExpanded}
                       aria-label={isExpanded ? 'Tutup detail rekomendasi' : 'Lihat rekomendasi penyelesaian'}
                       onClick={() => setExpandedIssue(isExpanded ? null : issue.id)}
                     >
-                      <ChevronDown className={`issue-chevron ${isExpanded ? 'is-open' : ''}`} size={17} />
+                      <ChevronDown className={`issue-chevron ${isExpanded ? 'is-open' : ''}`} size={17} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
-                {isExpanded && (
-                  <div className="s5-validation-expanded">
-                    <div style={{ flex: 1, minWidth: '240px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.05em', color: '#526861', display: 'block' }}>
-                        REKOMENDASI PENYELESAIAN
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      key={`val-exp-${issue.id}`}
+                      className="s5-validation-expanded"
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+                      animate={{
+                        opacity: 1,
+                        y: 0,
+                        transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: MICRO_EASE },
+                      }}
+                      exit={{
+                        opacity: 0,
+                        y: -3,
+                        transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.15, ease: MICRO_EASE_OUT },
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: '240px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.02em', color: '#526861', display: 'block' }}>
+                          Rekomendasi Penyelesaian
+                        </span>
+                        <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#0B2923', lineHeight: 1.45 }}>
+                          {issue.action || 'Periksa data terkait pada area sumber dan jalankan Uji Ulang Jadwal.'}
+                        </p>
+                      </div>
+                      <span style={{ fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                        Prioritas: {isError ? 'Wajib diperbaiki sebelum terbit' : 'Optimalisasi opsional'}
                       </span>
-                      <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#0B2923', lineHeight: 1.45 }}>
-                        {issue.action || 'Periksa data terkait pada area sumber dan jalankan Uji Ulang Jadwal.'}
-                      </p>
-                    </div>
-                    <span style={{ fontSize: '11.5px', color: '#526861', fontWeight: 600 }}>
-                      Prioritas: {isError ? 'Wajib diperbaiki sebelum terbit' : 'Optimalisasi opsional'}
-                    </span>
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </MotionStaggerItem>
               </div>
             );

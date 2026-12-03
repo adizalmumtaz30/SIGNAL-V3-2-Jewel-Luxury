@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   CalendarDays,
   Check,
@@ -17,9 +18,16 @@ import type { AppState, ScheduleVersion } from '../domain/types';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { KpiMotionCard, MotionStaggerItem } from '../components/KpiMotion';
 import {
+  JewelSegmentedBar,
+  JewelSegmentedControl,
+} from '../components/ui/JewelSegmentedControl';
+import {
   Button,
   EmptyState,
+  Modal,
   StatusPill,
+  TelemetrySpecPill,
+  ViewCounterCapsule,
   formatShortDate,
   type ScreenId,
 } from '../components/ScreenPrimitives';
@@ -46,69 +54,101 @@ export function HistoryAndBackupScreen({
   onExportJSON: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<'versions' | 'backup'>(initialTab);
+  const [pendingRestoreVersion, setPendingRestoreVersion] = useState<ScheduleVersion | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (!pendingRestoreVersion) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPendingRestoreVersion(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingRestoreVersion]);
 
   return (
     <>
       <EditorialPageHeader
         kicker="RIWAYAT & CADANGAN"
         title="Riwayat Versi & Cadangan Data"
-        subtitle="Pulihkan versi jadwal dan cadangkan data lokal."
+        subtitle="Pulihkan versi jadwal dan cadangkan data workspace Neon."
+        meta={
+          <>
+            <TelemetrySpecPill>{state.history.length} versi tercatat</TelemetrySpecPill>
+            <TelemetrySpecPill>T.A. {state.settings.academicYear}</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone="emerald">
+              Database Neon aktif
+            </TelemetrySpecPill>
+          </>
+        }
         secondaryAction={
           onOpenTimeMachine
             ? {
                 label: 'Snapshot & .sakala',
-                icon: <Clock size={15} />,
+                icon: <Clock size={15} strokeWidth={1.5} />,
                 onClick: onOpenTimeMachine,
               }
             : undefined
         }
         primaryAction={{
           label: 'Buka Jadwal',
-          icon: <CalendarDays size={15} />,
+          icon: <CalendarDays size={15} strokeWidth={1.5} />,
           onClick: () => onNavigate('schedule'),
         }}
       />
 
-      <div className="s5-history-tabs-bar">
-        <div className="s5-segmented-tabs" role="tablist" aria-label="Kategori Riwayat & Backup">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'versions'}
-            className={`s5-segmented-tab ${activeTab === 'versions' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('versions')}
-          >
-            <History size={15} />
-            <span>Linimasa Versi Jadwal</span>
-            <span className="s5-segmented-tab-count">{state.history.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'backup'}
-            className={`s5-segmented-tab ${activeTab === 'backup' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('backup')}
-          >
-            <Archive size={15} />
-            <span>Cadangan &amp; Ekspor Data</span>
-          </button>
-        </div>
-
-        {activeTab === 'backup' && (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <Button variant="secondary" size="sm" icon={Download} onClick={onExportJSON}>
-              Ekspor Jadwal JSON
-            </Button>
-            <Button size="sm" icon={Download} onClick={onBackup}>
-              Unduh Cadangan Penuh
-            </Button>
-          </div>
-        )}
-      </div>
+      <JewelSegmentedBar
+        className="s5-history-tabs-bar"
+        rightSlot={
+          activeTab === 'backup' ? (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Button variant="secondary" size="sm" icon={Download} onClick={onExportJSON}>
+                Ekspor Jadwal JSON
+              </Button>
+              <Button size="sm" icon={Download} onClick={onBackup}>
+                Unduh Cadangan Penuh
+              </Button>
+            </div>
+          ) : (
+            <ViewCounterCapsule className="s5-tabs-meta-strip" ariaLabel="Ringkasan riwayat versi">
+              <strong>{state.history.length}</strong>
+              <span>versi tercatat</span>
+              <span className="s5-counter-divider" aria-hidden="true" />
+              <span className="s5-counter-dot" aria-hidden="true" />
+              <span>Database Neon aktif</span>
+            </ViewCounterCapsule>
+          )
+        }
+      >
+        <JewelSegmentedControl<'versions' | 'backup'>
+          ariaLabel="Kategori Riwayat & Backup"
+          layoutId="historyTabPill"
+          className="s5-segmented-tabs"
+          tabClassName="s5-segmented-tab"
+          countClassName="s5-segmented-tab-count"
+          activeClassName="is-active"
+          activeId={activeTab}
+          onChange={setActiveTab}
+          items={[
+            {
+              id: 'versions',
+              label: 'Linimasa Versi Jadwal',
+              icon: <History size={15} />,
+              count: state.history.length,
+            },
+            {
+              id: 'backup',
+              label: 'Cadangan & Ekspor Data',
+              icon: <Archive size={15} />,
+            },
+          ]}
+        />
+      </JewelSegmentedBar>
 
       {activeTab === 'versions' ? (
         state.history.length === 0 ? (
@@ -141,7 +181,11 @@ export function HistoryAndBackupScreen({
                     </div>
                     <div className="version-actions">
                       {idx === 0 && <StatusPill status="success">Aktif</StatusPill>}
-                      <Button variant="secondary" icon={RefreshCw} onClick={() => onRestore(version)}>
+                      <Button
+                        variant="secondary"
+                        icon={RefreshCw}
+                        onClick={() => setPendingRestoreVersion(version)}
+                      >
                         Pulihkan ke Draf
                       </Button>
                     </div>
@@ -242,6 +286,74 @@ export function HistoryAndBackupScreen({
             </div>
           </KpiMotionCard>
         </div>
+      )}
+
+      {pendingRestoreVersion && (
+        <Modal
+          title={`Pulihkan Versi ${pendingRestoreVersion.version} ke Draf?`}
+          subtitle="Salinan susunan jadwal dari riwayat akan dimuat ke editor draf untuk ditinjau."
+          icon={RefreshCw}
+          onClose={() => setPendingRestoreVersion(null)}
+        >
+          <div className="s5-bulk-confirm-body">
+            <div
+              className={`s5-bulk-confirm-callout ${
+                state.draft && state.draft.length > 0 ? 'is-warning' : ''
+              }`.trim()}
+              role="alert"
+            >
+              <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </div>
+              <div className="s5-bulk-confirm-callout-copy">
+                <strong>
+                  {state.draft && state.draft.length > 0
+                    ? `Draf jadwal aktif (${state.draft.length} penempatan) akan ditimpa.`
+                    : `Muat ulang ${pendingRestoreVersion.entryCount} penempatan ke editor draf.`}
+                </strong>
+                <p>
+                  {state.draft && state.draft.length > 0
+                    ? 'Perubahan draf yang belum diterbitkan akan digantikan oleh versi riwayat ini. Jadwal resmi yang sedang terbit tidak berubah hingga Anda menerbitkan ulang.'
+                    : 'Jadwal resmi yang sedang aktif tetap aman; Anda dapat meninjau dan menyesuaikan draf sebelum menerbitkannya.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="s5-bulk-confirm-preview">
+              <span className="s5-bulk-confirm-preview-title">Detail Snapshot Terpilih</span>
+              <div className="s5-bulk-confirm-chips">
+                <span className="s5-bulk-confirm-chip">
+                  <span>Versi {pendingRestoreVersion.version}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{pendingRestoreVersion.label}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{pendingRestoreVersion.entryCount} penempatan</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{formatShortDate(pendingRestoreVersion.createdAt)}</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <Button variant="quiet" onClick={() => setPendingRestoreVersion(null)}>
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                icon={RefreshCw}
+                onClick={() => {
+                  onRestore(pendingRestoreVersion);
+                  setPendingRestoreVersion(null);
+                }}
+              >
+                Ya, Pulihkan ke Draf
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </>
   );

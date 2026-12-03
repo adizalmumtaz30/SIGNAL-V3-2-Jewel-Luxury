@@ -4,9 +4,9 @@ import {
   Check,
   FileEdit,
   FileText,
-  Search,
   SlidersHorizontal,
 } from 'lucide-react';
+import { ExpandableSearchBar } from './ExpandableSearchBar';
 import type { AppState } from '../domain/types';
 import {
   PdfExportStudioShell,
@@ -528,7 +528,7 @@ export function AttendancePdfExportModal({
                     {periodMode === 'single' ? (
                       <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 0.85fr', gap: '10px' }}>
                         <div className="field-group">
-                          <label htmlFor="pdf-month-select" style={{ fontSize: '11px' }}>
+                          <label htmlFor="pdf-month-select" style={{ fontSize: '12px' }}>
                             Bulan Laporan
                           </label>
                           <select
@@ -546,7 +546,7 @@ export function AttendancePdfExportModal({
                         </div>
 
                         <div className="field-group">
-                          <label htmlFor="pdf-year-select" style={{ fontSize: '11px' }}>
+                          <label htmlFor="pdf-year-select" style={{ fontSize: '12px' }}>
                             Tahun Laporan
                           </label>
                           <select
@@ -584,8 +584,8 @@ export function AttendancePdfExportModal({
                               gap: '6px',
                             }}
                           >
-                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#2F443E' }}>
-                              DARI BULAN
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#2F443E' }}>
+                              Dari Bulan
                             </span>
                             <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 0.95fr', gap: '6px' }}>
                               <select
@@ -627,8 +627,8 @@ export function AttendancePdfExportModal({
                               gap: '6px',
                             }}
                           >
-                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#2F443E' }}>
-                              SAMPAI BULAN
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#2F443E' }}>
+                              Sampai Bulan
                             </span>
                             <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 0.95fr', gap: '6px' }}>
                               <select
@@ -670,7 +670,7 @@ export function AttendancePdfExportModal({
                             borderRadius: '8px',
                             background: '#EFF7F3',
                             border: '0.75px solid #C6DFD1',
-                            fontSize: '11.5px',
+                            fontSize: '12px',
                             color: '#124037',
                             fontWeight: 600,
                           }}
@@ -692,7 +692,7 @@ export function AttendancePdfExportModal({
                   <div className="s5-studio-card">
                     <div className="s5-studio-section-head">
                       <span className="s5-studio-kicker">2. Kertas, Tata Letak &amp; Pengesahan</span>
-                      <span className="s5-tnum" style={{ fontSize: '11px', color: '#526861' }}>
+                      <span className="s5-tnum" style={{ fontSize: '12px', color: '#526861' }}>
                         {paperDimensionText}
                       </span>
                     </div>
@@ -723,7 +723,7 @@ export function AttendancePdfExportModal({
                             <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0B2923' }}>
                               {opt.title}
                             </span>
-                            <span style={{ fontSize: '11px', color: '#526861' }}>{opt.sub}</span>
+                            <span style={{ fontSize: '12px', color: '#526861' }}>{opt.sub}</span>
                           </button>
                         );
                       })}
@@ -731,7 +731,7 @@ export function AttendancePdfExportModal({
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                       <div className="field-group">
-                        <label htmlFor="pdf-orientation" style={{ fontSize: '11px' }}>
+                        <label htmlFor="pdf-orientation" style={{ fontSize: '12px' }}>
                           Orientasi Halaman
                         </label>
                         <select
@@ -748,7 +748,7 @@ export function AttendancePdfExportModal({
                       </div>
 
                       <div className="field-group">
-                        <label htmlFor="pdf-layout-density" style={{ fontSize: '11px' }}>
+                        <label htmlFor="pdf-layout-density" style={{ fontSize: '12px' }}>
                           Kepadatan Tabel
                         </label>
                         <select
@@ -765,7 +765,7 @@ export function AttendancePdfExportModal({
                       </div>
 
                       <div className="field-group">
-                        <label htmlFor="pdf-print-place" style={{ fontSize: '11px' }}>
+                        <label htmlFor="pdf-print-place" style={{ fontSize: '12px' }}>
                           Tempat Titimangsa
                         </label>
                         <input
@@ -779,7 +779,7 @@ export function AttendancePdfExportModal({
 
                       <div className="field-group">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <label htmlFor="pdf-print-date" style={{ fontSize: '11px' }}>
+                          <label htmlFor="pdf-print-date" style={{ fontSize: '12px' }}>
                             Tanggal Pengesahan
                           </label>
                           <span style={{ display: 'inline-flex', gap: '6px' }}>
@@ -790,7 +790,7 @@ export function AttendancePdfExportModal({
                                 border: 0,
                                 background: 'transparent',
                                 padding: 0,
-                                fontSize: '10.5px',
+                                fontSize: '12px',
                                 fontWeight: 600,
                                 color: '#1B5E43',
                                 cursor: 'pointer',
@@ -805,7 +805,7 @@ export function AttendancePdfExportModal({
                                 border: 0,
                                 background: 'transparent',
                                 padding: 0,
-                                fontSize: '10.5px',
+                                fontSize: '12px',
                                 fontWeight: 600,
                                 color: '#8C6226',
                                 cursor: 'pointer',
@@ -877,16 +877,15 @@ export function AttendancePdfExportModal({
                       </div>
                     </div>
 
-                    <div className="s5-input-shell" style={{ height: '34px', padding: '0 10px', width: '100%' }}>
-                      <Search size={13} color="#687E77" />
-                      <input
-                        type="text"
-                        placeholder="Cari nama atau kode pendidik…"
-                        value={teacherSearch}
-                        onChange={(e) => setTeacherSearch(e.target.value)}
-                        style={{ width: '100%', fontSize: '12px' }}
-                      />
-                    </div>
+                    <ExpandableSearchBar
+                      size="sm"
+                      compact
+                      ariaLabel="Cari nama atau kode pendidik"
+                      placeholder="Cari nama atau kode pendidik…"
+                      value={teacherSearch}
+                      onChange={setTeacherSearch}
+                      fullWidthWhenExpanded
+                    />
 
                     <div
                       style={{
@@ -913,10 +912,10 @@ export function AttendancePdfExportModal({
                               borderRadius: '8px',
                               background: isChecked ? '#E8F4EE' : '#FAFBF9',
                               border: `0.75px solid ${isChecked ? '#8DC2A7' : '#DCE5DF'}`,
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               cursor: 'pointer',
                               textAlign: 'left',
-                              transition: 'all 0.12s ease',
+                              transition: 'background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                             }}
                           >
                             <span

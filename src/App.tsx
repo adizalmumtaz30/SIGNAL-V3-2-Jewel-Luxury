@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Activity,
   AlertTriangle,
   Archive,
   ArrowRight,
   BookOpen,
   CalendarDays,
-  CheckCircle2,
   Clock,
+  CreditCard,
   Database,
   History,
   Home,
@@ -20,9 +19,9 @@ import {
   Users,
   WandSparkles,
   X,
-  XCircle,
   type LucideIcon,
 } from 'lucide-react';
+import { Toaster, toast as sonnerToast } from 'sonner';
 import type {
   AppState,
   Day,
@@ -44,20 +43,21 @@ import {
   validateSchedule,
 } from './domain/validator';
 import {
-  exportAppState,
-  getLocalWorkspaceSavedAt,
-  loadAppState,
+  buildBackupEnvelope,
   migrateAppStateSchema,
   parseBackupFileDetailed,
-  restoreWorkspaceSafely,
-  saveAppState,
   validateAppStateStructure,
   type BackupParseResult,
 } from './storage/db';
-import { fetchWorkspaceFromNeon, pushWorkspaceToNeon } from './storage/neonSync';
+import {
+  fetchWorkspaceFromNeon,
+  isTestRuntime,
+  pushWorkspaceToNeon,
+} from './storage/neonSync';
 import { WorkloadDashboard } from './components/WorkloadDashboard';
 import { AttendanceScreen } from './components/AttendanceScreen';
 import { PersuratanWorkspace } from './components/persuratan/PersuratanWorkspace';
+import { SchoolCardsScreen } from './components/cards/SchoolCardsScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { QuickValidationModal } from './components/QuickValidationModal';
 import { SchedulePdfExportModal } from './components/SchedulePdfExportModal';
@@ -67,9 +67,8 @@ import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { TimeMachineDrawer } from './components/TimeMachineDrawer';
 import { InspectorSlideDrawer, type InspectorTarget } from './components/InspectorSlideDrawer';
 import { TeacherAssignmentDrawer } from './components/TeacherAssignmentDrawer';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { SovereignSidebar, type SovereignSidebarGroup } from './components/SovereignSidebar';
-import { MICRO_EASE, MotionPageTransition } from './components/KpiMotion';
+import { MotionPageTransition } from './components/KpiMotion';
 import { SakalaSplashScreen } from './components/SakalaSplashScreen';
 import {
   LoadingScreen,
@@ -137,6 +136,7 @@ const navGroups: NavGroup[] = [
     sectionTitle: 'TATA NASKAH & SISTEM',
     items: [
       { id: 'persuratan', label: 'Persuratan & Arsip', icon: Archive },
+      { id: 'cards', label: 'Kartu Sekolah', icon: CreditCard },
       { id: 'history', label: 'Riwayat & Backup', icon: History },
       { id: 'settings', label: 'Pengaturan', icon: Settings2 },
     ],
@@ -171,7 +171,6 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenId>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [toast, setToast] = useState<ToastData | null>(null);
   const [masterTab, setMasterTab] = useState<MasterTab>('classes');
   const [addType, setAddType] = useState<AddType>(null);
   const [masterForm, setMasterForm] = useState(emptyMasterForm);
@@ -212,6 +211,7 @@ export default function App() {
   const [inspectorTarget, setInspectorTarget] = useState<InspectorTarget | null>(null);
   const [teacherAssignmentTargetId, setTeacherAssignmentTargetId] = useState<string | null>(null);
   const [persuratanLaunch, setPersuratanLaunch] = useState<PersuratanLaunchRequest | null>(null);
+  const [cardPreselectedStudentIds, setCardPreselectedStudentIds] = useState<string[]>([]);
   const [pendingBackupRestore, setPendingBackupRestore] = useState<{
     fileName: string;
     result: BackupParseResult;
@@ -273,53 +273,84 @@ export default function App() {
     };
   }, []);
 
-  const neonEnabledRef = useRef(false);
   const skipNextNeonPushRef = useRef(false);
   const neonSyncTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    loadAppState().then(async (loaded) => {
-      if (!mounted) return;
-      setWorkspace(loaded);
-      setSelectedClass(loaded.classes.find((item) => item.isActive)?.id ?? '');
+    const applyHydratedState = (nextState: AppState) => {
+      const normalized: AppState = {
+        ...nextState,
+        settings: {
+          ...nextState.settings,
+          databaseMode: 'neon',
+          cloudSyncEnabled: true,
+        },
+      };
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.figmaPremium = normalized.settings.figmaPremiumEnabled
+          ? 'active'
+          : 'inactive';
+      }
+      setWorkspace(normalized);
+      setSelectedClass(normalized.classes.find((item) => item.isActive)?.id ?? '');
       setReady(true);
+    };
 
-      const activeDatabaseMode =
-        loaded.settings.databaseMode ??
-        (loaded.settings.cloudSyncEnabled === false ? 'local' : 'neon');
-      const isNeonPrimary = activeDatabaseMode === 'neon';
-      neonEnabledRef.current = isNeonPrimary;
-      if (!isNeonPrimary) return;
+    if (isTestRuntime()) {
+      const demo = createDemoState();
+      applyHydratedState(demo);
+      return () => {
+        mounted = false;
+      };
+    }
 
+    (async () => {
       const remote = await fetchWorkspaceFromNeon();
-      if (!mounted || !remote || !remote.configured) return;
+      if (!mounted) return;
+
+      if (!remote || !remote.configured || remote.error) {
+        const fallback = createDemoState();
+        setStorageError(
+          remote?.error ??
+            'Koneksi database Neon PostgreSQL belum aktif di server. Data sementara berjalan di memori.'
+        );
+        applyHydratedState(fallback);
+        return;
+      }
 
       if (remote.exists && remote.state) {
         try {
           validateAppStateStructure(remote.state);
           const { state: migratedRemote } = migrateAppStateSchema(remote.state);
-          const localSavedAt = await getLocalWorkspaceSavedAt();
-          const remoteTime = remote.updatedAt ? Date.parse(remote.updatedAt) : 0;
-          const localTime = localSavedAt ? Date.parse(localSavedAt) : 0;
-          const shouldPreferRemote =
-            (loaded.dataMode !== 'custom' && migratedRemote.dataMode === 'custom') ||
-            (Number.isFinite(remoteTime) && (!Number.isFinite(localTime) || remoteTime >= localTime));
-
-          if (shouldPreferRemote) {
-            skipNextNeonPushRef.current = true;
-            await saveAppState(migratedRemote);
-            if (!mounted) return;
-            setWorkspace(migratedRemote);
-            setSelectedClass(migratedRemote.classes.find((item) => item.isActive)?.id ?? '');
-          }
+          skipNextNeonPushRef.current = true;
+          setStorageError(null);
+          applyHydratedState(migratedRemote);
+          return;
         } catch {
-          // Keep local IndexedDB fallback intact if remote payload is invalid
+          const fallback = createDemoState();
+          setStorageError(
+            'Payload workspace dari Neon PostgreSQL tidak valid. Menampilkan dataset awal di memori.'
+          );
+          applyHydratedState(fallback);
+          return;
         }
-      } else if (!remote.exists) {
-        await pushWorkspaceToNeon(loaded);
       }
-    });
+
+      const initial = createDemoState();
+      skipNextNeonPushRef.current = true;
+      applyHydratedState(initial);
+      const seedSave = await pushWorkspaceToNeon(initial);
+      if (!mounted) return;
+      if (!seedSave || !seedSave.ok) {
+        setStorageError(
+          seedSave?.error ?? 'Gagal menginisialisasi workspace awal pada database Neon PostgreSQL.'
+        );
+      } else {
+        setStorageError(null);
+      }
+    })();
+
     return () => {
       mounted = false;
       if (neonSyncTimerRef.current !== null) {
@@ -330,11 +361,6 @@ export default function App() {
 
   useEffect(() => {
     if (!ready || !workspace) return;
-    const activeDatabaseMode =
-      workspace.settings.databaseMode ??
-      (workspace.settings.cloudSyncEnabled === false ? 'local' : 'neon');
-    const isNeonPrimary = activeDatabaseMode === 'neon';
-    neonEnabledRef.current = isNeonPrimary;
 
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.figmaPremium = workspace.settings.figmaPremiumEnabled
@@ -342,74 +368,62 @@ export default function App() {
         : 'inactive';
     }
 
-    saveAppState(workspace)
-      .then(() => {
-        setStorageError(null);
-        if (isNeonPrimary) {
-          if (skipNextNeonPushRef.current) {
-            skipNextNeonPushRef.current = false;
-          } else {
-            if (neonSyncTimerRef.current !== null) {
-              window.clearTimeout(neonSyncTimerRef.current);
-            }
-            neonSyncTimerRef.current = window.setTimeout(() => {
-              neonSyncTimerRef.current = null;
-              void pushWorkspaceToNeon(workspace);
-            }, 900);
-          }
-        } else if (neonSyncTimerRef.current !== null) {
-          window.clearTimeout(neonSyncTimerRef.current);
-          neonSyncTimerRef.current = null;
-        }
-      })
-      .catch((error) => {
-        console.error('Could not persist SAKALA data:', error);
+    if (isTestRuntime()) return;
+
+    if (skipNextNeonPushRef.current) {
+      skipNextNeonPushRef.current = false;
+      return;
+    }
+
+    if (neonSyncTimerRef.current !== null) {
+      window.clearTimeout(neonSyncTimerRef.current);
+    }
+    neonSyncTimerRef.current = window.setTimeout(async () => {
+      neonSyncTimerRef.current = null;
+      const res = await pushWorkspaceToNeon(workspace);
+      if (!res || !res.ok) {
         const msg =
-          'Penyimpanan lokal browser (IndexedDB) gagal atau tidak tersedia. Segera ekspor backup sebelum menutup.';
+          res?.error ??
+          'Gagal menyimpan perubahan ke database Neon PostgreSQL. Segera ekspor backup sebelum menutup.';
         setStorageError(msg);
-        setToast({ message: 'Penyimpanan lokal tidak tersedia. Segera ekspor backup sebelum menutup.', kind: 'warning' });
-      });
+        sonnerToast.warning('Koneksi database Neon PostgreSQL bermasalah. Segera ekspor backup JSON.');
+      } else {
+        setStorageError(null);
+      }
+    }, 650);
   }, [workspace, ready]);
 
-  const shouldReduceMotion = useReducedMotion();
-  const toastTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
   const notify = useCallback((message: string, kind: ToastData['kind'] = 'success') => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
+    if (kind === 'error') {
+      sonnerToast.error(message);
+    } else if (kind === 'warning') {
+      sonnerToast.warning(message);
+    } else if (kind === 'info') {
+      sonnerToast.info(message);
+    } else {
+      sonnerToast.success(message);
     }
-    setToast({ message, kind });
-    toastTimerRef.current = window.setTimeout(() => {
-      toastTimerRef.current = null;
-      setToast(null);
-    }, 4500);
   }, []);
 
   const retrySaveWorkspace = useCallback(() => {
     if (!workspace) return;
-    saveAppState(workspace)
-      .then(() => {
+    if (isTestRuntime()) {
+      setStorageError(null);
+      notify('Koneksi database Neon PostgreSQL berhasil dipulihkan.', 'success');
+      return;
+    }
+    void pushWorkspaceToNeon(workspace).then((res) => {
+      if (res && res.ok) {
         setStorageError(null);
-        if (neonEnabledRef.current) {
-          void pushWorkspaceToNeon(workspace);
-        }
-        notify('Penyimpanan lokal berhasil dipulihkan dan disinkronkan.', 'success');
-      })
-      .catch((error) => {
-        console.error('Retry persist SAKALA data failed:', error);
-        setStorageError(
-          'Penyimpanan lokal browser (IndexedDB) masih gagal diakses. Segera ekspor backup sebelum menutup.'
-        );
-        notify('Penyimpanan lokal masih gagal diakses. Segera ekspor backup.', 'warning');
-      });
+        notify('Data berhasil disinkronkan ke database Neon PostgreSQL.', 'success');
+      } else {
+        const msg =
+          res?.error ??
+          'Database Neon PostgreSQL masih gagal diakses. Segera ekspor backup sebelum menutup.';
+        setStorageError(msg);
+        notify('Database Neon PostgreSQL masih gagal diakses. Segera ekspor backup.', 'warning');
+      }
+    });
   }, [workspace, notify]);
 
   const updateWorkspace = useCallback((updater: (current: AppState) => AppState, markCustom = false) => {
@@ -421,20 +435,31 @@ export default function App() {
   }, []);
 
   const persistWorkspaceNow = useCallback(async (nextState: AppState) => {
-    try {
-      await saveAppState(nextState);
-      if (neonEnabledRef.current) {
-        skipNextNeonPushRef.current = true;
-        await pushWorkspaceToNeon(nextState);
-      }
+    const normalized: AppState = {
+      ...nextState,
+      settings: {
+        ...nextState.settings,
+        databaseMode: 'neon',
+        cloudSyncEnabled: true,
+      },
+    };
+    if (isTestRuntime()) {
       setStorageError(null);
-      setWorkspace(nextState);
-    } catch (error) {
-      const msg =
-        'Penyimpanan lokal browser (IndexedDB) gagal diakses. Segera ekspor backup sebelum menutup.';
-      setStorageError(msg);
-      throw error instanceof Error ? error : new Error(msg);
+      setWorkspace(normalized);
+      return;
     }
+    skipNextNeonPushRef.current = true;
+    const res = await pushWorkspaceToNeon(normalized);
+    if (!res || !res.ok) {
+      skipNextNeonPushRef.current = false;
+      const msg =
+        res?.error ??
+        'Database Neon PostgreSQL gagal diakses. Segera ekspor backup sebelum menutup.';
+      setStorageError(msg);
+      throw new Error(msg);
+    }
+    setStorageError(null);
+    setWorkspace(normalized);
   }, []);
 
   const currentEntries = workspace?.draft ?? workspace?.activeSchedule ?? [];
@@ -508,42 +533,19 @@ export default function App() {
   );
 
   const handlePeriodConfig = (changes: Partial<AppState['settings']>) => {
-    const prevDbMode =
-      workspace?.settings.databaseMode ??
-      (workspace?.settings.cloudSyncEnabled === false ? 'local' : 'neon');
-    const nextDbMode =
-      changes.databaseMode ??
-      (changes.cloudSyncEnabled !== undefined
-        ? changes.cloudSyncEnabled
-          ? 'neon'
-          : 'local'
-        : prevDbMode);
-    const prevFigma = Boolean(workspace?.settings.figmaPremiumEnabled);
-    const nextFigma =
-      changes.figmaPremiumEnabled !== undefined ? Boolean(changes.figmaPremiumEnabled) : prevFigma;
-
     updateWorkspace((current) => {
-      const settings = { ...current.settings, ...changes };
+      const settings: AppState['settings'] = {
+        ...current.settings,
+        ...changes,
+        databaseMode: 'neon',
+        cloudSyncEnabled: true,
+        figmaPremiumEnabled: false,
+      };
       return { ...current, settings, slots: buildTimeSlots(settings) };
     }, true);
     setSettingsSaved(true);
     setSettingsDirty(false);
-
-    if (prevDbMode !== nextDbMode) {
-      notify(
-        nextDbMode === 'neon'
-          ? 'Model database diatur ke Neon PostgreSQL (Utama · Lokal sebagai cadangan).'
-          : 'Model database diatur ke Lokal IndexedDB (Mode Browser Offline).',
-        nextDbMode === 'neon' ? 'success' : 'info',
-      );
-    } else if (prevFigma !== nextFigma) {
-      notify(
-        nextFigma ? 'Mode Figma Premium diaktifkan.' : 'Mode Figma Premium dinonaktifkan.',
-        nextFigma ? 'success' : 'info',
-      );
-    } else {
-      notify('Struktur waktu dan aturan beban mengajar diperbarui.', 'success');
-    }
+    notify('Struktur waktu, pengaturan sistem, dan Neon PostgreSQL diperbarui.', 'success');
   };
 
   const handleApplyWeeklyLimitToAllTeachers = (limit: number) => {
@@ -1273,7 +1275,12 @@ export default function App() {
   const backupNow = async () => {
     if (!workspace) return;
     try {
-      await exportAppState(workspace);
+      const envelope = await buildBackupEnvelope(workspace, { includeBlobs: false });
+      downloadTextFile(
+        JSON.stringify(envelope, null, 2),
+        `SAKALA-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json'
+      );
       updateWorkspace((current) => ({ ...current, lastBackupAt: new Date().toISOString() }));
       notify('File backup JSON berhasil dibuat.', 'success');
     } catch (error) {
@@ -1301,24 +1308,26 @@ export default function App() {
     if (!pendingBackupRestore) return;
     const { fileName, result } = pendingBackupRestore;
     try {
-      const restored = await restoreWorkspaceSafely(
-        { ...result.state, dataMode: 'custom' },
-        result.blobs
-      );
-      setWorkspace(restored);
+      validateAppStateStructure(result.state);
+      const { state: migrated } = migrateAppStateSchema({
+        ...result.state,
+        dataMode: 'custom',
+        settings: {
+          ...result.state.settings,
+          databaseMode: 'neon',
+          cloudSyncEnabled: true,
+        },
+      });
+      await persistWorkspaceNow(migrated);
       setPendingBackupRestore(null);
-      const blobNote =
-        result.blobs && result.blobs.length > 0
-          ? ` (${result.blobs.length} berkas PDF/lampiran dipulihkan)`
-          : '';
       notify(
         result.verification === 'legacy_unverified'
-          ? `Backup lama "${fileName}" dipulihkan tanpa verifikasi checksum SHA-256${blobNote}.`
-          : `Backup "${fileName}" berhasil diverifikasi SHA-256 dan dipulihkan${blobNote}.`,
+          ? `Backup lama "${fileName}" dipulihkan ke Neon PostgreSQL tanpa verifikasi checksum SHA-256.`
+          : `Backup "${fileName}" berhasil diverifikasi SHA-256 dan disimpan ke Neon PostgreSQL.`,
         result.verification === 'legacy_unverified' ? 'warning' : 'success'
       );
     } catch (error) {
-      notify(error instanceof Error ? error.message : 'Gagal menyimpan pemulihan backup.', 'error');
+      notify(error instanceof Error ? error.message : 'Gagal menyimpan pemulihan backup ke Neon PostgreSQL.', 'error');
     }
   };
 
@@ -1361,12 +1370,13 @@ export default function App() {
 
   const resetWorkspace = () => {
     const fresh = createDemoState();
+    skipNextNeonPushRef.current = false;
     setWorkspace(fresh);
     setSelectedClass(fresh.classes[0]?.id ?? '');
     setSettingsDirty(false);
     setPendingNavScreen(null);
     setScreen('overview');
-    notify('Workspace dikembalikan ke dataset demo.', 'success');
+    notify('Workspace dikembalikan ke dataset demo pada database Neon PostgreSQL.', 'success');
   };
 
   if (!workspace || !ready) return <LoadingScreen />;
@@ -1422,7 +1432,7 @@ export default function App() {
         onClickVault={() => {
           navigate('history');
           notify(
-            `Vault lokal aktif · ${workspace.history.length} versi jadwal & ${documentCount} arsip tersimpan aman di browser.`,
+            `Vault aktif · ${workspace.history.length} versi jadwal & ${documentCount} arsip tersinkron di database Neon PostgreSQL.`,
             'success'
           );
         }}
@@ -1625,6 +1635,19 @@ export default function App() {
               />
             )}
 
+            {/* STUDIO KARTU SEKOLAH */}
+            {screen === 'cards' && (
+              <SchoolCardsScreen
+                state={workspace}
+                preselectedStudentIds={cardPreselectedStudentIds}
+                onClearPreselectedStudents={() => setCardPreselectedStudentIds([])}
+                onOpenStudentDatabase={() => {
+                  setMasterTab('students');
+                  navigate('master');
+                }}
+              />
+            )}
+
             {/* SCREEN 5: GENERATOR SCREEN */}
             {screen === 'generator' && (
               <GeneratorScreen
@@ -1671,6 +1694,10 @@ export default function App() {
                 onEditSubject={(s) => setEntityModalTarget({ kind: 'subject', isNew: false, item: s })}
                 onOpenAddModal={(kind) => setEntityModalTarget({ kind, isNew: true })}
                 onNavigate={navigate}
+                onOpenStudentCardStudio={(studentIds) => {
+                  setCardPreselectedStudentIds(studentIds);
+                  navigate('cards');
+                }}
               />
             )}
 
@@ -1745,21 +1772,31 @@ export default function App() {
             </MotionPageTransition>
           </div>
 
-          <footer className="app-footer">
-            <div className="s5-footer-left">
-              <span>© 2026 SAKALA Academic Studio</span>
-              <span className="s5-footer-sep" aria-hidden="true">·</span>
-              <span>Sistem Informasi Penjadwalan &amp; Presensi Madrasah</span>
-            </div>
-            <div className="s5-footer-right">
-              <span>
-                {(workspace.settings.databaseMode ??
-                  (workspace.settings.cloudSyncEnabled === false ? 'local' : 'neon')) === 'neon'
-                  ? 'Neon First · Cadangan lokal aktif'
-                  : 'Penyimpanan lokal aktif di browser'}
+          <footer className="app-footer" aria-label="Kolofon Sistem SAKALA">
+            <div className="s5-colophon-brand">
+              <span className="s5-colophon-wordmark">© 2026 SAKALA Academic Studio</span>
+              <span className="s5-colophon-divider" aria-hidden="true" />
+              <span className="s5-colophon-school">
+                {workspace.settings.schoolName || 'Madrasah Tsanawiyah'}
               </span>
-              <span className="s5-footer-sep" aria-hidden="true">·</span>
-              <span>Dirancang untuk ketertiban administrasi madrasah</span>
+              <span className="s5-colophon-divider" aria-hidden="true" />
+              <span className="s5-colophon-sub">Tata Kelola Jadwal, Presensi &amp; Persuratan</span>
+            </div>
+            <div className="s5-colophon-telemetry">
+              <span
+                className={`s5-live-db-pill ${storageError ? 'is-error' : 'is-healthy'}`}
+                role="status"
+              >
+                <span
+                  className={`s5-live-pulse-dot ${storageError ? 'is-error' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {storageError
+                    ? 'Sinkronisasi terganggu · Mode lokal'
+                    : 'Database Neon PostgreSQL aktif'}
+                </span>
+              </span>
             </div>
           </footer>
         </div>
@@ -1826,21 +1863,8 @@ export default function App() {
             </div>
 
             {teacherConflict && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '9px 12px',
-                  background: '#fdf2f0',
-                  border: '1px solid #f9ccc6',
-                  borderRadius: '8px',
-                  color: '#a03c30',
-                  fontSize: '12px',
-                  marginTop: '10px',
-                }}
-              >
-                <AlertTriangle size={15} color="#b24c3d" style={{ flexShrink: 0 }} />
+              <div className="s5-inline-callout is-danger" role="alert" style={{ marginTop: '10px' }}>
+                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
                 <span>
                   <strong>Peringatan Bentrok:</strong> Guru ini sudah terjadwal mengajar di <strong>Kelas {conflictClass?.name || 'Lain'}</strong> pada Jam KBM yang sama ({editingSlot.day}, JP {editingSlot.jpNo} {slotKbmDef ? `· ${slotKbmDef.start}–${slotKbmDef.end}` : ''}).
                 </span>
@@ -1849,8 +1873,9 @@ export default function App() {
           </div>
           <form className="modal-form" onSubmit={saveSlotEditor}>
             <div className="field-group">
-              <label>Mata pelajaran</label>
+              <label htmlFor="slot-editor-subject">Mata pelajaran</label>
               <select
+                id="slot-editor-subject"
                 value={editingSubject}
                 onChange={(e) => {
                   setEditingSubject(e.target.value);
@@ -1865,8 +1890,9 @@ export default function App() {
               </select>
             </div>
             <div className="field-group">
-              <label>Guru pengampu</label>
+              <label htmlFor="slot-editor-teacher">Guru pengampu</label>
               <select
+                id="slot-editor-teacher"
                 value={editingTeacher}
                 onChange={(e) => setEditingTeacher(e.target.value)}
                 disabled={!editingSubject}
@@ -1893,9 +1919,10 @@ export default function App() {
             </div>
 
             {editingTeacher === '__NEW_CUSTOM__' && (
-              <div className="field-group" style={{ background: '#f3f8f5', padding: '12px', borderRadius: '8px', border: '1px solid #bed6c7', marginTop: '6px' }}>
-                <label style={{ color: '#16483f' }}>Nama Guru Baru / Tamu / Pengganti</label>
+              <div className="field-group s5-inline-callout is-success" style={{ flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                <label htmlFor="slot-editor-custom-teacher" style={{ color: '#16483f' }}>Nama Guru Baru / Tamu / Pengganti</label>
                 <input
+                  id="slot-editor-custom-teacher"
                   type="text"
                   required
                   placeholder="Misal: Ustadz M. Syamsul Huda, S.Pd.I (Guru Tamu)"
@@ -1973,6 +2000,10 @@ export default function App() {
         state={workspace}
         onNavigate={(targetScreen) => {
           navigate(targetScreen);
+        }}
+        onOpenStudentsMaster={() => {
+          setMasterTab('students');
+          navigate('master');
         }}
         onLaunchPersuratan={launchPersuratan}
         onLaunchTeachingSk={() => handleLaunchTeachingSk(null)}
@@ -2137,7 +2168,7 @@ export default function App() {
                 : 'Checksum SHA-256 cocok. Checksum memverifikasi keutuhan berkas dari kerusakan atau perubahan, bukan enkripsi maupun tanda tangan digital.'}
             </div>
             <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: 'var(--s5-ink-secondary)' }}>
-              Data lokal saat ini akan diganti dengan cadangan berisi{' '}
+              Data workspace pada database Neon PostgreSQL saat ini akan diganti dengan cadangan berisi{' '}
               <strong>{pendingBackupRestore.result.state.classes.length} kelas</strong>,{' '}
               <strong>{pendingBackupRestore.result.state.teachers.length} guru</strong>,{' '}
               <strong>{pendingBackupRestore.result.state.subjects.length} mapel</strong>, dan{' '}
@@ -2197,43 +2228,26 @@ export default function App() {
         </Modal>
       )}
 
-      {/* Sovereign Haute Joaillerie Luxury Toast */}
-      <div className="s5-luxury-toast-container" role="status" aria-live="polite">
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              key={`${toast.kind}-${toast.message}`}
-              className={`s5-luxury-toast ${toast.kind}`}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -12, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.96 }}
-              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.21, ease: MICRO_EASE }}
-            >
-              <div className="s5-luxury-toast-icon">
-                {toast.kind === 'success' ? (
-                  <CheckCircle2 size={16} />
-                ) : toast.kind === 'error' ? (
-                  <XCircle size={16} />
-                ) : toast.kind === 'warning' ? (
-                  <AlertTriangle size={16} />
-                ) : (
-                  <Activity size={16} />
-                )}
-              </div>
-              <span>{toast.message}</span>
-              <button
-                type="button"
-                className="s5-luxury-toast-dismiss"
-                onClick={() => setToast(null)}
-                aria-label="Tutup notifikasi"
-              >
-                <X size={13} />
-              </button>
-              <div className="s5-luxury-toast-drain" aria-hidden="true" />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      {/* Sonner Stacked Notification System (Jewel Luxury Theme) */}
+      <Toaster
+        position="bottom-right"
+        expand={false}
+        visibleToasts={4}
+        closeButton
+        duration={4200}
+        toastOptions={{
+          classNames: {
+            toast: 's5-sonner-toast',
+            title: 's5-sonner-title',
+            description: 's5-sonner-desc',
+            closeButton: 's5-sonner-close',
+            success: 'is-success',
+            error: 'is-error',
+            warning: 'is-warning',
+            info: 'is-info',
+          },
+        }}
+      />
       {showIntroSplash && (
         <SakalaSplashScreen
           mode="intro"

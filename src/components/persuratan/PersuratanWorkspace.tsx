@@ -7,6 +7,7 @@ import {
   Inbox,
   SlidersHorizontal,
 } from 'lucide-react';
+import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import type { AppState } from '../../domain/types';
 import type { DocumentIntakeDraft } from '../../domain/persuratan/types';
 import type { DocumentTemplate } from '../../domain/persuratan/templates/types';
@@ -358,7 +359,7 @@ export function PersuratanWorkspace({
       if (options?.redirectToCenter) {
         setSubView('center');
       }
-      onNotify?.(`Draft "${deleted.deletedTitle}" dihapus dari arsip lokal.`, 'info');
+      onNotify?.(`Draft "${deleted.deletedTitle}" dihapus dari arsip workspace.`, 'info');
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : 'Gagal menghapus draft dokumen.';
@@ -439,44 +440,39 @@ export function PersuratanWorkspace({
     <div className="p5-persuratan-shell">
       {!(subView === 'studio' && isStudioFocusMode) && (
       <nav className="s02-subnav-bar" aria-label="Navigasi Modul Persuratan dan Arsip">
-        <div className="s02-subnav-left">
-          <div className="s02-subnav-tabs" role="tablist" aria-label="Area kerja Persuratan">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={subView === 'center'}
-              className={`s02-subnav-tab ${subView === 'center' ? 'is-active' : ''}`}
-              onClick={() => requestSubViewChange('center')}
-            >
-              <Inbox size={15} aria-hidden="true" />
-              <span>Arsip &amp; Surat</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={subView === 'templates'}
-              className={`s02-subnav-tab ${
-                subView === 'templates' ? 'is-active' : ''
-              }`}
-              onClick={() => requestSubViewChange('templates')}
-            >
-              <FileStack size={15} aria-hidden="true" />
-              <span>Galeri Template</span>
-              <span className="s02-subnav-count s5-tnum">{allTemplates.length}</span>
-            </button>
-            {subView === 'detail' && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={true}
-                className="s02-subnav-tab is-active"
-                onClick={() => requestSubViewChange('detail')}
-              >
-                <Archive size={15} aria-hidden="true" />
-                <span>Detail &amp; Arsip</span>
-              </button>
-            )}
-          </div>
+        <div className="s02-subnav-left s5-jewel-seg-scroll">
+          <JewelSegmentedControl
+            ariaLabel="Area kerja Persuratan"
+            layoutId="persuratanSubnavPill"
+            className="s02-subnav-tabs"
+            tabClassName="s02-subnav-tab"
+            countClassName="s02-subnav-count"
+            activeClassName="is-active"
+            activeId={subView === 'detail' ? 'detail' : subView === 'templates' ? 'templates' : 'center'}
+            onChange={(id) => requestSubViewChange(id as PersuratanSubView)}
+            items={[
+              {
+                id: 'center',
+                label: 'Arsip & Surat',
+                icon: <Inbox size={15} strokeWidth={1.5} aria-hidden="true" />,
+              },
+              {
+                id: 'templates',
+                label: 'Galeri Template',
+                icon: <FileStack size={15} strokeWidth={1.5} aria-hidden="true" />,
+                count: allTemplates.length,
+              },
+              ...(subView === 'detail'
+                ? [
+                    {
+                      id: 'detail',
+                      label: 'Detail & Arsip',
+                      icon: <Archive size={15} strokeWidth={1.5} aria-hidden="true" />,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
 
         <div className="s02-subnav-right">
@@ -490,12 +486,12 @@ export function PersuratanWorkspace({
                     onClick={() => openIntakeForDraft(activeDraft)}
                     title="Kembali ke isian data & parameter surat"
                   >
-                    <Check size={12} aria-hidden="true" />
+                    <Check size={12} strokeWidth={1.5} aria-hidden="true" />
                     <span>1. Data Surat</span>
                   </button>
                 ) : (
                   <span className="p5-step-label">
-                    {activeStepIndex > 3 && <Check size={12} aria-hidden="true" />}
+                    {activeStepIndex > 3 && <Check size={12} strokeWidth={1.5} aria-hidden="true" />}
                     <span>1. Data Surat</span>
                   </span>
                 )}
@@ -509,12 +505,12 @@ export function PersuratanWorkspace({
                     onClick={() => handleOpenStudio(activeDraft.id)}
                     title="Buka Editor Naskah"
                   >
-                    {activeStepIndex > 4 && <Check size={12} aria-hidden="true" />}
+                    {activeStepIndex > 4 && <Check size={12} strokeWidth={1.5} aria-hidden="true" />}
                     <span>2. Editor Naskah</span>
                   </button>
                 ) : (
                   <span className="p5-step-label">
-                    {activeStepIndex > 4 && <Check size={12} aria-hidden="true" />}
+                    {activeStepIndex > 4 && <Check size={12} strokeWidth={1.5} aria-hidden="true" />}
                     <span>2. Editor Naskah</span>
                   </span>
                 )}
@@ -550,7 +546,7 @@ export function PersuratanWorkspace({
               onClick={() => handleOpenTemplateManager(null)}
               title="Kelola template khusus madrasah"
             >
-              <SlidersHorizontal size={14} aria-hidden="true" />
+              <SlidersHorizontal size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Kelola Template</span>
               {customTemplatesCount > 0 && (
                 <span className="s02-subnav-count s5-tnum">{customTemplatesCount}</span>
@@ -818,7 +814,7 @@ export function PersuratanWorkspace({
             <div className="s01-modal-body">
               <p style={{ margin: 0 }}>
                 Jika Anda keluar sekarang, perubahan yang belum disimpan tidak akan tersimpan ke
-                penyimpanan lokal.
+                database Neon.
               </p>
             </div>
             <div

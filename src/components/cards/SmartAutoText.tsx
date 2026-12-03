@@ -1,0 +1,173 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import type { CardElementStyle } from '../../domain/cards/types';
+
+export interface SmartAutoTextProps {
+  text: string;
+  width: number;
+  height: number;
+  style: CardElementStyle;
+  className?: string;
+}
+
+/**
+ * SmartAutoText waits for `document.fonts.ready` and runs Binary Search over
+ * font size `[minFontSize, baseFontSize]` so long names (e.g. 40+ characters)
+ * automatically shrink cleanly inside their bounding box across at most `maxLines`
+ * (default 2) with CSS `text-wrap: balance`, never truncating with `...`.
+ */
+export function SmartAutoText({
+  text,
+  width,
+  height,
+  style,
+  className,
+}: SmartAutoTextProps) {
+  const baseFont = Math.max(10, style.fontSize ?? 24);
+  const minFont = Math.max(9, Math.min(baseFont, style.minFontSize ?? Math.round(baseFont * 0.52)));
+  const maxLines = Math.max(1, style.maxLines ?? 2);
+  const padX = style.paddingX ?? 0;
+  const padY = style.paddingY ?? 0;
+
+  // Deterministic SSR initial heuristic before client Binary Search refines
+  const initialHeuristic = (() => {
+    if (!text) return baseFont;
+    if (text.length > 42 && maxLines <= 2) return Math.max(minFont, Math.round(baseFont * 0.66));
+    if (text.length > 28 && maxLines <= 2) return Math.max(minFont, Math.round(baseFont * 0.8));
+    return baseFont;
+  })();
+
+  const [computedSize, setComputedSize] = useState<number>(initialHeuristic);
+  const [fontsTick, setFontsTick] = useState<number>(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) setFontsTick((t) => t + 1);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof document === 'undefined') return;
+    const availW = Math.max(24, width - padX * 2);
+    const availH = Math.max(14, height - padY * 2);
+    const lineHeightRatio = style.lineHeight ?? (maxLines > 2 ? 1.48 : 1.18);
+
+    // Build hidden off-screen clone for exact DOM Binary Search measurement without layout jitter
+    const probe = document.createElement('div');
+    probe.style.position = 'fixed';
+    probe.style.left = '-9999px';
+    probe.style.top = '-9999px';
+    probe.style.visibility = 'hidden';
+    probe.style.pointerEvents = 'none';
+    probe.style.width = `${availW}px`;
+    probe.style.fontFamily = style.fontFamily ? `"${style.fontFamily}", sans-serif` : '"Plus Jakarta Sans", sans-serif';
+    probe.style.fontWeight = String(style.fontWeight ?? 700);
+    probe.style.letterSpacing = style.letterSpacing ?? 'normal';
+    probe.style.textTransform = style.textTransform ?? 'none';
+    probe.style.lineHeight = String(lineHeightRatio);
+    probe.style.whiteSpace = maxLines === 1 ? 'nowrap' : 'pre-line';
+    probe.style.wordBreak = 'break-word';
+    probe.style.setProperty('text-wrap', 'balance');
+    probe.textContent = text;
+    document.body.appendChild(probe);
+
+    try {
+      let lo = minFont;
+      let hi = baseFont;
+      let best = minFont;
+
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        probe.style.fontSize = `${mid}px`;
+        const measuredW = probe.scrollWidth;
+        const measuredH = probe.scrollHeight;
+        const maxAllowedLinesH =
+          maxLines >= 4 ? availH + 2 : Math.min(availH + 2, mid * lineHeightRatio * maxLines + 4);
+
+        const fits = measuredW <= availW + 1 && measuredH <= maxAllowedLinesH;
+        if (fits) {
+          best = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+
+      setComputedSize(best);
+    } finally {
+      probe.remove();
+    }
+  }, [
+    text,
+    width,
+    height,
+    padX,
+    padY,
+    baseFont,
+    minFont,
+    maxLines,
+    style.fontFamily,
+    style.fontWeight,
+    style.letterSpacing,
+    style.textTransform,
+    style.lineHeight,
+    fontsTick,
+  ]);
+
+  const inlineStyle: CSSProperties = {
+    width: '100%',
+    height: '100%',
+    display: 'flex',
+    alignItems: maxLines <= 2 ? 'center' : 'flex-start',
+    justifyContent:
+      style.textAlign === 'center'
+        ? 'center'
+        : style.textAlign === 'right'
+        ? 'flex-end'
+        : 'flex-start',
+    padding: `${padY}px ${padX}px`,
+    boxSizing: 'border-box',
+    backgroundColor: style.backgroundColor ?? 'transparent',
+    borderColor: style.borderColor ?? 'transparent',
+    borderWidth: style.borderWidth ? `${style.borderWidth}px` : undefined,
+    borderStyle: style.borderWidth ? 'solid' : undefined,
+    borderRadius:
+      typeof style.borderRadius === 'number'
+        ? `${style.borderRadius}px`
+        : style.borderRadius ?? undefined,
+    boxShadow: style.boxShadow,
+    overflow: 'visible',
+  };
+
+  const textStyle: CSSProperties = {
+    fontFamily: style.fontFamily
+      ? `"${style.fontFamily}", "Plus Jakarta Sans", sans-serif`
+      : '"Plus Jakarta Sans", sans-serif',
+    fontSize: `${computedSize}px`,
+    fontWeight: style.fontWeight ?? 700,
+    color: style.color ?? '#0F2922',
+    textAlign: style.textAlign ?? 'left',
+    letterSpacing: style.letterSpacing ?? 'normal',
+    textTransform: style.textTransform ?? 'none',
+    lineHeight: style.lineHeight ?? (maxLines > 2 ? 1.48 : 1.18),
+    margin: 0,
+    width: '100%',
+    whiteSpace: maxLines > 2 ? 'pre-line' : 'normal',
+    wordBreak: 'break-word',
+    // Anti-widow balanced wrapping, never ellipsis-truncated
+    textWrap: 'balance',
+  };
+
+  return (
+    <div ref={boxRef} style={inlineStyle} className={className}>
+      <span style={textStyle}>{text}</span>
+    </div>
+  );
+}

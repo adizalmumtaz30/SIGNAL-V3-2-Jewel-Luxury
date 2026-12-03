@@ -74,29 +74,6 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
   }, [target, defaultMaxWeeklyJP]);
 
   const panelRef = useRef<HTMLDivElement>(null);
-  const prevFocusRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      prevFocusRef.current =
-        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
-      setTimeout(() => panelRef.current?.focus(), 30);
-    } else if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
-      prevFocusRef.current.focus();
-      prevFocusRef.current = null;
-    }
-  }, [isOpen]);
-
-  // Handle escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   const lastTargetRef = useRef<InspectorTarget | null>(null);
   if (isOpen && target) {
@@ -171,6 +148,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
   return (
     <MotionSlideDrawer
       isOpen={isOpen}
+      onClose={onClose}
       scrimClassName="s5-drawer-overlay"
       panelClassName="s5-drawer-panel"
       panelRef={panelRef}
@@ -181,6 +159,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
         <div className="s5-drawer-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div
+              aria-hidden="true"
               style={{
                 width: '32px',
                 height: '32px',
@@ -192,9 +171,9 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                 color: '#124037',
               }}
             >
-              {activeTarget.type === 'teacher' && <User size={16} />}
-              {activeTarget.type === 'class' && <GraduationCap size={16} />}
-              {activeTarget.type === 'subject' && <BookOpen size={16} />}
+              {activeTarget.type === 'teacher' && <User size={16} aria-hidden="true" />}
+              {activeTarget.type === 'class' && <GraduationCap size={16} aria-hidden="true" />}
+              {activeTarget.type === 'subject' && <BookOpen size={16} aria-hidden="true" />}
             </div>
             <div>
               <strong id="s5-inspector-drawer-title" style={{ fontSize: '14px', color: '#0B2923', display: 'block' }}>
@@ -202,23 +181,19 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                 {activeTarget.type === 'class' && 'Inspektur Rombel'}
                 {activeTarget.type === 'subject' && 'Inspektur Mapel'}
               </strong>
-              <small style={{ fontSize: '11px', color: '#687E77' }}>
+              <small style={{ fontSize: '12px', color: '#526861' }}>
                 Panel Cepat · Tanpa Alih Konteks
               </small>
             </div>
           </div>
           <button
+            type="button"
+            className="icon-button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#687E77',
-              cursor: 'pointer',
-              padding: '6px',
-            }}
+            style={{ color: '#526861' }}
             aria-label="Tutup Panel"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -264,7 +239,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       cursor: 'pointer',
                       color: teacherIsActive ? '#1B5E43' : '#8F2D24',
                     }}
@@ -298,7 +273,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                       marginBottom: '6px',
                     }}
                   >
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#3B504A' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#3B504A' }}>
                       Rencana Kebutuhan JP (Planning)
                     </span>
                     <strong
@@ -322,18 +297,20 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     <div
                       style={{
                         height: '100%',
-                        width: `${Math.min(100, stats.pct)}%`,
+                        width: '100%',
+                        transformOrigin: 'left',
+                        transform: `scaleX(${Math.max(0, Math.min(1, stats.pct / 100))})`,
                         background:
                           stats.assignedJP > stats.maxJP
                             ? '#8F2D24'
                             : stats.pct >= 80
                             ? '#1B5E43'
                             : '#4D7368',
-                        transition: 'width 0.2s ease',
+                        transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     />
                   </div>
-                  <small style={{ fontSize: '11px', color: '#687E77', marginTop: '4px', display: 'block' }}>
+                  <small className="s5-tnum" style={{ fontSize: '12px', color: '#526861', marginTop: '4px', display: 'block' }}>
                     Berdasarkan rencana Kebutuhan JP di {stats.classCount} rombel (bukan jadwal terbit)
                   </small>
                 </div>
@@ -342,9 +319,10 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
               {/* Field: Nama Lengkap & Gelar */}
               <div style={{ marginBottom: '14px' }}>
                 <label
+                  htmlFor="inspector-teacher-name"
                   style={{
                     display: 'block',
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     color: '#0B2923',
                     marginBottom: '5px',
@@ -353,6 +331,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                   Nama Lengkap &amp; Gelar Akademik
                 </label>
                 <input
+                  id="inspector-teacher-name"
                   type="text"
                   required
                   value={teacherName}
@@ -371,9 +350,10 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '10px', marginBottom: '14px' }}>
                 <div>
                   <label
+                    htmlFor="inspector-teacher-code"
                     style={{
                       display: 'block',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       color: '#0B2923',
                       marginBottom: '5px',
@@ -382,11 +362,13 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     Kode Guru
                   </label>
                   <input
+                    id="inspector-teacher-code"
                     type="text"
                     required
                     maxLength={6}
                     value={teacherCode}
                     onChange={(e) => setTeacherCode(e.target.value)}
+                    className="s5-tnum"
                     style={{
                       width: '100%',
                       padding: '8px 10px',
@@ -400,9 +382,10 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                 </div>
                 <div>
                   <label
+                    htmlFor="inspector-teacher-nip"
                     style={{
                       display: 'block',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       color: '#0B2923',
                       marginBottom: '5px',
@@ -411,10 +394,12 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     NIP / NUPTK / PegID
                   </label>
                   <input
+                    id="inspector-teacher-nip"
                     type="text"
                     value={teacherNip}
                     onChange={(e) => setTeacherNip(e.target.value)}
                     placeholder="18 digit NIP resmi"
+                    className="s5-tnum"
                     style={{
                       width: '100%',
                       padding: '8px 10px',
@@ -431,9 +416,10 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px', marginBottom: '18px' }}>
                 <div>
                   <label
+                    htmlFor="inspector-teacher-role"
                     style={{
                       display: 'block',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       color: '#0B2923',
                       marginBottom: '5px',
@@ -442,6 +428,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     Tugas Tambahan / Jabatan
                   </label>
                   <input
+                    id="inspector-teacher-role"
                     type="text"
                     value={teacherRole}
                     onChange={(e) => setTeacherRole(e.target.value)}
@@ -457,9 +444,10 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                 </div>
                 <div>
                   <label
+                    htmlFor="inspector-teacher-maxjp"
                     style={{
                       display: 'block',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       color: '#0B2923',
                       marginBottom: '5px',
@@ -468,11 +456,13 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     Batas Kuota JP (Manual)
                   </label>
                   <input
+                    id="inspector-teacher-maxjp"
                     type="number"
                     min={1}
                     max={80}
                     value={teacherMaxJp}
                     onChange={(e) => setTeacherMaxJp(e.target.value)}
+                    className="s5-tnum"
                     style={{
                       width: '100%',
                       padding: '8px 10px',
@@ -487,33 +477,35 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
 
               {/* Ketersediaan Hari Mengajar */}
               <div style={{ marginBottom: '18px' }}>
-                <label
+                <span
+                  id="inspector-teacher-days-label"
                   style={{
                     display: 'block',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     color: '#0B2923',
                     marginBottom: '6px',
                   }}
                 >
                   Hari Siap Mengajar (Senin - Sabtu)
-                </label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                </span>
+                <div role="group" aria-labelledby="inspector-teacher-days-label" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {ALL_DAYS.map((day) => {
                     const isAvailable = teacherDays.includes(day);
                     return (
                       <button
                         key={day}
                         type="button"
+                        aria-pressed={isAvailable}
                         onClick={() => toggleDay(day)}
                         style={{
                           padding: '5px 10px',
                           borderRadius: '6px',
                           border: isAvailable ? '1.5px solid #124037' : '1px solid #CCD8D2',
                           background: isAvailable ? '#E8F2EE' : '#FFFFFF',
-                          color: isAvailable ? '#0B2923' : '#687E77',
+                          color: isAvailable ? '#0B2923' : '#526861',
                           fontWeight: isAvailable ? 700 : 500,
-                          fontSize: '11px',
+                          fontSize: '12px',
                           cursor: 'pointer',
                         }}
                       >
@@ -526,45 +518,29 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
 
               {/* Kualifikasi Mata Pelajaran */}
               <div style={{ marginBottom: '18px' }}>
-                <label
+                <span
+                  id="inspector-qual-label"
                   style={{
                     display: 'block',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     color: '#0B2923',
                     marginBottom: '6px',
                   }}
                 >
                   Kualifikasi Mapel yang Diampu
-                </label>
+                </span>
                 <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: '6px',
-                    maxHeight: '160px',
-                    overflowY: 'auto',
-                    padding: '8px',
-                    border: '1px solid #CCD8D2',
-                    borderRadius: '8px',
-                    background: '#FFFFFF',
-                  }}
+                  role="group"
+                  aria-labelledby="inspector-qual-label"
+                  className="s5-qual-checklist"
                 >
                   {state.subjects.map((sub) => {
                     const checked = teacherSubjectIds.includes(sub.id);
                     return (
                       <label
                         key={sub.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '11px',
-                          cursor: 'pointer',
-                          padding: '4px',
-                          borderRadius: '4px',
-                          background: checked ? '#E8F2EE' : 'transparent',
-                        }}
+                        className={`s5-qual-item ${checked ? 'is-selected' : ''}`}
                       >
                         <input
                           type="checkbox"
@@ -572,6 +548,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                           onChange={() => toggleSubject(sub.id)}
                         />
                         <span
+                          aria-hidden="true"
                           style={{
                             width: '8px',
                             height: '8px',
@@ -605,7 +582,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                 <strong style={{ fontSize: '15px', color: '#0B2923', display: 'block' }}>
                   Kelas {activeTarget.data.name} (Tingkat {activeTarget.data.level})
                 </strong>
-                <span style={{ fontSize: '11.5px', color: '#687E77' }}>
+                <span className="s5-tnum" style={{ fontSize: '12px', color: '#526861' }}>
                   Rombel ID: {activeTarget.data.id}
                 </span>
               </div>
@@ -630,6 +607,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                 }}
               >
                 <span
+                  aria-hidden="true"
                   style={{
                     width: '16px',
                     height: '16px',
@@ -641,7 +619,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                   <strong style={{ fontSize: '15px', color: '#0B2923', display: 'block' }}>
                     {activeTarget.data.name} ({activeTarget.data.code})
                   </strong>
-                  <span style={{ fontSize: '11.5px', color: '#687E77' }}>
+                  <span style={{ fontSize: '12px', color: '#526861' }}>
                     Mata Pelajaran KBM Aktif
                   </span>
                 </div>
@@ -654,17 +632,8 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
         <div className="s5-drawer-footer">
           <button
             type="button"
+            className="button button-secondary"
             onClick={onClose}
-            style={{
-              padding: '7px 14px',
-              borderRadius: '7px',
-              border: '0.75px solid #CCD8D2',
-              background: '#FFFFFF',
-              color: '#3B504A',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
           >
             Batal
           </button>
@@ -672,21 +641,9 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
             <button
               type="submit"
               form="inspector-teacher-form"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 16px',
-                borderRadius: '7px',
-                border: 'none',
-                background: '#124037',
-                color: '#FFFFFF',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
+              className="button button-primary"
             >
-              <Save size={13} />
+              <Save size={14} aria-hidden="true" />
               <span>Simpan Perubahan</span>
             </button>
           )}

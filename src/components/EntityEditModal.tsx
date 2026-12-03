@@ -276,57 +276,48 @@ export function EntityEditModal({
   const getIcon = () => {
     switch (activeTarget.kind) {
       case 'class':
-        return <GraduationCap size={20} color="#24635e" />;
+        return <GraduationCap size={20} color="#24635e" aria-hidden="true" />;
       case 'teacher':
-        return <Users size={20} color="#24635e" />;
+        return <Users size={20} color="#24635e" aria-hidden="true" />;
       case 'subject':
-        return <BookOpen size={20} color="#24635e" />;
+        return <BookOpen size={20} color="#24635e" aria-hidden="true" />;
       case 'requirement':
-        return <CalendarCheck size={20} color="#24635e" />;
+        return <CalendarCheck size={20} color="#24635e" aria-hidden="true" />;
     }
   };
 
   return (
     <MotionModalDialog
       isOpen={isOpen}
+      onClose={onClose}
       ariaLabel={getTitle()}
       panelStyle={{ maxWidth: '560px', width: '92vw' }}
       onBackdropMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
         {/* Header */}
         <div className="modal-head">
-          <div className="modal-title-icon" style={{ background: '#eef5f2' }}>
+          <div className="modal-title-icon" aria-hidden="true" style={{ background: '#eef5f2' }}>
             {getIcon()}
           </div>
           <div>
             <h2>{getTitle()}</h2>
             <p>
               {activeTarget.isNew
-                ? 'Item baru akan disimpan ke dalam basis data browser.'
-                : 'Perubahan akan otomatis disinkronkan ke jadwal dan validator.'}
+                ? 'Data baru disimpan di peramban ini dan siap dipakai di jadwal.'
+                : 'Perubahan otomatis disinkronkan ke jadwal dan pemeriksaan konflik.'}
             </p>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Tutup">
-            <X size={17} />
+            <X size={17} aria-hidden="true" />
           </button>
         </div>
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} style={{ padding: '20px' }}>
           {error && (
-            <div
-              style={{
-                marginBottom: '16px',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                background: '#fdf0ee',
-                border: '1px solid #f7c8c1',
-                color: '#9e3223',
-                fontSize: '12px',
-                fontWeight: 600,
-              }}
-            >
-              ⚠️ {error}
+            <div id="eem-form-error" role="alert" className="s5-modal-banner is-danger" style={{ marginBottom: '16px' }}>
+              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <strong>{error}</strong>
             </div>
           )}
 
@@ -334,10 +325,13 @@ export function EntityEditModal({
           {activeTarget.kind === 'class' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="field-group">
-                <label>Nama Kelas</label>
+                <label htmlFor="eem-class-name">Nama Kelas</label>
                 <input
+                  id="eem-class-name"
                   type="text"
                   required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'eem-form-error' : undefined}
                   placeholder="Contoh: VII-A, VIII-1, atau IX Unggulan"
                   value={className}
                   onChange={(e) => setClassName(e.target.value)}
@@ -345,10 +339,10 @@ export function EntityEditModal({
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
                 <div className="field-group">
-                  <label>Tingkat</label>
-                  <select value={classLevel} onChange={(e) => setClassLevel(e.target.value)}>
+                  <label htmlFor="eem-class-level">Tingkat</label>
+                  <select id="eem-class-level" value={classLevel} onChange={(e) => setClassLevel(e.target.value)}>
                     <option value="VII">VII (Tujuh)</option>
                     <option value="VIII">VIII (Delapan)</option>
                     <option value="IX">IX (Sembilan)</option>
@@ -356,8 +350,9 @@ export function EntityEditModal({
                 </div>
 
                 <div className="field-group">
-                  <label>Status Operasional</label>
+                  <label htmlFor="eem-class-status">Status Operasional</label>
                   <select
+                    id="eem-class-status"
                     value={classIsActive ? 'active' : 'inactive'}
                     onChange={(e) => setClassIsActive(e.target.value === 'active')}
                   >
@@ -407,12 +402,15 @@ export function EntityEditModal({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
                 <div className="field-group">
-                  <label>Nama Lengkap & Gelar Guru</label>
+                  <label htmlFor="eem-teacher-name">Nama Lengkap &amp; Gelar Guru</label>
                   <input
+                    id="eem-teacher-name"
                     type="text"
                     required
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'eem-form-error' : undefined}
                     placeholder="Contoh: Drs. H. Ahmad Fauzi, M.Pd"
                     value={teacherName}
                     onChange={(e) => setTeacherName(e.target.value)}
@@ -420,9 +418,11 @@ export function EntityEditModal({
                   />
                 </div>
                 <div className="field-group">
-                  <label>Kode Singkat</label>
+                  <label htmlFor="eem-teacher-code">Kode Singkat</label>
                   <input
+                    id="eem-teacher-code"
                     type="text"
+                    className="s5-tnum"
                     placeholder="Contoh: AF atau T-01"
                     value={teacherCode}
                     onChange={(e) => setTeacherCode(e.target.value)}
@@ -431,10 +431,11 @@ export function EntityEditModal({
               </div>
 
               {/* Jabatan Guru (Isi Manual) & NIP */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
                 <div className="field-group">
-                  <label>Jabatan Guru (Isi Manual)</label>
+                  <label htmlFor="eem-teacher-role">Jabatan Guru (Isi Manual)</label>
                   <input
+                    id="eem-teacher-role"
                     type="text"
                     required
                     placeholder="Contoh: Waka Kurikulum, Guru Mapel, Guru BK"
@@ -446,16 +447,9 @@ export function EntityEditModal({
                       <button
                         key={pos}
                         type="button"
+                        aria-pressed={teacherRoleTitle === pos}
                         onClick={() => setTeacherRoleTitle(pos)}
-                        style={{
-                          background: teacherRoleTitle === pos ? '#e0efe7' : '#f4f4f0',
-                          border: `1px solid ${teacherRoleTitle === pos ? '#1f6952' : '#d8dad2'}`,
-                          color: teacherRoleTitle === pos ? '#1f6952' : '#455653',
-                          fontSize: '11px',
-                          padding: '2px 7px',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                        }}
+                        className={`s5-inline-chip ${teacherRoleTitle === pos ? 'is-active' : ''}`}
                       >
                         {pos}
                       </button>
@@ -464,47 +458,36 @@ export function EntityEditModal({
                 </div>
 
                 <div className="field-group">
-                  <label>NIP / NPK / NUPTK</label>
+                  <label htmlFor="eem-teacher-nip">NIP / NPK / NUPTK</label>
                   <input
+                    id="eem-teacher-nip"
                     type="text"
+                    className="s5-tnum"
                     placeholder="Contoh: 198204122008011015"
                     value={teacherNip}
                     onChange={(e) => setTeacherNip(e.target.value)}
                   />
-                  <small style={{ color: '#526861', fontSize: '11px' }}>
+                  <small style={{ color: '#526861', fontSize: '12px' }}>
                     Dicantumkan pada kolom tanda tangan &amp; rekap PDF resmi.
                   </small>
                 </div>
               </div>
 
               <div className="field-group">
-                <label>Kualifikasi Mata Pelajaran yang Diampu</label>
+                <span id="eem-qual-label" style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923', marginBottom: '4px', display: 'block' }}>
+                  Kualifikasi Mata Pelajaran yang Diampu
+                </span>
                 <div
-                  className="qualification-check-grid"
-                  style={{
-                    maxHeight: '160px',
-                    overflowY: 'auto',
-                    padding: '8px',
-                    border: '1px solid #dfe7db',
-                    borderRadius: '8px',
-                    background: '#fafaf6',
-                  }}
+                  role="group"
+                  aria-labelledby="eem-qual-label"
+                  className="qualification-check-grid s5-qual-checklist"
                 >
                   {state.subjects.map((sub) => {
                     const isChecked = teacherSubjectIds.includes(sub.id);
                     return (
                       <label
                         key={sub.id}
-                        className={`qualification-check ${isChecked ? 'checked' : ''}`}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          cursor: 'pointer',
-                          padding: '4px 6px',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                        }}
+                        className={`qualification-check s5-qual-item ${isChecked ? 'checked is-selected' : ''}`}
                       >
                         <input
                           type="checkbox"
@@ -518,6 +501,7 @@ export function EntityEditModal({
                           }}
                         />
                         <span
+                          aria-hidden="true"
                           style={{
                             width: '8px',
                             height: '8px',
@@ -527,28 +511,31 @@ export function EntityEditModal({
                           }}
                         />
                         <span>{sub.name}</span>
-                        <small style={{ color: '#888', marginLeft: 'auto' }}>({sub.code})</small>
+                        <small className="s5-tnum" style={{ color: '#526861', marginLeft: 'auto' }}>({sub.code})</small>
                       </label>
                     );
                   })}
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
                 <div className="field-group">
-                  <label>Batas Maksimum Beban (JP/minggu)</label>
+                  <label htmlFor="eem-teacher-maxjp">Batas Maksimum Beban (JP/minggu)</label>
                   <input
+                    id="eem-teacher-maxjp"
                     type="number"
                     min="1"
                     max="80"
+                    className="s5-tnum"
                     value={teacherMaxJP}
                     onChange={(e) => setTeacherMaxJP(e.target.value)}
                     placeholder="Isi manual 1–80 JP"
                   />
                 </div>
                 <div className="field-group">
-                  <label>Status Guru</label>
+                  <label htmlFor="eem-teacher-status">Status Guru</label>
                   <select
+                    id="eem-teacher-status"
                     value={teacherIsActive ? 'active' : 'inactive'}
                     onChange={(e) => setTeacherIsActive(e.target.value === 'active')}
                   >
@@ -563,12 +550,15 @@ export function EntityEditModal({
           {/* 3. SUBJECT FORM */}
           {activeTarget.kind === 'subject' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
                 <div className="field-group">
-                  <label>Nama Mata Pelajaran</label>
+                  <label htmlFor="eem-subject-name">Nama Mata Pelajaran</label>
                   <input
+                    id="eem-subject-name"
                     type="text"
                     required
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'eem-form-error' : undefined}
                     placeholder="Contoh: Matematika, Bahasa Arab"
                     value={subjectName}
                     onChange={(e) => setSubjectName(e.target.value)}
@@ -576,9 +566,11 @@ export function EntityEditModal({
                   />
                 </div>
                 <div className="field-group">
-                  <label>Kode Mapel</label>
+                  <label htmlFor="eem-subject-code">Kode Mapel</label>
                   <input
+                    id="eem-subject-code"
                     type="text"
+                    className="s5-tnum"
                     placeholder="Contoh: MAT, ARB"
                     value={subjectCode}
                     onChange={(e) => setSubjectCode(e.target.value)}
@@ -589,8 +581,9 @@ export function EntityEditModal({
 
 
               <div className="field-group">
-                <label>Status Mapel</label>
+                <label htmlFor="eem-subject-status">Status Mapel</label>
                 <select
+                  id="eem-subject-status"
                   value={subjectIsActive ? 'active' : 'inactive'}
                   onChange={(e) => setSubjectIsActive(e.target.value === 'active')}
                 >
@@ -605,8 +598,9 @@ export function EntityEditModal({
           {activeTarget.kind === 'requirement' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="field-group">
-                <label>Kelas Target</label>
+                <label htmlFor="eem-req-class">Kelas Target</label>
                 <select
+                  id="eem-req-class"
                   required
                   value={reqClassId}
                   onChange={(e) => setReqClassId(e.target.value)}
@@ -623,8 +617,9 @@ export function EntityEditModal({
               </div>
 
               <div className="field-group">
-                <label>Mata Pelajaran</label>
+                <label htmlFor="eem-req-subject">Mata Pelajaran</label>
                 <select
+                  id="eem-req-subject"
                   required
                   value={reqSubjectId}
                   onChange={(e) => {
@@ -649,8 +644,9 @@ export function EntityEditModal({
               </div>
 
               <div className="field-group">
-                <label>Guru Pengampu</label>
+                <label htmlFor="eem-req-teacher">Guru Pengampu</label>
                 <select
+                  id="eem-req-teacher"
                   required
                   value={reqTeacherId}
                   onChange={(e) => setReqTeacherId(e.target.value)}
@@ -680,17 +676,20 @@ export function EntityEditModal({
               </div>
 
               <div className="field-group">
-                <label>Alokasi Jam Pelajaran (JP/minggu)</label>
+                <label htmlFor="eem-req-jp">Alokasi Jam Pelajaran (JP/minggu)</label>
                 <input
+                  id="eem-req-jp"
                   type="number"
                   min="1"
                   max="50"
                   required
+                  className="s5-tnum"
+                  aria-describedby={error ? 'eem-form-error eem-req-jp-hint' : 'eem-req-jp-hint'}
                   value={reqJP}
                   onChange={(e) => setReqJP(e.target.value)}
                 />
-                <small style={{ color: '#526861' }}>
-                  Jumlah JP mingguan yang akan dialokasikan oleh generator ke kelas ini.
+                <small id="eem-req-jp-hint" style={{ color: '#526861' }}>
+                  Jumlah JP mingguan yang akan dialokasikan ke rombel ini.
                 </small>
               </div>
 
@@ -735,52 +734,40 @@ export function EntityEditModal({
                 if (!selectedClass || !selectedSubject || !selectedTeacher) return null;
 
                 return (
-                  <div
-                    style={{
-                      background: '#f6f9f7',
-                      border: '1px solid #d4e2da',
-                      borderRadius: '10px',
-                      padding: '12px 14px',
-                      marginTop: '6px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px',
-                    }}
-                  >
+                  <div className="s5-preflight-card" style={{ marginTop: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 600, color: '#16483f', letterSpacing: '0.04em' }}>
-                        VALIDASI LANGSUNG DATA MASTER
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#16483f', letterSpacing: '0.02em' }}>
+                        Validasi Langsung Data Master
                       </span>
                       {isTeacherOver || isClassOver ? (
-                        <span style={{ fontSize: '11px', color: '#9e2a21', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <AlertTriangle size={13} /> Berpotensi Melanggar Aturan
+                        <span style={{ fontSize: '12px', color: '#9e2a21', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <AlertTriangle size={13} aria-hidden="true" /> Berpotensi Melanggar Aturan
                         </span>
                       ) : (
-                        <span style={{ fontSize: '11px', color: '#166534', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={13} /> Sesuai Kapasitas & Beban
+                        <span style={{ fontSize: '12px', color: '#166534', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <CheckCircle2 size={13} aria-hidden="true" /> Sesuai Kapasitas &amp; Beban
                         </span>
                       )}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '10px' }}>
                       {/* Class Capacity Simulation */}
-                      <div style={{ background: '#fff', border: `1px solid ${isClassOver ? '#f8d0c8' : '#e0e7e3'}`, borderRadius: '8px', padding: '8px 10px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
+                      <div className="s5-validation-preview-item" style={{ background: '#fff', borderColor: isClassOver ? '#f4c7c3' : '#e0e7e3' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
                           <span style={{ color: '#435e58' }}>Kapasitas Kelas {selectedClass.name}:</span>
                           <strong className="s5-tnum" style={{ color: isClassOver ? '#9e2a21' : isClassExact ? '#166534' : '#173637' }}>
                             {totalClassJP} / {totalWeeklySlots} JP
                           </strong>
                         </div>
-                        <div style={{ height: '4px', background: '#e5e7eb', borderRadius: '2px', overflow: 'hidden' }}>
+                        <div className="s5-load-meter-track">
                           <div
+                            className={`s5-load-meter-fill ${isClassOver ? 'is-danger' : ''}`}
                             style={{
                               width: `${Math.min(100, (totalClassJP / (totalWeeklySlots || 1)) * 100)}%`,
-                              height: '100%',
-                              background: isClassOver ? '#b24c3d' : isClassExact ? '#1f6952' : '#37776b',
                             }}
                           />
                         </div>
-                        <span style={{ fontSize: '11px', color: isClassOver ? '#9e2a21' : isClassExact ? '#166534' : '#526861', marginTop: '3px', display: 'block' }}>
+                        <span className="s5-tnum" style={{ fontSize: '12px', color: isClassOver ? '#9e2a21' : isClassExact ? '#166534' : '#526861' }}>
                           {isClassOver
                             ? `Kelebihan ${totalClassJP - totalWeeklySlots} JP dari slot mingguan`
                             : isClassExact
@@ -790,23 +777,23 @@ export function EntityEditModal({
                       </div>
 
                       {/* Teacher Load Simulation */}
-                      <div style={{ background: '#fff', border: `1px solid ${isTeacherOver ? '#f8d0c8' : '#e0e7e3'}`, borderRadius: '8px', padding: '8px 10px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
+                      <div className="s5-validation-preview-item" style={{ background: '#fff', borderColor: isTeacherOver ? '#f4c7c3' : '#e0e7e3' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
                           <span style={{ color: '#435e58' }}>Beban Guru {selectedTeacher.code}:</span>
                           <strong className="s5-tnum" style={{ color: isTeacherOver ? '#9e2a21' : '#173637' }}>
                             {totalTeacherJP} / {teacherMaxJP} JP
                           </strong>
                         </div>
-                        <div style={{ height: '4px', background: '#e5e7eb', borderRadius: '2px', overflow: 'hidden' }}>
+                        <div className="s5-load-meter-track">
                           <div
+                            className={`s5-load-meter-fill ${isTeacherOver ? 'is-danger' : totalTeacherJP === teacherMaxJP ? '' : ''}`}
                             style={{
                               width: `${Math.min(100, (totalTeacherJP / (teacherMaxJP || 1)) * 100)}%`,
-                              height: '100%',
-                              background: isTeacherOver ? '#b24c3d' : totalTeacherJP === teacherMaxJP ? '#1f6952' : '#2563eb',
+                              background: isTeacherOver ? undefined : totalTeacherJP === teacherMaxJP ? '#1f6952' : '#334f70',
                             }}
                           />
                         </div>
-                        <span style={{ fontSize: '11px', color: isTeacherOver ? '#9e2a21' : '#526861', marginTop: '3px', display: 'block' }}>
+                        <span className="s5-tnum" style={{ fontSize: '12px', color: isTeacherOver ? '#9e2a21' : '#526861' }}>
                           {isTeacherOver
                             ? `Kelebihan beban ${totalTeacherJP - teacherMaxJP} JP dari batas maksimum`
                             : `${Math.round((totalTeacherJP / teacherMaxJP) * 100)}% dari batas maksimum guru`}
@@ -815,8 +802,8 @@ export function EntityEditModal({
                     </div>
 
                     {otherClassSubjectReqs.length > 0 && (
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', fontSize: '11px', color: '#78350f', background: '#fef9e7', border: '1px solid #f3dc9a', padding: '7px 10px', borderRadius: '6px' }}>
-                        <AlertTriangle size={14} style={{ color: '#b45309', flexShrink: 0 }} />
+                      <div className="s5-modal-banner is-warning s5-tnum">
+                        <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
                         <span>
                           Alokasi terpecah: mapel <strong>{selectedSubject.name}</strong> di Kelas {selectedClass.name} sudah memiliki {otherClassSubjectJP} JP pada baris lain ({otherClassSubjectReqs.length} pengampu terpisah). Total gabungan mapel menjadi <strong>{combinedSubjectClassJP} JP/minggu</strong>.
                         </span>
@@ -824,8 +811,8 @@ export function EntityEditModal({
                     )}
 
                     {!isQualified && (
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', fontSize: '11px', color: '#16483f', background: '#eaf4ee', padding: '6px 10px', borderRadius: '6px' }}>
-                        <Info size={14} style={{ color: '#24635e', flexShrink: 0 }} />
+                      <div className="s5-modal-banner is-info">
+                        <Info size={14} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
                         <span>Kualifikasi mapel <strong>{selectedSubject.name}</strong> akan otomatis ditambahkan ke profil {selectedTeacher.name} di Data Master saat disimpan.</span>
                       </div>
                     )}
@@ -854,7 +841,7 @@ export function EntityEditModal({
               Batal
             </button>
             <button type="submit" className="button button-primary">
-              <Save size={15} /> Simpan Data
+              <Save size={15} aria-hidden="true" /> Simpan Data
             </button>
           </div>
         </form>

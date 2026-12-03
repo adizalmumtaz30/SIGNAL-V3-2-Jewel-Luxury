@@ -72,7 +72,7 @@ export function InfoNotice({
           color: isOpen ? '#ffffff' : '#4d6961',
           cursor: 'pointer',
           padding: 0,
-          transition: 'all 0.15s ease-in-out',
+          transition: 'background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
           opacity: isOpen ? 1 : 0.82,
         }}
         onMouseEnter={(e) => {
@@ -130,7 +130,7 @@ export function InfoNotice({
               <Info size={13} color="#24635e" strokeWidth={1.8} />
               <span
                 style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',

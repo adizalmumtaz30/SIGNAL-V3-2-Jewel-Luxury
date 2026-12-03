@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -418,6 +419,8 @@ export function FinalizationSlideDrawer({
               type="text"
               className="fsd-number-box s5-tnum"
               aria-label="Nomor surat resmi yang akan diterbitkan"
+              aria-invalid={!numberValidation.valid}
+              aria-describedby="fsd-number-hint"
               value={activeNumber}
               disabled={numberingMode === 'AUTO' || isSubmitting}
               onChange={(e) => setManualNumber(e.target.value)}
@@ -425,6 +428,7 @@ export function FinalizationSlideDrawer({
             />
 
             <div
+              id="fsd-number-hint"
               className={`fsd-number-hint s5-tnum ${numberValidation.valid ? '' : 'is-error'}`}
             >
               {numberValidation.valid
@@ -447,11 +451,12 @@ export function FinalizationSlideDrawer({
               <button
                 type="button"
                 className="fsd-link-btn"
+                aria-expanded={showAllChecks}
                 onClick={() => setShowAllChecks((prev) => !prev)}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   {showAllChecks ? 'Ringkas' : `Lihat ${checklist.items.length} poin`}
-                  {showAllChecks ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                  {showAllChecks ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
                 </span>
               </button>
             </div>
@@ -489,7 +494,8 @@ export function FinalizationSlideDrawer({
                               onJumpToStudio();
                             }}
                           >
-                            Perbaiki di Editor Naskah &rarr;
+                            <span>Perbaiki di Editor Naskah</span>
+                            <ArrowRight size={12} aria-hidden="true" />
                           </button>
                         </div>
                       )}
@@ -503,7 +509,8 @@ export function FinalizationSlideDrawer({
                               onJumpToIntake();
                             }}
                           >
-                            Lengkapi Data Surat &rarr;
+                            <span>Lengkapi Data Surat</span>
+                            <ArrowRight size={12} aria-hidden="true" />
                           </button>
                         </div>
                       )}
@@ -512,11 +519,15 @@ export function FinalizationSlideDrawer({
                           <button
                             type="button"
                             className="fsd-link-btn"
+                            aria-expanded={showQuickIdentityFix}
                             onClick={() => setShowQuickIdentityFix((v) => !v)}
                           >
-                            {showQuickIdentityFix
-                              ? 'Tutup isian cepat identitas'
-                              : 'Isi cepat Identitas & Penandatangan di sini →'}
+                            <span>
+                              {showQuickIdentityFix
+                                ? 'Tutup isian cepat identitas'
+                                : 'Isi cepat Identitas & Penandatangan di sini'}
+                            </span>
+                            {!showQuickIdentityFix && <ArrowRight size={12} aria-hidden="true" />}
                           </button>
                         </div>
                       )}
@@ -646,7 +657,8 @@ export function FinalizationSlideDrawer({
                       onJumpToStudio();
                     }}
                   >
-                    Periksa di Editor Naskah &rarr;
+                    <span>Periksa di Editor Naskah</span>
+                    <ArrowRight size={12} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -729,7 +741,8 @@ export function FinalizationSlideDrawer({
                   onOpenFullPreview();
                 }}
               >
-                Buka Pratinjau Cetak Penuh &rarr;
+                <span>Buka Pratinjau Cetak Penuh</span>
+                <ArrowRight size={12} aria-hidden="true" />
               </button>
             )}
           </div>

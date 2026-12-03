@@ -640,37 +640,7 @@
   }
 }
 
-.s03-panel-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 4px;
-  border-radius: 12px;
-  background: #edf3f0;
-  border: 1px solid #d1ddd7;
-  gap: 4px;
-}
-
-.s03-panel-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--s5-ink-tertiary, #526861);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
-
-.s03-panel-tab.is-active {
-  background: #ffffff;
-  color: var(--s5-emerald-obsidian, #0b2923);
-  box-shadow: 0 2px 6px rgba(11, 41, 35, 0.08);
-}
+/* .s03-panel-tabs governed by canonical PorcelainTabs in sakala-design-system.css */
 
 .s03-live-preview-card {
   border-radius: 14px;

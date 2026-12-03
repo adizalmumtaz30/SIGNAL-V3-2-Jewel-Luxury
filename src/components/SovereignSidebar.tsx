@@ -34,7 +34,7 @@ export interface SovereignSidebarProps {
   onClickVault: () => void;
 }
 
-const RAIL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const RAIL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 interface TooltipCoords {
   top: number;
@@ -273,9 +273,9 @@ export function SovereignSidebar({
           {!effectiveCollapsed && (
             <motion.div
               className="sakala-brand-context"
-              initial={shouldReduceMotion ? false : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: RAIL_EASE }}
             >
               <span className="sakala-brand-context-school" title={schoolName}>
@@ -345,7 +345,7 @@ export function SovereignSidebar({
                       aria-label={item.label}
                       whileHover={shouldReduceMotion ? undefined : { x: effectiveCollapsed ? 0 : 2 }}
                       whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
-                      transition={{ duration: 0.14, ease: RAIL_EASE }}
+                      transition={{ duration: 0.16, ease: RAIL_EASE }}
                     >
                       {isActive && (
                         <>
@@ -386,7 +386,7 @@ export function SovereignSidebar({
                             initial={shouldReduceMotion ? false : { opacity: 0, x: -4 }}
                             animate={{ opacity: 1, x: 0 }}
                             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
-                            transition={{ duration: 0.12, ease: RAIL_EASE }}
+                            transition={{ duration: 0.15, ease: RAIL_EASE }}
                           >
                             {item.label}
                           </motion.span>
@@ -406,7 +406,7 @@ export function SovereignSidebar({
 
         {/* 4. Interactive Sovereign Vault Status Footer */}
         <SidebarPortalTooltip
-          label="Vault Penyimpanan Lokal"
+          label="Vault Lokal Aman"
           hint={`${historyCount} versi jadwal · ${documentCount} dokumen · ${scheduleReady ? 'Jadwal Siap' : 'Mode Penyusunan'}`}
           enabled={effectiveCollapsed}
         >
@@ -414,7 +414,7 @@ export function SovereignSidebar({
             type="button"
             className={`sidebar-status-footer ${effectiveCollapsed ? 'is-collapsed' : ''}`}
             onClick={onClickVault}
-            aria-label={`Vault Penyimpanan Lokal aktif (${historyCount} versi jadwal, ${documentCount} dokumen). Klik untuk membuka Riwayat dan Backup.`}
+            aria-label={`Vault Lokal Aman aktif (${historyCount} versi jadwal, ${documentCount} dokumen). Klik untuk membuka Riwayat dan Backup.`}
           >
             <div className="sidebar-status-indicator">
               <span className="sidebar-vault-emblem" aria-hidden="true">

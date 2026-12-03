@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
   BellRing,
   BookOpen,
   Calendar,
@@ -17,7 +18,6 @@ import {
   Minus,
   Plus,
   Save,
-  Search,
   Sparkles,
   ToggleRight,
   Trash2,
@@ -26,7 +26,17 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { AppState, AttendanceRecord, AttendanceStatus, Day, Holiday } from '../domain/types';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import type { AppState, AttendanceRecord, AttendanceStatus, Day, Holiday, Teacher } from '../domain/types';
 import {
   AVAILABLE_HOLIDAY_YEARS,
   computeEffectiveAttendanceDates,
@@ -48,6 +58,12 @@ import { KpiAnimatedNumber, KpiMotionCard } from './KpiMotion';
 import { UnifiedPagination } from './UnifiedPagination';
 import { EditorialPageHeader } from './EditorialPageHeader';
 import { TableRowActions } from './TableRowActions';
+import {
+  JewelSegmentedBar,
+  JewelSegmentedControl,
+} from './ui/JewelSegmentedControl';
+import { ExpandableSearchBar } from './ExpandableSearchBar';
+import { TelemetrySpecPill, ViewCounterCapsule } from './ScreenPrimitives';
 
 interface AttendanceScreenProps {
   state: AppState;
@@ -64,9 +80,9 @@ const STATUS_CONFIG: Record<
 > = {
   HADIR: { label: 'Hadir', short: 'H', color: '#1B5E43', bg: '#E8F5EE', border: '#B8E3CD' },
   DINAS_LUAR: { label: 'Dinas Luar', short: 'DL', color: '#5D478B', bg: '#F3EFFA', border: '#D7C7ED' },
-  IZIN: { label: 'Izin', short: 'I', color: '#9C6F28', bg: '#FBF4E8', border: '#EBD8B6' },
+  IZIN: { label: 'Izin', short: 'I', color: '#7D5618', bg: '#FBF4E8', border: '#EBD8B6' },
   SAKIT: { label: 'Sakit', short: 'S', color: '#36648B', bg: '#EDF4F9', border: '#C3DBED' },
-  ALPA: { label: 'Alpa', short: 'A', color: '#A63A2E', bg: '#FDF0EE', border: '#F7C8C1' },
+  ALPA: { label: 'Alpa', short: 'A', color: '#9E2A21', bg: '#FDF0EE', border: '#F7C8C1' },
 };
 
 const QUICK_STATUS_ORDER: AttendanceStatus[] = ['HADIR', 'DINAS_LUAR', 'IZIN', 'SAKIT', 'ALPA'];
@@ -160,6 +176,109 @@ function downloadAttendanceCsv(rows: string[][], fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+interface DailyAttendanceRowProps {
+  teacher: Teacher;
+  globalIdx: number;
+  status: AttendanceStatus;
+  notes: string;
+  isSelected: boolean;
+  onToggleSelect: (teacherId: string) => void;
+  onChangeStatus: (teacherId: string, status: AttendanceStatus) => void;
+  onChangeNote: (teacherId: string, notes: string) => void;
+}
+
+const DailyAttendanceRow = memo(function DailyAttendanceRow({
+  teacher,
+  globalIdx,
+  status,
+  notes,
+  isSelected,
+  onToggleSelect,
+  onChangeStatus,
+  onChangeNote,
+}: DailyAttendanceRowProps) {
+  const rowStateClass =
+    status === 'ALPA' ? 'is-alpa' : status !== 'HADIR' ? 'is-non-present' : '';
+
+  return (
+    <tr className={`s5-daily-row ${rowStateClass} ${isSelected ? 's5-row-selected' : ''}`}>
+      <td className="s5-checkbox-col">
+        <label className="s5-checkbox-label" title={`Pilih ${teacher.name}`}>
+          <input
+            type="checkbox"
+            className="s5-checkbox-input"
+            checked={isSelected}
+            onChange={() => onToggleSelect(teacher.id)}
+            aria-label={`Pilih ${teacher.name}`}
+          />
+          <span className="s5-checkbox-box">
+            {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+          </span>
+        </label>
+      </td>
+      <td className="s5-tnum" style={{ textAlign: 'center', color: '#526861', fontSize: '0.75rem' }}>
+        {globalIdx}
+      </td>
+      <td
+        className="s5-tnum"
+        style={{
+          textAlign: 'center',
+          fontWeight: 700,
+          color: '#124037',
+          fontSize: '0.75rem',
+        }}
+      >
+        {teacher.code}
+      </td>
+      <td>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <MadrasahTeacherAvatar teacher={teacher} size={34} showStatusDot={false} />
+          <div>
+            <strong style={{ fontSize: '0.8125rem', color: '#0F201C', display: 'block' }}>
+              {teacher.name}
+            </strong>
+            <span className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861' }}>
+              {teacher.roleTitle || 'Guru Mapel'}
+              {teacher.nip ? ` · NIP. ${teacher.nip}` : ''}
+            </span>
+          </div>
+        </div>
+      </td>
+      <td style={{ textAlign: 'center' }}>
+        <div className="s5-status-segmented" role="group" aria-label={`Status ${teacher.name}`}>
+          {QUICK_STATUS_ORDER.map((statusKey) => {
+            const cfg = STATUS_CONFIG[statusKey];
+            const isActive = status === statusKey;
+            return (
+              <button
+                key={statusKey}
+                type="button"
+                className={`s5-status-chip ${statusKey} ${isActive ? 'is-active' : ''}`}
+                onClick={() => onChangeStatus(teacher.id, statusKey)}
+                data-s5-tooltip={cfg.label}
+                aria-label={`${cfg.label} untuk ${teacher.name}`}
+                aria-pressed={isActive}
+              >
+                {cfg.short}
+              </button>
+            );
+          })}
+        </div>
+      </td>
+      <td>
+        <input
+          type="text"
+          className="s5-daily-note-input"
+          aria-label={`Keterangan kehadiran ${teacher.name}`}
+          placeholder="Catatan opsional…"
+          value={notes}
+          onChange={(e) => onChangeNote(teacher.id, e.target.value)}
+        />
+      </td>
+    </tr>
+  );
+});
+
 export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceScreenProps) {
   const [activeTab, setActiveTab] = useState<AttendanceTab>('daily');
   const [currentDate, setCurrentDate] = useState(() => getLocalIsoDate());
@@ -206,6 +325,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
   const [recapSortOrder, setRecapSortOrder] = useState<'asc' | 'desc'>('asc');
   const [recapPage, setRecapPage] = useState(1);
   const [recapPageSize, setRecapPageSize] = useState<number>(10);
+  const [recapChartMode, setRecapChartMode] = useState<'status' | 'monthly'>('status');
 
   // Holiday Form & Official Calendar Catalog State
   const [newHolidayDate, setNewHolidayDate] = useState('');
@@ -787,6 +907,62 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
     return Math.round(sum / selectedRowsWithData.length);
   }, [recapDataAll, selectedRecapSet]);
 
+  const recapAnalytics = useMemo(() => {
+    const totals = {
+      hadir: 0,
+      dinas: 0,
+      izin: 0,
+      sakit: 0,
+      alpa: 0,
+      totalRecorded: 0,
+      disciplineHighCount: 0,
+      coachingCount: 0,
+      recordedTeachersCount: 0,
+    };
+    for (const r of recapDataAll) {
+      totals.hadir += r.hadir;
+      totals.dinas += r.dinas;
+      totals.izin += r.izin;
+      totals.sakit += r.sakit;
+      totals.alpa += r.alpa;
+      totals.totalRecorded += r.total;
+      if (r.hasData) {
+        totals.recordedTeachersCount += 1;
+        if (r.rate >= 95) totals.disciplineHighCount += 1;
+        if (r.rate < 75) totals.coachingCount += 1;
+      }
+    }
+    const statusData = [
+      { key: 'HADIR', label: 'Hadir', count: totals.hadir, fill: '#1B5E43' },
+      { key: 'DINAS_LUAR', label: 'Dinas Luar', count: totals.dinas, fill: '#4D7368' },
+      { key: 'IZIN', label: 'Izin', count: totals.izin, fill: '#8C6226' },
+      { key: 'SAKIT', label: 'Sakit', count: totals.sakit, fill: '#3B5D7D' },
+      { key: 'ALPA', label: 'Alpa', count: totals.alpa, fill: '#9E3223' },
+    ];
+    const monthlyTrendData = recapSummaryAll.monthSummaries.map((mb) => ({
+      monthYear: mb.monthYear,
+      shortLabel: mb.shortLabel,
+      rate: mb.overallAvgRate,
+      recordedDaysCount: mb.recordedDaysCount,
+      fill: mb.recordedDaysCount > 0 ? '#124037' : '#CFDAD4',
+    }));
+    const globalAvgRate =
+      totals.recordedTeachersCount > 0
+        ? Math.round(
+            recapDataAll
+              .filter((r) => r.hasData)
+              .reduce((acc, r) => acc + r.rate, 0) / totals.recordedTeachersCount,
+          )
+        : 0;
+
+    return {
+      totals,
+      statusData,
+      monthlyTrendData,
+      globalAvgRate,
+    };
+  }, [recapDataAll, recapSummaryAll.monthSummaries]);
+
   // Contextual Daily Statistics
   const dailyPresentCount = useMemo(() => {
     return activeTeachers.filter((t) => (dailyEntries[t.id]?.status ?? 'HADIR') === 'HADIR').length;
@@ -1078,13 +1254,27 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
     }
   };
 
-  const toggleDailySelectOne = (id: string) => {
+  const toggleDailySelectOne = useCallback((id: string) => {
     setAttBulkConfirmDelete(false);
     setAttBulkStatusMode(false);
     setDailySelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
-  };
+  }, []);
+
+  const handleDailyStatusChange = useCallback((teacherId: string, status: AttendanceStatus) => {
+    setDailyEntries((prev) => ({
+      ...prev,
+      [teacherId]: { ...(prev[teacherId] ?? { status: 'HADIR', notes: '' }), status },
+    }));
+  }, []);
+
+  const handleDailyNoteChange = useCallback((teacherId: string, notes: string) => {
+    setDailyEntries((prev) => ({
+      ...prev,
+      [teacherId]: { ...(prev[teacherId] ?? { status: 'HADIR', notes: '' }), notes },
+    }));
+  }, []);
 
   const handleDailyBulkStatus = (status: AttendanceStatus) => {
     if (validDailySelectedIds.length === 0) return;
@@ -1540,6 +1730,15 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
         kicker="PRESENSI PENDIDIK"
         title="Presensi Guru"
         subtitle="Catat kehadiran harian dan rekap bulanan guru."
+        meta={
+          <>
+            <TelemetrySpecPill>Periode {activeViewMonth}</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone="emerald">
+              {activeTeachers.length} Pendidik Aktif
+            </TelemetrySpecPill>
+            <TelemetrySpecPill>{holidays.length} Hari Libur</TelemetrySpecPill>
+          </>
+        }
         ruleInfo={{
           title: 'Aturan Presensi & Kalender',
           items: [
@@ -1550,7 +1749,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
         }}
         secondaryAction={{
           label: 'Kalender Kemenag',
-          icon: <CalendarCheck2 size={15} />,
+          icon: <CalendarCheck2 size={15} strokeWidth={1.5} />,
           onClick: () => {
             setActiveTab('holidays');
             setHolidayPage(1);
@@ -1559,7 +1758,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
         }}
         primaryAction={{
           label: 'Ekspor PDF Resmi',
-          icon: <Download size={15} />,
+          icon: <Download size={15} strokeWidth={1.5} />,
           onClick: () => setPdfModalOpen(true),
           title: 'Cetak laporan resmi rekap kehadiran A4 / F4',
         }}
@@ -1749,60 +1948,43 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       </div>
 
       {/* C. Sub-navigasi Tugas (Segmented Navigation) */}
-      <div className="s5-segmented-nav" style={{ marginBottom: 0 }}>
-        <button
-          type="button"
-          className={`s5-segmented-btn ${activeTab === 'daily' ? 'active' : ''}`}
-          onClick={() => {
-            switchTabSafe('daily');
-            setDailyPage(1);
+      <JewelSegmentedBar
+        rightSlot={
+          <ViewCounterCapsule className="s5-tabs-meta-strip" ariaLabel="Ringkasan periode presensi">
+            <span>Periode <strong>{activeViewMonth}</strong></span>
+            <span className="s5-counter-divider" aria-hidden="true" />
+            <span>{activeTeachers.length} Pendidik Aktif</span>
+          </ViewCounterCapsule>
+        }
+      >
+        <JewelSegmentedControl<AttendanceTab>
+          ariaLabel="Sub-navigasi Presensi Guru"
+          layoutId="attendanceTabPill"
+          className="s5-segmented-nav"
+          tabClassName="s5-segmented-btn"
+          activeClassName="active"
+          activeId={activeTab}
+          onChange={(tab) => {
+            switchTabSafe(tab);
+            if (tab === 'daily') setDailyPage(1);
+            else if (tab === 'teacher') setLedgerPage(1);
+            else if (tab === 'recap') setRecapPage(1);
+            else if (tab === 'holidays') setHolidayPage(1);
           }}
-        >
-          <CalendarDays size={14} />
-          <span>Harian</span>
-        </button>
-        <button
-          type="button"
-          className={`s5-segmented-btn ${activeTab === 'monthly' ? 'active' : ''}`}
-          onClick={() => switchTabSafe('monthly')}
-        >
-          <Calendar size={14} />
-          <span>Massal Bulanan</span>
-        </button>
-        <button
-          type="button"
-          className={`s5-segmented-btn ${activeTab === 'teacher' ? 'active' : ''}`}
-          onClick={() => {
-            switchTabSafe('teacher');
-            setLedgerPage(1);
-          }}
-        >
-          <Users size={14} />
-          <span>Per Guru</span>
-        </button>
-        <button
-          type="button"
-          className={`s5-segmented-btn ${activeTab === 'recap' ? 'active' : ''}`}
-          onClick={() => {
-            switchTabSafe('recap');
-            setRecapPage(1);
-          }}
-        >
-          <UserCheck size={14} />
-          <span>Rekap &amp; PDF</span>
-        </button>
-        <button
-          type="button"
-          className={`s5-segmented-btn ${activeTab === 'holidays' ? 'active' : ''}`}
-          onClick={() => {
-            switchTabSafe('holidays');
-            setHolidayPage(1);
-          }}
-        >
-          <Clock size={14} />
-          <span className="s5-tnum">Hari Libur ({holidays.length})</span>
-        </button>
-      </div>
+          items={[
+            { id: 'daily', label: 'Harian', icon: <CalendarDays size={15} /> },
+            { id: 'monthly', label: 'Massal Bulanan', icon: <Calendar size={15} /> },
+            { id: 'teacher', label: 'Per Guru', icon: <Users size={15} /> },
+            { id: 'recap', label: 'Rekap & PDF', icon: <UserCheck size={15} /> },
+            {
+              id: 'holidays',
+              label: 'Hari Libur',
+              icon: <Clock size={15} />,
+              count: holidays.length,
+            },
+          ]}
+        />
+      </JewelSegmentedBar>
 
       {/* Proactive Smart National Holiday & Kaldik Kemenag Banner (with direct 1-click chips) */}
       {unaddedOfficialRedDatesInMonth.length > 0 && activeTab !== 'holidays' && (
@@ -1812,10 +1994,10 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <BellRing size={17} />
             </div>
             <div>
-              <strong style={{ fontSize: '13px', color: '#5F4311', display: 'block' }}>
+              <strong style={{ fontSize: '0.8125rem', color: '#5F4311', display: 'block' }}>
                 Pemberitahuan Tanggal Merah ({activeViewMonth}): {unaddedOfficialRedDatesInMonth.length} Libur Resmi belum didaftarkan
               </strong>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
                 {unaddedOfficialRedDatesInMonth.slice(0, 3).map((ev) => (
                   <button
                     key={ev.date}
@@ -1870,7 +2052,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
           <div className="s5-att-panel-header">
             <div>
               <div className="s5-page-kicker">PRESENSI HARIAN</div>
-              <h3 style={{ margin: '3px 0 0', fontSize: '17px', color: '#0B2923', fontWeight: 700 }}>
+              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
                 Pencatatan Kehadiran Pendidik
               </h3>
             </div>
@@ -1929,58 +2111,50 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               </div>
             </div>
 
-            <div className="s5-field-chip" style={{ flex: 1, minWidth: '180px', maxWidth: '250px' }}>
+            <div className="s5-field-chip" style={{ flex: '0 1 auto' }}>
               <label htmlFor="daily-search">Cari Guru</label>
-              <div className="s5-input-shell" style={{ width: '100%' }}>
-                <Search size={14} color="#687E77" />
-                <input
-                  id="daily-search"
-                  type="text"
-                  placeholder="Nama atau kode…"
-                  value={dailySearch}
-                  onChange={(e) => {
-                    setDailySearch(e.target.value);
-                    setDailyPage(1);
-                  }}
-                  style={{ width: '100%' }}
-                />
-              </div>
+              <ExpandableSearchBar
+                id="daily-search"
+                size="sm"
+                ariaLabel="Cari Guru Harian"
+                placeholder="Nama atau kode guru…"
+                value={dailySearch}
+                onChange={(val) => {
+                  setDailySearch(val);
+                  setDailyPage(1);
+                }}
+              />
             </div>
 
             <div className="s5-field-chip">
               <label>Filter Cepat</label>
-              <div className="s5-status-segmented" role="group" aria-label="Filter status kehadiran">
-                {(
-                  [
-                    { id: 'all', label: `Semua (${activeTeachers.length})` },
-                    { id: 'HADIR', label: `Hadir (${dailyPresentCount})` },
-                    { id: 'PERMIT', label: `DL/I/S (${dailyPermitCount})` },
-                    { id: 'ALPA', label: `Alpa (${dailyAbsentCount})` },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`s5-status-chip ${dailyStatusFilter === item.id ? 'is-active HADIR' : ''}`}
-                    style={{ padding: '0 10px', whiteSpace: 'nowrap' }}
-                    onClick={() => {
-                      setDailyStatusFilter(item.id);
-                      setDailyPage(1);
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <div className="s5-jewel-seg-scroll">
+                <JewelSegmentedControl<string>
+                  ariaLabel="Filter status kehadiran"
+                  roleMode="radiogroup"
+                  size="sm"
+                  activeId={dailyStatusFilter}
+                  onChange={(id) => {
+                    setDailyStatusFilter(id);
+                    setDailyPage(1);
+                  }}
+                  items={[
+                    { id: 'all', label: 'Semua', count: activeTeachers.length },
+                    { id: 'HADIR', label: 'Hadir', count: dailyPresentCount },
+                    { id: 'PERMIT', label: 'DL/I/S', count: dailyPermitCount },
+                    { id: 'ALPA', label: 'Alpa', count: dailyAbsentCount },
+                  ]}
+                />
               </div>
             </div>
 
             <div className="toolbar-spacer" />
 
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0B2923' }}>
+              <div style={{ fontSize: '0.78125rem', fontWeight: 700, color: '#0B2923' }}>
                 {formatLocalDate(currentDate)}
               </div>
-              <div className="s5-tnum" style={{ fontSize: '11px', color: '#526861' }}>
+              <div className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861' }}>
                 Menampilkan {filteredDailyTeachers.length} dari {activeTeachers.length} pendidik
               </div>
             </div>
@@ -1996,14 +2170,14 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   <Calendar size={17} />
                 </div>
                 <div>
-                  <strong style={{ fontSize: '13px', color: '#8F2D24', display: 'block' }}>
+                  <strong style={{ fontSize: '0.8125rem', color: '#8F2D24', display: 'block' }}>
                     {isCurrentDateHoliday
                       ? `Hari Libur Terdaftar: ${isCurrentDateHoliday.name}`
                       : officialCurrentDateEvent
                       ? `Tanggal Merah (${getCategoryLabel(officialCurrentDateEvent.category)}): ${officialCurrentDateEvent.name}`
                       : 'Hari Minggu — Libur Akhir Pekan'}
                   </strong>
-                  <span style={{ fontSize: '11.5px', color: '#7D3C36' }}>
+                  <span style={{ fontSize: '0.75rem', color: '#7D3C36' }}>
                     {isCurrentDateHoliday
                       ? 'Tanggal ini otomatis dikecualikan pada rekap KBM efektif.'
                       : officialCurrentDateEvent
@@ -2017,7 +2191,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   type="button"
                   className="button button-secondary"
                   onClick={() => handleQuickToggleOfficialEvent(officialCurrentDateEvent)}
-                  style={{ height: '34px', fontSize: '12px' }}
+                  style={{ height: '34px', fontSize: '0.75rem' }}
                 >
                   <Plus size={14} /> Daftarkan Libur Ini
                 </button>
@@ -2035,8 +2209,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   <div className="s5-att-kpi-icon emerald" style={{ width: '36px', height: '36px' }}>
                     <Sparkles size={16} />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '13px', color: '#0B2923' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '0.8125rem', color: '#0B2923' }}>
                       {!isDateRecorded
                         ? 'Presensi tanggal ini belum tersimpan'
                         : `${unrecordedTeachersCount} pendidik baru belum tercatat pada tanggal ini`}
@@ -2056,7 +2230,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   type="button"
                   className="button button-primary"
                   onClick={handleSetAllPresentAndSave}
-                  style={{ height: '36px', fontSize: '12px' }}
+                  style={{ height: '36px', fontSize: '0.75rem' }}
                 >
                   <CheckCircle2 size={14} /> Tandai Semua Hadir &amp; Simpan
                 </button>
@@ -2068,7 +2242,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             <table className="data-table s5-daily-table">
               <thead>
                 <tr>
-                  <th className="s5-checkbox-col">
+                  <th scope="col" className="s5-checkbox-col">
                     <label
                       className="s5-checkbox-label"
                       title={isAllDailyPageSelected ? 'Batal pilih halaman ini' : 'Pilih semua di halaman ini'}
@@ -2082,18 +2256,18 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                       />
                       <span className={`s5-checkbox-box ${isSomeDailyPageSelected ? 'indeterminate' : ''}`}>
                         {isAllDailyPageSelected ? (
-                          <Check size={12} strokeWidth={3} />
+                          <Check size={12} strokeWidth={3} aria-hidden="true" />
                         ) : isSomeDailyPageSelected ? (
-                          <Minus size={12} strokeWidth={3} />
+                          <Minus size={12} strokeWidth={3} aria-hidden="true" />
                         ) : null}
                       </span>
                     </label>
                   </th>
-                  <th style={{ width: '52px', textAlign: 'center' }}>No</th>
-                  <th style={{ width: '88px', textAlign: 'center' }}>Kode</th>
-                  <th>Pendidik</th>
-                  <th style={{ width: '250px', textAlign: 'center' }}>Status Kehadiran (1-Klik)</th>
-                  <th>Keterangan</th>
+                  <th scope="col" style={{ width: '52px', textAlign: 'center' }}>No</th>
+                  <th scope="col" style={{ width: '88px', textAlign: 'center' }}>Kode</th>
+                  <th scope="col">Pendidik</th>
+                  <th scope="col" style={{ width: '250px', textAlign: 'center' }}>Status Kehadiran (1-Klik)</th>
+                  <th scope="col">Keterangan</th>
                 </tr>
               </thead>
               <tbody>
@@ -2110,108 +2284,18 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                       (safeDailyPage - 1) * (dailyPageSize || filteredDailyTeachers.length) +
                       index +
                       1;
-                    const rowStateClass =
-                      entry.status === 'ALPA'
-                        ? 'is-alpa'
-                        : entry.status !== 'HADIR'
-                        ? 'is-non-present'
-                        : '';
-                    const isSelected = dailySelectedSet.has(teacher.id);
                     return (
-                      <tr
+                      <DailyAttendanceRow
                         key={teacher.id}
-                        className={`s5-daily-row ${rowStateClass} ${isSelected ? 's5-row-selected' : ''}`}
-                      >
-                        <td className="s5-checkbox-col">
-                          <label className="s5-checkbox-label" title={`Pilih ${teacher.name}`}>
-                            <input
-                              type="checkbox"
-                              className="s5-checkbox-input"
-                              checked={isSelected}
-                              onChange={() => toggleDailySelectOne(teacher.id)}
-                              aria-label={`Pilih ${teacher.name}`}
-                            />
-                            <span className="s5-checkbox-box">
-                              {isSelected && <Check size={12} strokeWidth={3} />}
-                            </span>
-                          </label>
-                        </td>
-                        <td
-                          className="s5-tnum"
-                          style={{ textAlign: 'center', color: '#526861', fontSize: '11.5px' }}
-                        >
-                          {globalIdx}
-                        </td>
-                        <td
-                          className="s5-tnum"
-                          style={{
-                            textAlign: 'center',
-                            fontWeight: 700,
-                            color: '#124037',
-                            fontSize: '12px',
-                          }}
-                        >
-                          {teacher.code}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <MadrasahTeacherAvatar teacher={teacher} size={34} showStatusDot={false} />
-                            <div>
-                              <strong style={{ fontSize: '13px', color: '#0F201C', display: 'block' }}>
-                                {teacher.name}
-                              </strong>
-                              <span style={{ fontSize: '11px', color: '#526861' }}>
-                                {teacher.roleTitle || 'Guru Mapel'}
-                                {teacher.nip ? ` · NIP. ${teacher.nip}` : ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <div
-                            className="s5-status-segmented"
-                            role="group"
-                            aria-label={`Status ${teacher.name}`}
-                          >
-                            {QUICK_STATUS_ORDER.map((statusKey) => {
-                              const cfg = STATUS_CONFIG[statusKey];
-                              const isActive = entry.status === statusKey;
-                              return (
-                                <button
-                                  key={statusKey}
-                                  type="button"
-                                  className={`s5-status-chip ${statusKey} ${isActive ? 'is-active' : ''}`}
-                                  onClick={() =>
-                                    setDailyEntries({
-                                      ...dailyEntries,
-                                      [teacher.id]: { ...entry, status: statusKey },
-                                    })
-                                  }
-                                  data-s5-tooltip={cfg.label}
-                                  aria-label={`${cfg.label} untuk ${teacher.name}`}
-                                  aria-pressed={isActive}
-                                >
-                                  {cfg.short}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            className="s5-daily-note-input"
-                            placeholder="Catatan opsional…"
-                            value={entry.notes}
-                            onChange={(e) =>
-                              setDailyEntries({
-                                ...dailyEntries,
-                                [teacher.id]: { ...entry, notes: e.target.value },
-                              })
-                            }
-                          />
-                        </td>
-                      </tr>
+                        teacher={teacher}
+                        globalIdx={globalIdx}
+                        status={entry.status}
+                        notes={entry.notes}
+                        isSelected={dailySelectedSet.has(teacher.id)}
+                        onToggleSelect={toggleDailySelectOne}
+                        onChangeStatus={handleDailyStatusChange}
+                        onChangeNote={handleDailyNoteChange}
+                      />
                     );
                   })
                 )}
@@ -2245,8 +2329,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             leftExtra={
               <span className="s5-tnum">
                 Hadir <strong style={{ color: '#1B5E43' }}>{dailyPresentCount}</strong> · Ket.{' '}
-                <strong style={{ color: '#9C6F28' }}>{dailyPermitCount}</strong> · Alpa{' '}
-                <strong style={{ color: dailyAbsentCount > 0 ? '#A63A2E' : undefined }}>
+                <strong style={{ color: '#7D5618' }}>{dailyPermitCount}</strong> · Alpa{' '}
+                <strong style={{ color: dailyAbsentCount > 0 ? '#9E2A21' : undefined }}>
                   {dailyAbsentCount}
                 </strong>
               </span>
@@ -2272,7 +2356,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
           <div className="s5-att-panel-header">
             <div>
               <div className="s5-page-kicker">PRESENSI MASSAL BULANAN</div>
-              <h3 style={{ margin: '3px 0 0', fontSize: '17px', color: '#0B2923', fontWeight: 700 }}>
+              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
                 Terapkan Status Kehadiran Rentang Tanggal
               </h3>
             </div>
@@ -2289,32 +2373,18 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 />
               </div>
 
-              <div className="s5-status-segmented" role="group" aria-label="Preset rentang tanggal">
-                <button
-                  type="button"
-                  className={`s5-status-chip ${activeMassPreset === 'week' ? 'is-active HADIR' : ''}`}
-                  style={{ padding: '0 10px' }}
-                  onClick={() => applyMassPreset('week')}
-                >
-                  7 Hari
-                </button>
-                <button
-                  type="button"
-                  className={`s5-status-chip ${activeMassPreset === 'fortnight' ? 'is-active HADIR' : ''}`}
-                  style={{ padding: '0 10px' }}
-                  onClick={() => applyMassPreset('fortnight')}
-                >
-                  14 Hari
-                </button>
-                <button
-                  type="button"
-                  className={`s5-status-chip ${activeMassPreset === 'month' ? 'is-active HADIR' : ''}`}
-                  style={{ padding: '0 10px' }}
-                  onClick={() => applyMassPreset('month')}
-                >
-                  Bulan Penuh
-                </button>
-              </div>
+              <JewelSegmentedControl<'week' | 'fortnight' | 'month'>
+                ariaLabel="Preset rentang tanggal"
+                roleMode="radiogroup"
+                size="sm"
+                activeId={activeMassPreset === 'custom' ? null : activeMassPreset}
+                onChange={applyMassPreset}
+                items={[
+                  { id: 'week', label: '7 Hari' },
+                  { id: 'fortnight', label: '14 Hari' },
+                  { id: 'month', label: 'Bulan Penuh' },
+                ]}
+              />
             </div>
           </div>
 
@@ -2323,7 +2393,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
-              gap: '14px',
+              gap: '16px',
               padding: '16px',
               background: '#F8FAF8',
               border: '0.75px solid #DCE5E0',
@@ -2401,8 +2471,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             style={{
               display: 'flex',
               flexWrap: 'wrap',
-              gap: '18px',
-              marginTop: '14px',
+              gap: '16px',
               paddingLeft: '4px',
             }}
           >
@@ -2411,7 +2480,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                fontSize: '12.5px',
+                fontSize: '0.78125rem',
                 fontWeight: 600,
                 color: '#0F201C',
                 cursor: 'pointer',
@@ -2431,7 +2500,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                fontSize: '12.5px',
+                fontSize: '0.78125rem',
                 fontWeight: 600,
                 color: '#2F443E',
                 cursor: 'pointer',
@@ -2452,7 +2521,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                fontSize: '12.5px',
+                fontSize: '0.78125rem',
                 fontWeight: 600,
                 color: '#2F443E',
                 cursor: 'pointer',
@@ -2475,7 +2544,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <div>
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '0.75rem',
                     fontWeight: 600,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
@@ -2484,7 +2553,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 >
                   Hari Efektif Diisi
                 </div>
-                <strong className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#1B5E43' }}>
+                <strong className="s5-tnum" style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1B5E43' }}>
                   {massPreview.effectiveDates.length} Hari KBM
                 </strong>
               </div>
@@ -2494,7 +2563,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <div>
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '0.75rem',
                     fontWeight: 600,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
@@ -2503,7 +2572,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 >
                   Minggu Dilewati
                 </div>
-                <strong className="s5-tnum" style={{ fontSize: '16px', fontWeight: 700, color: '#2F443E' }}>
+                <strong className="s5-tnum" style={{ fontSize: '1rem', fontWeight: 700, color: '#2F443E' }}>
                   {massPreview.skippedSundays.length} Hari
                 </strong>
               </div>
@@ -2511,7 +2580,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <div>
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '0.75rem',
                     fontWeight: 600,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
@@ -2520,7 +2589,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 >
                   Tanggal Merah Dikecualikan
                 </div>
-                <strong className="s5-tnum" style={{ fontSize: '16px', fontWeight: 700, color: '#A63A2E' }}>
+                <strong className="s5-tnum" style={{ fontSize: '1rem', fontWeight: 700, color: '#A63A2E' }}>
                   {massPreview.skippedRegisteredHolidays.length +
                     massPreview.skippedOfficialHolidays.length}{' '}
                   Hari
@@ -2561,18 +2630,17 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
 
           {/* Teacher Checklist when target is 'selected' */}
           {massMonthTarget === 'selected' && (
-            <div style={{ marginTop: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  marginBottom: '8px',
                 }}
               >
                 <span
                   style={{
-                    fontSize: '11px',
+                    fontSize: '0.75rem',
                     fontWeight: 600,
                     color: '#2F443E',
                     textTransform: 'uppercase',
@@ -2585,7 +2653,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   <button
                     type="button"
                     className="button button-quiet"
-                    style={{ fontSize: '11.5px', padding: '4px 8px' }}
+                    style={{ fontSize: '0.75rem', padding: '4px 8px' }}
                     onClick={() => setMassMonthSelectedTeachers(activeTeachers.map((t) => t.id))}
                   >
                     Pilih Semua
@@ -2593,7 +2661,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   <button
                     type="button"
                     className="button button-quiet"
-                    style={{ fontSize: '11.5px', padding: '4px 8px' }}
+                    style={{ fontSize: '0.75rem', padding: '4px 8px' }}
                     onClick={() => setMassMonthSelectedTeachers([])}
                   >
                     Reset
@@ -2620,7 +2688,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                       display: 'flex',
                       gap: '8px',
                       alignItems: 'center',
-                      fontSize: '12px',
+                      fontSize: '0.75rem',
                       cursor: 'pointer',
                     }}
                   >
@@ -2680,7 +2748,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 type="button"
                 className="button button-primary"
                 onClick={handleSaveMassMonthly}
-                style={{ height: '38px', padding: '0 20px', fontSize: '12.5px' }}
+                style={{ height: '38px', padding: '0 20px', fontSize: '0.78125rem' }}
               >
                 <Check size={15} /> Terapkan Presensi ({massPreview.effectiveDates.length} Hari Efektif)
               </button>
@@ -2697,7 +2765,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
           <div className="s5-att-panel-header">
             <div>
               <div className="s5-page-kicker">LEDGER INDIVIDUAL</div>
-              <h3 style={{ margin: '3px 0 0', fontSize: '17px', color: '#0B2923', fontWeight: 700 }}>
+              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
                 Riwayat Kalender Presensi per Pendidik
               </h3>
             </div>
@@ -2705,10 +2773,10 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <MadrasahTeacherAvatar teacher={selectedTeacherObj} size={36} showStatusDot={false} />
                 <div>
-                  <strong style={{ fontSize: '13px', color: '#0B2923', display: 'block' }}>
+                  <strong style={{ fontSize: '0.8125rem', color: '#0B2923', display: 'block' }}>
                     {selectedTeacherObj.name}
                   </strong>
-                  <span className="s5-tnum" style={{ fontSize: '11.5px', color: '#526861' }}>
+                  <span className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861' }}>
                     H: {selectedTeacherMonthSummary.hadir} · DL: {selectedTeacherMonthSummary.dinas} · I:{' '}
                     {selectedTeacherMonthSummary.izin} · S: {selectedTeacherMonthSummary.sakit} · A:{' '}
                     {selectedTeacherMonthSummary.alpa}
@@ -2788,7 +2856,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
           <div className="s5-teacher-mosaic" aria-label="Ringkasan visual presensi bulan aktif">
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '0.75rem',
                 fontWeight: 600,
                 color: '#2F443E',
                 marginRight: '6px',
@@ -2891,7 +2959,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                             {item.dayName}
                           </span>
                           {(item.hol || item.officialHol) && (
-                            <span style={{ display: 'block', fontSize: '11px', color: '#A63A2E', fontWeight: 600 }}>
+                            <span style={{ display: 'block', fontSize: '0.75rem', color: '#A63A2E', fontWeight: 600 }}>
                               {item.hol?.name || item.officialHol?.name}
                             </span>
                           )}
@@ -2901,9 +2969,9 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                             <span
                               style={{
                                 display: 'inline-block',
-                                padding: '4px 10px',
+                                padding: '4px 12px',
                                 borderRadius: '7px',
-                                fontSize: '11px',
+                                fontSize: '0.75rem',
                                 fontWeight: 600,
                                 background: item.cfg?.bg,
                                 color: item.cfg?.color,
@@ -2913,14 +2981,14 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                               {item.cfg?.label}
                             </span>
                           ) : item.isSunday || isRed ? (
-                            <span style={{ fontSize: '11.5px', color: '#9C4238', fontWeight: 600 }}>
+                            <span style={{ fontSize: '0.75rem', color: '#9C4238', fontWeight: 600 }}>
                               Libur
                             </span>
                           ) : (
-                            <span style={{ fontSize: '11.5px', color: '#788B85' }}>Belum diisi</span>
+                            <span style={{ fontSize: '0.75rem', color: '#526861' }}>Belum diisi</span>
                           )}
                         </td>
-                        <td style={{ fontSize: '12px', color: '#526861' }}>
+                        <td style={{ fontSize: '0.75rem', color: '#526861' }}>
                           {item.record?.notes || '—'}
                         </td>
                         <td style={{ textAlign: 'center' }}>
@@ -2936,6 +3004,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                                   onClick={() => handleSetSingleTeacherDay(item.dateStr, statusKey)}
                                   data-s5-tooltip={`${cfg.label} (${item.dateStr})`}
                                   aria-label={`Set ${cfg.label} tanggal ${item.dateStr}`}
+                                  aria-pressed={active}
                                 >
                                   {cfg.short}
                                 </button>
@@ -2994,7 +3063,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
           <div className="s5-att-panel-header">
             <div>
               <div className="s5-page-kicker">REKAPITULASI &amp; DOKUMEN RESMI</div>
-              <h3 style={{ margin: '3px 0 0', fontSize: '17px', color: '#0B2923', fontWeight: 700 }}>
+              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
                 {recapSummaryAll.isMultiMonth
                   ? `Rekap Kehadiran Multi-Bulan · ${recapSummaryAll.periodLabel}`
                   : `Rekap Persentase Kehadiran · ${recapSummaryAll.periodLabel}`}
@@ -3071,7 +3140,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 Jan–Jun
               </button>
 
-              <span className="s5-tnum" style={{ fontSize: '12px', color: '#526861', marginLeft: '4px' }}>
+              <span className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861', marginLeft: '4px' }}>
                 <strong>{recapSelectedTeachers.length}</strong> guru terpilih untuk PDF
               </span>
             </div>
@@ -3120,22 +3189,19 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               </div>
             )}
 
-            <div className="s5-field-chip" style={{ flex: 1, minWidth: '180px', maxWidth: '280px' }}>
+            <div className="s5-field-chip" style={{ flex: '0 1 auto' }}>
               <label htmlFor="recap-search">Cari Guru</label>
-              <div className="s5-input-shell" style={{ width: '100%' }}>
-                <Search size={14} color="#687E77" />
-                <input
-                  id="recap-search"
-                  type="text"
-                  placeholder="Ketik nama atau kode guru…"
-                  value={recapSearch}
-                  onChange={(e) => {
-                    setRecapSearch(e.target.value);
-                    setRecapPage(1);
-                  }}
-                  style={{ width: '100%' }}
-                />
-              </div>
+              <ExpandableSearchBar
+                id="recap-search"
+                size="sm"
+                ariaLabel="Cari Guru Rekap Presensi"
+                placeholder="Ketik nama atau kode guru…"
+                value={recapSearch}
+                onChange={(val) => {
+                  setRecapSearch(val);
+                  setRecapPage(1);
+                }}
+              />
             </div>
 
             <div className="toolbar-spacer" />
@@ -3144,7 +3210,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <button
                 type="button"
                 className="button button-quiet"
-                style={{ height: '34px', fontSize: '12px' }}
+                style={{ height: '34px', fontSize: '0.75rem' }}
                 onClick={() => {
                   setRecapSelectedTeachers(activeTeachers.map((t) => t.id));
                   setRecapBulkEngaged(true);
@@ -3157,7 +3223,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               <button
                 type="button"
                 className="button button-quiet"
-                style={{ height: '34px', fontSize: '12px', color: '#A63A2E' }}
+                style={{ height: '34px', fontSize: '0.75rem', color: '#A63A2E' }}
                 onClick={() => {
                   setRecapSelectedTeachers([]);
                   setRecapBulkEngaged(false);
@@ -3177,14 +3243,13 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 alignItems: 'center',
                 gap: '8px',
                 flexWrap: 'wrap',
-                padding: '10px 14px',
+                padding: '12px 16px',
                 borderRadius: '11px',
                 background: '#F4F8F5',
                 border: '0.75px solid #D5E2DB',
-                marginBottom: '12px',
               }}
             >
-              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#124037', marginRight: '4px' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#124037', marginRight: '4px' }}>
                 Ringkasan Per Bulan:
               </span>
               {recapSummaryAll.monthSummaries.map((mb) => (
@@ -3195,11 +3260,11 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '4px 10px',
+                    padding: '4px 12px',
                     borderRadius: '8px',
                     background: '#FFFFFF',
                     border: `0.75px solid ${mb.recordedDaysCount > 0 ? '#BFD8CC' : '#DCE2DE'}`,
-                    fontSize: '11.5px',
+                    fontSize: '0.75rem',
                     color: '#0F201C',
                   }}
                 >
@@ -3207,7 +3272,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   <span style={{ color: '#526861' }}>
                     {mb.recordedDaysCount > 0 ? `${mb.recordedDaysCount} hr` : 'kosong'}
                   </span>
-                  <strong style={{ color: mb.recordedDaysCount > 0 ? '#1B5E43' : '#687E77' }}>
+                  <strong className="s5-tnum" style={{ color: mb.recordedDaysCount > 0 ? '#1B5E43' : '#526861' }}>
                     {mb.recordedDaysCount > 0 ? `${mb.overallAvgRate}%` : '—'}
                   </strong>
                 </span>
@@ -3215,12 +3280,212 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             </div>
           )}
 
+          {/* Recap Visual Analytics Card (Recharts) */}
+          {(() => {
+            const effectiveRecapChartMode = recapSummaryAll.isMultiMonth ? recapChartMode : 'status';
+            return (
+              <section className="s5-att-chart-card" aria-label="Grafik Rekapitulasi Kehadiran Pendidik">
+                <div className="s5-att-chart-head">
+                  <div>
+                    <div className="card-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <BarChart3 size={13} aria-hidden="true" />
+                      <span>
+                        {effectiveRecapChartMode === 'monthly'
+                          ? 'TREN KEDISIPLINAN BULANAN'
+                          : 'DISTRIBUSI STATUS KEHADIRAN'}
+                      </span>
+                    </div>
+                    <h3 style={{ margin: '2px 0 0', fontSize: '16px', color: '#0B2923' }}>
+                      {effectiveRecapChartMode === 'monthly'
+                        ? 'Persentase Kehadiran Rata-Rata per Bulan (%)'
+                        : 'Komposisi Catatan Presensi Seluruh Pendidik'}
+                    </h3>
+                  </div>
+
+                  {recapSummaryAll.isMultiMonth && (
+                    <JewelSegmentedControl<'status' | 'monthly'>
+                      ariaLabel="Pilih grafik rekap"
+                      roleMode="radiogroup"
+                      size="sm"
+                      tone="slate"
+                      activeId={effectiveRecapChartMode}
+                      onChange={setRecapChartMode}
+                      items={[
+                        { id: 'status', label: 'Distribusi Status' },
+                        { id: 'monthly', label: 'Tren Bulanan' },
+                      ]}
+                    />
+                  )}
+                </div>
+
+                <div className="s5-att-chart-grid">
+                  <div className="s5-att-chart-canvas">
+                    {recapAnalytics.totals.totalRecorded === 0 ? (
+                      <div className="s5-att-empty-chart">
+                        <strong style={{ color: '#0B2923' }}>Belum ada catatan presensi pada periode ini</strong>
+                        <span>Simpan presensi harian atau input massal terlebih dahulu untuk melihat grafik analitik.</span>
+                      </div>
+                    ) : effectiveRecapChartMode === 'monthly' ? (
+                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                        <BarChart
+                          data={recapAnalytics.monthlyTrendData}
+                          margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
+                        >
+                          <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
+                          <XAxis
+                            dataKey="shortLabel"
+                            tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
+                            axisLine={{ stroke: '#BCCBC3' }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            domain={[0, 100]}
+                            tick={{ fill: '#526861', fontSize: 11, fontWeight: 600 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const m = payload[0].payload as (typeof recapAnalytics.monthlyTrendData)[number];
+                              return (
+                                <div className="s5-recharts-tooltip">
+                                  <div className="s5-recharts-tooltip-title">{m.shortLabel}</div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Rata-rata Hadir</span>
+                                    <strong>{m.recordedDaysCount > 0 ? `${m.rate}%` : '—'}</strong>
+                                  </div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Hari Tercatat</span>
+                                    <strong>{m.recordedDaysCount} hari</strong>
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="rate" name="Kehadiran (%)" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                            {recapAnalytics.monthlyTrendData.map((entry) => (
+                              <Cell key={entry.monthYear} fill={entry.fill} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                        <BarChart
+                          data={recapAnalytics.statusData}
+                          margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
+                        >
+                          <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
+                            axisLine={{ stroke: '#BCCBC3' }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fill: '#526861', fontSize: 11, fontWeight: 600 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const s = payload[0].payload as (typeof recapAnalytics.statusData)[number];
+                              const pct =
+                                recapAnalytics.totals.totalRecorded > 0
+                                  ? Math.round((s.count / recapAnalytics.totals.totalRecorded) * 100)
+                                  : 0;
+                              return (
+                                <div className="s5-recharts-tooltip">
+                                  <div className="s5-recharts-tooltip-title">{s.label}</div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Jumlah Catatan</span>
+                                    <strong>{s.count} entri</strong>
+                                  </div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Proporsi</span>
+                                    <strong>{pct}%</strong>
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="count" name="Jumlah Catatan" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                            {recapAnalytics.statusData.map((entry) => (
+                              <Cell key={entry.key} fill={entry.fill} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+
+                  <div className="s5-att-insight-box">
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                        Ringkasan Kedisiplinan Periode
+                      </div>
+                      <div className="s5-tnum" style={{ fontSize: '22px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
+                        {recapAnalytics.globalAvgRate}% Rata-rata Hadir
+                      </div>
+                      <div className="s5-tnum" style={{ fontSize: '12px', color: '#465D56', marginTop: '2px' }}>
+                        {recapAnalytics.totals.recordedTeachersCount} dari {activeTeachers.length} pendidik memiliki catatan aktif
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        gap: '8px',
+                        paddingTop: '10px',
+                        borderTop: '1px solid #DCE6E0',
+                      }}
+                    >
+                      <div>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                          Disiplin ≥ 95%
+                        </span>
+                        <strong className="s5-tnum" style={{ fontSize: '13px', color: '#1B5E43' }}>
+                          {recapAnalytics.totals.disciplineHighCount} guru
+                        </strong>
+                      </div>
+                      <div>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                          Perlu Pembinaan &lt; 75%
+                        </span>
+                        <strong
+                          className="s5-tnum"
+                          style={{ fontSize: '13px', color: recapAnalytics.totals.coachingCount > 0 ? '#9E3223' : '#124037' }}
+                        >
+                          {recapAnalytics.totals.coachingCount} guru
+                        </strong>
+                      </div>
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                          Total Catatan Tersimpan
+                        </span>
+                        <strong className="s5-tnum" style={{ fontSize: '13px', color: '#0B2923' }}>
+                          {recapAnalytics.totals.totalRecorded} entri ({recapAnalytics.totals.hadir} hadir · {recapAnalytics.totals.alpa} alpa)
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
+
           {/* Recap Summary Table with Figma Pro Checkboxes */}
           <div className="data-table-wrap s5-figma-table-wrap">
             <table className="data-table s5-figma-table">
               <thead>
                 <tr>
-                  <th className="s5-checkbox-col">
+                  <th scope="col" className="s5-checkbox-col">
                     <label
                       className="s5-checkbox-label"
                       title={allVisibleRecapSelected ? 'Batal pilih halaman ini' : 'Pilih semua guru di halaman ini'}
@@ -3234,42 +3499,79 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                       />
                       <span className={`s5-checkbox-box ${someVisibleRecapSelected ? 'indeterminate' : ''}`}>
                         {allVisibleRecapSelected ? (
-                          <Check size={12} strokeWidth={3} />
+                          <Check size={12} strokeWidth={3} aria-hidden="true" />
                         ) : someVisibleRecapSelected ? (
-                          <Minus size={12} strokeWidth={3} />
+                          <Minus size={12} strokeWidth={3} aria-hidden="true" />
                         ) : null}
                       </span>
                     </label>
                   </th>
                   <th
-                    onClick={() => handleToggleRecapSort('no')}
-                    style={{ width: '48px', textAlign: 'center', cursor: 'pointer' }}
+                    scope="col"
+                    aria-sort={recapSortKey === 'no' ? (recapSortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    style={{ width: '54px', textAlign: 'center' }}
                   >
-                    No {recapSortKey === 'no' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}
+                    <button
+                      type="button"
+                      className="s5-th-sort-btn"
+                      style={{ justifyContent: 'center' }}
+                      onClick={() => handleToggleRecapSort('no')}
+                    >
+                      <span>No</span>
+                      <span aria-hidden="true">{recapSortKey === 'no' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                    </button>
                   </th>
-                  <th style={{ width: '76px', textAlign: 'center' }}>Kode</th>
-                  <th onClick={() => handleToggleRecapSort('name')} style={{ cursor: 'pointer' }}>
-                    Pendidik {recapSortKey === 'name' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}
+                  <th scope="col" style={{ width: '76px', textAlign: 'center' }}>Kode</th>
+                  <th
+                    scope="col"
+                    aria-sort={recapSortKey === 'name' ? (recapSortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                  >
+                    <button
+                      type="button"
+                      className="s5-th-sort-btn"
+                      onClick={() => handleToggleRecapSort('name')}
+                    >
+                      <span>Pendidik</span>
+                      <span aria-hidden="true">{recapSortKey === 'name' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                    </button>
                   </th>
                   <th
-                    onClick={() => handleToggleRecapSort('hadir')}
-                    style={{ width: '64px', textAlign: 'center', cursor: 'pointer' }}
+                    scope="col"
+                    aria-sort={recapSortKey === 'hadir' ? (recapSortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    style={{ width: '64px', textAlign: 'center' }}
                   >
-                    H {recapSortKey === 'hadir' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}
+                    <button
+                      type="button"
+                      className="s5-th-sort-btn"
+                      style={{ justifyContent: 'center' }}
+                      onClick={() => handleToggleRecapSort('hadir')}
+                    >
+                      <span>H</span>
+                      <span aria-hidden="true">{recapSortKey === 'hadir' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                    </button>
                   </th>
-                  <th style={{ width: '60px', textAlign: 'center' }}>DL</th>
-                  <th style={{ width: '56px', textAlign: 'center' }}>S</th>
-                  <th style={{ width: '56px', textAlign: 'center' }}>I</th>
-                  <th style={{ width: '56px', textAlign: 'center' }}>A</th>
-                  <th style={{ width: '82px', textAlign: 'center' }}>H + DL</th>
-                  <th style={{ width: '72px', textAlign: 'center' }}>Target</th>
+                  <th scope="col" style={{ width: '60px', textAlign: 'center' }}>DL</th>
+                  <th scope="col" style={{ width: '56px', textAlign: 'center' }}>S</th>
+                  <th scope="col" style={{ width: '56px', textAlign: 'center' }}>I</th>
+                  <th scope="col" style={{ width: '56px', textAlign: 'center' }}>A</th>
+                  <th scope="col" style={{ width: '82px', textAlign: 'center' }}>H + DL</th>
+                  <th scope="col" style={{ width: '72px', textAlign: 'center' }}>Target</th>
                   <th
-                    onClick={() => handleToggleRecapSort('rate')}
-                    style={{ width: '126px', textAlign: 'center', cursor: 'pointer' }}
+                    scope="col"
+                    aria-sort={recapSortKey === 'rate' ? (recapSortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    style={{ width: '126px', textAlign: 'center' }}
                   >
-                    Kehadiran {recapSortKey === 'rate' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}
+                    <button
+                      type="button"
+                      className="s5-th-sort-btn"
+                      style={{ justifyContent: 'center' }}
+                      onClick={() => handleToggleRecapSort('rate')}
+                    >
+                      <span>Kehadiran</span>
+                      <span aria-hidden="true">{recapSortKey === 'rate' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                    </button>
                   </th>
-                  <th style={{ width: '116px', textAlign: 'center' }}>Predikat</th>
+                  <th scope="col" style={{ width: '116px', textAlign: 'center' }}>Predikat</th>
                 </tr>
               </thead>
               <tbody>
@@ -3286,13 +3588,13 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                     const predikat = r.predikat;
                     let predikatColor = '#1B5E43';
                     if (!r.hasData) {
-                      predikatColor = '#687E77';
+                      predikatColor = '#526861';
                     } else if (r.rate < 75) {
-                      predikatColor = '#A63A2E';
+                      predikatColor = '#9E2A21';
                     } else if (r.rate < 85) {
-                      predikatColor = '#9C6F28';
+                      predikatColor = '#7D5618';
                     } else if (r.rate < 95) {
-                      predikatColor = '#2F7771';
+                      predikatColor = '#215B56';
                     }
                     return (
                       <tr
@@ -3316,7 +3618,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                         </td>
                         <td
                           className="s5-tnum"
-                          style={{ textAlign: 'center', color: '#526861', fontSize: '11.5px' }}
+                          style={{ textAlign: 'center', color: '#526861', fontSize: '0.75rem' }}
                         >
                           {r.no}
                         </td>
@@ -3327,13 +3629,13 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                           {r.teacher.code}
                         </td>
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <MadrasahTeacherAvatar teacher={r.teacher} size={32} showStatusDot={false} />
                             <div>
-                              <strong style={{ fontSize: '12.5px', color: '#0F201C', display: 'block' }}>
+                              <strong style={{ fontSize: '0.78125rem', color: '#0F201C', display: 'block' }}>
                                 {r.teacher.name}
                               </strong>
-                              <span style={{ fontSize: '11px', color: '#526861' }}>
+                              <span style={{ fontSize: '0.75rem', color: '#526861' }}>
                                 {r.teacher.roleTitle || 'Guru Mapel'}
                                 {r.teacher.nip ? ` · NIP. ${r.teacher.nip}` : ''}
                               </span>
@@ -3355,14 +3657,14 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                         <td className="s5-tnum" style={{ textAlign: 'center', color: '#36648B' }}>
                           {r.sakit}
                         </td>
-                        <td className="s5-tnum" style={{ textAlign: 'center', color: '#9C6F28' }}>
+                        <td className="s5-tnum" style={{ textAlign: 'center', color: '#7D5618' }}>
                           {r.izin}
                         </td>
                         <td
                           className="s5-tnum"
                           style={{
                             textAlign: 'center',
-                            color: r.alpa > 0 ? '#A63A2E' : '#526861',
+                            color: r.alpa > 0 ? '#9E2A21' : '#526861',
                             fontWeight: r.alpa > 0 ? 700 : 400,
                           }}
                         >
@@ -3386,12 +3688,12 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                                   style={{ width: `${r.rate}%`, background: predikatColor }}
                                 />
                               </span>
-                              <strong className="s5-tnum" style={{ fontSize: '12px', color: predikatColor }}>
+                              <strong className="s5-tnum" style={{ fontSize: '0.75rem', color: predikatColor }}>
                                 {r.rate}%
                               </strong>
                             </div>
                           ) : (
-                            <span className="s5-tnum" style={{ fontSize: '12px', color: '#687E77' }}>
+                            <span className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861' }}>
                               —
                             </span>
                           )}
@@ -3399,7 +3701,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                         <td
                           style={{
                             textAlign: 'center',
-                            fontSize: '11.5px',
+                            fontSize: '0.75rem',
                             fontWeight: 600,
                             color: predikatColor,
                           }}
@@ -3463,7 +3765,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
           <div className="s5-att-panel-header">
             <div>
               <div className="s5-page-kicker">KALENDER RESMI NASIONAL &amp; KEMENAG RI</div>
-              <h3 style={{ margin: '3px 0 0', fontSize: '17px', color: '#0B2923', fontWeight: 700 }}>
+              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
                 Daftar Tanggal Merah, Cuti Bersama &amp; Libur Madrasah
               </h3>
             </div>
@@ -3477,7 +3779,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 )
               }
               disabled={unaddedCatalogEventsInYear.length === 0}
-              style={{ height: '38px', fontSize: '12px' }}
+              style={{ height: '38px', fontSize: '0.75rem' }}
             >
               <Plus size={14} />
               {unaddedCatalogEventsInYear.length > 0
@@ -3488,41 +3790,36 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
 
           {/* Single-Row Top Controls (Year 2025–2028 + Category) */}
           <div className="s5-holidays-topbar">
-            <div className="s5-status-segmented" role="group" aria-label="Pilih tahun kalender">
-              {AVAILABLE_HOLIDAY_YEARS.map((y) => (
-                <button
-                  key={y}
-                  type="button"
-                  className={`s5-status-chip s5-tnum ${catalogYear === y ? 'is-active HADIR' : ''}`}
-                  onClick={() => {
-                    setCatalogYear(y);
-                    setHolidayPage(1);
-                  }}
-                >
-                  {y}
-                </button>
-              ))}
-            </div>
+            <JewelSegmentedControl<string>
+              ariaLabel="Pilih tahun kalender"
+              roleMode="radiogroup"
+              size="sm"
+              tone="slate"
+              activeId={String(catalogYear)}
+              onChange={(val) => {
+                setCatalogYear(Number(val));
+                setHolidayPage(1);
+              }}
+              items={AVAILABLE_HOLIDAY_YEARS.map((y) => ({
+                id: String(y),
+                label: String(y),
+              }))}
+            />
 
-            <div className="s5-status-segmented" role="group" aria-label="Filter kategori libur">
-              {(
-                [
+            <div className="s5-jewel-seg-scroll">
+              <JewelSegmentedControl<'ALL' | OfficialHolidayCategory>
+                ariaLabel="Filter kategori libur"
+                roleMode="radiogroup"
+                size="sm"
+                activeId={catalogFilter}
+                onChange={setCatalogFilter}
+                items={[
                   { id: 'ALL', label: 'Semua' },
                   { id: 'NASIONAL', label: 'Libur Nasional' },
                   { id: 'CUTI_BERSAMA', label: 'Cuti Bersama' },
                   { id: 'KALDIK_KEMENAG', label: 'Kaldik Kemenag' },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`s5-status-chip ${catalogFilter === cat.id ? 'is-active HADIR' : ''}`}
-                  style={{ padding: '0 10px', whiteSpace: 'nowrap' }}
-                  onClick={() => setCatalogFilter(cat.id)}
-                >
-                  {cat.label}
-                </button>
-              ))}
+                ]}
+              />
             </div>
           </div>
 
@@ -3531,6 +3828,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             <button
               type="button"
               className={`s5-month-pill ${catalogMonth === 'ALL' ? 'is-active' : ''}`}
+              aria-pressed={catalogMonth === 'ALL'}
               onClick={() => {
                 setCatalogMonth('ALL');
                 setHolidayPage(1);
@@ -3547,6 +3845,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   key={mLabel}
                   type="button"
                   className={`s5-month-pill ${isActive ? 'is-active' : ''}`}
+                  aria-pressed={isActive}
                   onClick={() => {
                     setCatalogMonth(monthNum);
                     setHolidayPage(1);
@@ -3564,18 +3863,18 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             {/* LEFT PANE: Compact Official SKB 3 Menteri & Kaldik Kemenag 1-Click Catalog */}
             <div>
               <div className="s5-holidays-pane-head">
-                <strong style={{ fontSize: '13px', color: '#0B2923' }}>
+                <strong style={{ fontSize: '0.8125rem', color: '#0B2923' }}>
                   Tanggal Merah Otomatis {catalogYear}
                   {catalogMonth !== 'ALL' ? ` · ${MONTHS_FULL_ID[catalogMonth - 1]}` : ''}
                 </strong>
-                <span className="s5-tnum" style={{ fontSize: '11.5px', color: '#526861' }}>
+                <span className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861' }}>
                   {catalogEvents.length} agenda · 1-klik Tambah / Lepas
                 </span>
               </div>
 
               <div className="s5-kaldik-scroll">
                 {groupedCatalogEvents.length === 0 ? (
-                  <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: '12px', color: '#526861' }}>
+                  <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: '0.75rem', color: '#526861' }}>
                     Tidak ada agenda libur resmi pada bulan ini. Pilih bulan lain atau &ldquo;Semua Bulan&rdquo;.
                   </div>
                 ) : (
@@ -3600,7 +3899,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                               key={`${ev.date}-${ev.category}`}
                               className={`s5-kaldik-row ${isRegistered ? 'is-registered' : ''}`}
                             >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
                                 <div className={`s5-kaldik-datebox ${boxType}`}>
                                   <span className="s5-kaldik-day s5-tnum">{Number(dStr)}</span>
                                   <span className="s5-kaldik-mon">{monthShort}</span>
@@ -3608,7 +3907,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                                 <div style={{ minWidth: 0 }}>
                                   <strong
                                     style={{
-                                      fontSize: '12.5px',
+                                      fontSize: '0.78125rem',
                                       color: '#0F201C',
                                       display: 'block',
                                       lineHeight: 1.25,
@@ -3620,7 +3919,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                                     {ev.name}
                                   </strong>
                                   <span
-                                    style={{ fontSize: '11px', color: '#526861' }}
+                                    style={{ fontSize: '0.75rem', color: '#526861' }}
                                     data-s5-tooltip={ev.decree}
                                   >
                                     {getCategoryLabel(ev.category)}
@@ -3640,8 +3939,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                                 }
                                 style={{
                                   height: '30px',
-                                  padding: '0 10px',
-                                  fontSize: '11.5px',
+                                  padding: '0 12px',
+                                  fontSize: '0.75rem',
                                   flexShrink: 0,
                                   color: isRegistered ? '#1B5E43' : undefined,
                                 }}
@@ -3669,10 +3968,10 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
             {/* RIGHT PANE: Compact Form + Instant Official Red-Date Suggestions + Registered Table + Footbar */}
             <div>
               <div className="s5-holidays-pane-head">
-                <strong style={{ fontSize: '13px', color: '#0B2923' }}>
+                <strong style={{ fontSize: '0.8125rem', color: '#0B2923' }}>
                   Kalender Libur Madrasah Terdaftar
                 </strong>
-                <span className="s5-tnum" style={{ fontSize: '11.5px', color: '#526861' }}>
+                <span className="s5-tnum" style={{ fontSize: '0.75rem', color: '#526861' }}>
                   {filteredHolidays.length} tanggal tersimpan
                 </span>
               </div>
@@ -3719,11 +4018,11 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     type="submit"
                     className="button button-primary"
-                    style={{ height: '34px', padding: '0 13px', fontSize: '12px' }}
+                    style={{ height: '34px', padding: '0 12px', fontSize: '0.75rem' }}
                   >
                     {editingHolidayId ? <Save size={14} /> : <Plus size={14} />}
                     {editingHolidayId ? 'Simpan' : 'Tambah'}
@@ -3733,7 +4032,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                       type="button"
                       className="button button-quiet"
                       onClick={handleCancelEditHoliday}
-                      style={{ height: '34px', padding: '0 10px' }}
+                      style={{ height: '34px', padding: '0 12px' }}
                     >
                       <X size={14} />
                     </button>
@@ -3747,7 +4046,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   className="s5-holiday-alert-banner calm"
                   style={{ padding: '8px 12px' }}
                 >
-                  <span style={{ fontSize: '11.5px', color: '#124037', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.75rem', color: '#124037', fontWeight: 600 }}>
                     {formatCompactDate(detectedOfficialManualDate.date)}:{' '}
                     <strong>{detectedOfficialManualDate.name}</strong>
                   </span>
@@ -3755,7 +4054,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                     type="button"
                     className="button button-quiet"
                     onClick={() => setNewHolidayName(detectedOfficialManualDate.name)}
-                    style={{ height: '32px', fontSize: '11px' }}
+                    style={{ height: '32px', fontSize: '0.75rem' }}
                   >
                     Pakai Nama Resmi
                   </button>
@@ -3767,11 +4066,11 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '6px',
+                      gap: '8px',
                       flexWrap: 'wrap',
                     }}
                   >
-                    <span style={{ fontSize: '11px', fontWeight: 600, color: '#526861' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#526861' }}>
                       Tambah cepat:
                     </span>
                     {quickSuggestOfficialEvents.map((ev) => (
@@ -3792,24 +4091,19 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
               )}
 
               {/* Compact Search Bar */}
-              <div className="s5-att-toolbar" style={{ padding: '7px 10px' }}>
-                <div className="s5-field-chip" style={{ flex: 1 }}>
-                  <div className="s5-input-shell" style={{ width: '100%', height: '32px' }}>
-                    <Search size={14} color="#687E77" />
-                    <input
-                      id="hol-search"
-                      aria-label="Cari hari libur terdaftar"
-                      type="text"
-                      placeholder="Cari tanggal atau nama hari libur…"
-                      value={holidaySearch}
-                      onChange={(e) => {
-                        setHolidaySearch(e.target.value);
-                        setHolidayPage(1);
-                      }}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-                </div>
+              <div className="s5-att-toolbar" style={{ padding: '8px 12px' }}>
+                <ExpandableSearchBar
+                  id="hol-search"
+                  size="sm"
+                  ariaLabel="Cari hari libur terdaftar"
+                  placeholder="Cari tanggal atau nama hari libur…"
+                  value={holidaySearch}
+                  fullWidthWhenExpanded
+                  onChange={(val) => {
+                    setHolidaySearch(val);
+                    setHolidayPage(1);
+                  }}
+                />
               </div>
 
               {/* Registered Holiday Figma Pro Table (Fixed Compact Height = Zero Outer Scroll) */}
@@ -3876,7 +4170,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                             </td>
                             <td
                               className="s5-tnum"
-                              style={{ textAlign: 'center', color: '#526861', fontSize: '11.5px' }}
+                              style={{ textAlign: 'center', color: '#526861', fontSize: '0.75rem' }}
                             >
                               {globalIdx}
                             </td>

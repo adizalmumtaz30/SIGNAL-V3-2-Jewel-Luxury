@@ -6,18 +6,17 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  Database,
   Download,
   Edit2,
   FileCheck2,
   GraduationCap,
-  HardDrive,
   LayoutGrid,
   Minus,
   Pencil,
   Plus,
   RotateCcw,
   Save,
-  Search,
   ShieldCheck,
   ToggleRight,
   Trash2,
@@ -27,19 +26,26 @@ import {
 } from 'lucide-react';
 import type { AppState, SchoolClass, Subject, Teacher } from '../domain/types';
 import { COMMON_TEACHER_POSITIONS } from '../utils/madrasahLogo';
-import { motion, useReducedMotion } from 'framer-motion';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
-import { KpiAnimatedNumber, KpiMotionCard, MICRO_EASE } from '../components/KpiMotion';
+import { KpiAnimatedNumber, KpiMotionCard } from '../components/KpiMotion';
 import { MadrasahTeacherAvatar } from '../components/MadrasahTeacherAvatar';
 import { TeacherGenderToggle } from '../components/TeacherGenderToggle';
 import { TableRowActions } from '../components/TableRowActions';
 import { UnifiedPagination } from '../components/UnifiedPagination';
 import {
+  JewelSegmentedBar,
+  JewelSegmentedControl,
+} from '../components/ui/JewelSegmentedControl';
+import { ExpandableSearchBar } from '../components/ExpandableSearchBar';
+import { StudentNeonPanel } from '../components/students/StudentNeonPanel';
+import {
   Button,
   Card,
+  Modal,
   StatusPill,
+  TelemetrySpecPill,
+  ViewCounterCapsule,
   emptyMasterForm,
-  getSubject,
   type AddType,
   type MasterTab,
   type ScreenId,
@@ -77,6 +83,7 @@ export function MasterScreen({
   onOpenTeacherAssignments,
   onOpenAddModal,
   onNavigate,
+  onOpenStudentCardStudio,
 }: {
   state: AppState;
   activeTab: MasterTab;
@@ -100,14 +107,14 @@ export function MasterScreen({
   onOpenTeacherAssignments?: (t: Teacher) => void;
   onOpenAddModal?: (kind: 'class' | 'teacher' | 'subject') => void;
   onNavigate?: (screen: ScreenId) => void;
+  onOpenStudentCardStudio?: (studentIds: string[]) => void;
 }) {
-  const shouldReduceMotion = useReducedMotion();
   const [pageSize, setPageSize] = useState<number>(10);
   const [page, setPage] = useState<number>(1);
   const [filterPreset, setFilterPreset] = useState<string>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const [confirmBulkStatus, setConfirmBulkStatus] = useState(false);
+  const [bulkConfirmMode, setBulkConfirmMode] = useState<'delete' | 'toggle-active' | null>(null);
+  const [bulkTargetActive, setBulkTargetActive] = useState<boolean>(true);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -117,12 +124,19 @@ export function MasterScreen({
   useEffect(() => {
     setFilterPreset('all');
     setSelectedIds([]);
-    setConfirmBulkDelete(false);
-    setConfirmBulkStatus(false);
+    setBulkConfirmMode(null);
   }, [activeTab]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (bulkConfirmMode !== null) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setBulkConfirmMode(null);
+        }
+        return;
+      }
+
       const activeEl = document.activeElement as HTMLElement | null;
       const isInput =
         activeEl?.tagName === 'INPUT' ||
@@ -137,6 +151,7 @@ export function MasterScreen({
       }
 
       if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
+        if (activeTab === 'students') return;
         e.preventDefault();
         if (onOpenAddModal) {
           onOpenAddModal(activeTab === 'classes' ? 'class' : activeTab === 'teachers' ? 'teacher' : 'subject');
@@ -148,24 +163,66 @@ export function MasterScreen({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, onOpenAddModal, onAdd]);
+  }, [activeTab, bulkConfirmMode, onOpenAddModal, onAdd]);
 
   const activeClasses = useMemo(() => state.classes.filter((c) => c.isActive), [state.classes]);
   const activeTeachers = useMemo(() => state.teachers.filter((t) => t.isActive), [state.teachers]);
   const activeSubjects = useMemo(() => state.subjects.filter((s) => s.isActive), [state.subjects]);
-  const totalAssignedJP = useMemo(() => state.requirements.reduce((sum, r) => sum + r.requiredJP, 0), [state.requirements]);
+
+  const {
+    subjectMap,
+    classReqCountMap,
+    classReqJpMap,
+    teacherReqJpMap,
+    qualifiedTeachersBySubjectMap,
+    totalAssignedJP,
+  } = useMemo(() => {
+    const sMap = new Map<string, Subject>();
+    for (const s of state.subjects) sMap.set(s.id, s);
+
+    const cCount = new Map<string, number>();
+    const cJp = new Map<string, number>();
+    const tJp = new Map<string, number>();
+    let totalJp = 0;
+
+    for (const r of state.requirements) {
+      cCount.set(r.classId, (cCount.get(r.classId) ?? 0) + 1);
+      cJp.set(r.classId, (cJp.get(r.classId) ?? 0) + r.requiredJP);
+      tJp.set(r.teacherId, (tJp.get(r.teacherId) ?? 0) + r.requiredJP);
+      totalJp += r.requiredJP;
+    }
+
+    const qMap = new Map<string, Teacher[]>();
+    for (const t of activeTeachers) {
+      for (const sid of t.subjectIds) {
+        const list = qMap.get(sid);
+        if (list) list.push(t);
+        else qMap.set(sid, [t]);
+      }
+    }
+
+    return {
+      subjectMap: sMap,
+      classReqCountMap: cCount,
+      classReqJpMap: cJp,
+      teacherReqJpMap: tJp,
+      qualifiedTeachersBySubjectMap: qMap,
+      totalAssignedJP: totalJp,
+    };
+  }, [state.subjects, state.requirements, activeTeachers]);
+
   const avgTeacherJP = activeTeachers.length > 0 ? (totalAssignedJP / activeTeachers.length).toFixed(1) : '0';
   const teacherClassRatio = activeClasses.length > 0 ? (activeTeachers.length / activeClasses.length).toFixed(1) : '0';
   const classesVII = useMemo(() => state.classes.filter((c) => c.level === 'VII').length, [state.classes]);
   const classesVIII = useMemo(() => state.classes.filter((c) => c.level === 'VIII').length, [state.classes]);
   const classesIX = useMemo(() => state.classes.filter((c) => c.level === 'IX').length, [state.classes]);
   const missingTeachersInSubjects = useMemo(
-    () => state.subjects.filter((s) => !state.teachers.some((t) => t.isActive && t.subjectIds.includes(s.id))).length,
-    [state.subjects, state.teachers]
+    () => state.subjects.filter((s) => (qualifiedTeachersBySubjectMap.get(s.id)?.length ?? 0) === 0).length,
+    [state.subjects, qualifiedTeachersBySubjectMap]
   );
   const classesWithoutRequirements = useMemo(
-    () => state.classes.filter((c) => !state.requirements.some((r) => r.classId === c.id)).length,
-    [state.classes, state.requirements]
+    () => state.classes.filter((c) => (classReqCountMap.get(c.id) ?? 0) === 0).length,
+    [state.classes, classReqCountMap]
   );
 
   const integrityScore = useMemo(() => {
@@ -175,8 +232,9 @@ export function MasterScreen({
   }, [state.classes, state.teachers, state.subjects, missingTeachersInSubjects, classesWithoutRequirements]);
 
   const filteredClasses = useMemo(() => {
+    const q = search.toLowerCase();
     return state.classes.filter((item) => {
-      const matchSearch = `${item.name} ${item.level}`.toLowerCase().includes(search.toLowerCase());
+      const matchSearch = `${item.name} ${item.level}`.toLowerCase().includes(q);
       if (!matchSearch) return false;
       if (filterPreset === 'active') return item.isActive;
       if (filterPreset === 'inactive') return !item.isActive;
@@ -192,14 +250,14 @@ export function MasterScreen({
   const globalOptimalMin = Math.max(1, Math.round(globalMaxJP * 0.8));
 
   const filteredTeachers = useMemo(() => {
+    const q = search.toLowerCase();
     return state.teachers.filter((item) => {
-      const matchSearch = `${item.name} ${item.code} ${item.nip || ''} ${item.roleTitle || ''}`.toLowerCase().includes(search.toLowerCase());
+      const matchSearch = `${item.name} ${item.code} ${item.nip || ''} ${item.roleTitle || ''}`.toLowerCase().includes(q);
       if (!matchSearch) return false;
       if (filterPreset === 'active') return item.isActive;
       if (filterPreset === 'inactive') return !item.isActive;
 
-      const teacherReqs = state.requirements.filter((r) => r.teacherId === item.id);
-      const assignedJP = teacherReqs.reduce((sum, r) => sum + r.requiredJP, 0);
+      const assignedJP = teacherReqJpMap.get(item.id) ?? 0;
       const maxJP = item.maxWeeklyJP && item.maxWeeklyJP > 0 ? item.maxWeeklyJP : globalMaxJP;
       const optimalMin = Math.max(1, Math.round(maxJP * 0.8));
 
@@ -208,21 +266,22 @@ export function MasterScreen({
       if (filterPreset === 'zero') return assignedJP === 0;
       return true;
     });
-  }, [state.teachers, state.requirements, search, filterPreset, globalMaxJP]);
+  }, [state.teachers, teacherReqJpMap, search, filterPreset, globalMaxJP]);
 
   const filteredSubjects = useMemo(() => {
+    const q = search.toLowerCase();
     return state.subjects.filter((item) => {
-      const matchSearch = `${item.name} ${item.code}`.toLowerCase().includes(search.toLowerCase());
+      const matchSearch = `${item.name} ${item.code}`.toLowerCase().includes(q);
       if (!matchSearch) return false;
       if (filterPreset === 'active') return item.isActive;
       if (filterPreset === 'inactive') return !item.isActive;
 
-      const hasTeacher = state.teachers.some((t) => t.isActive && t.subjectIds.includes(item.id));
+      const hasTeacher = (qualifiedTeachersBySubjectMap.get(item.id)?.length ?? 0) > 0;
       if (filterPreset === 'has-teacher') return hasTeacher;
       if (filterPreset === 'no-teacher') return !hasTeacher;
       return true;
     });
-  }, [state.subjects, state.teachers, search, filterPreset]);
+  }, [state.subjects, qualifiedTeachersBySubjectMap, search, filterPreset]);
 
   const currentList = activeTab === 'classes' ? filteredClasses : activeTab === 'teachers' ? filteredTeachers : filteredSubjects;
   const paginatedList = pageSize === 0 ? currentList : currentList.slice((page - 1) * pageSize, page * pageSize);
@@ -247,15 +306,49 @@ export function MasterScreen({
   const isAllPageSelected = pageIds.length > 0 && selectedOnPageCount === pageIds.length;
   const isSomePageSelected = selectedOnPageCount > 0 && selectedOnPageCount < pageIds.length;
 
+  const selectedItemsMeta = useMemo(() => {
+    if (validSelectedIds.length === 0) return [];
+    const lookup = new Set(validSelectedIds);
+    if (activeTab === 'classes') {
+      return state.classes
+        .filter((item) => lookup.has(item.id))
+        .map((item) => ({
+          id: item.id,
+          label: `Kelas ${item.name} (${item.level})`,
+          isActive: item.isActive,
+        }));
+    }
+    if (activeTab === 'teachers') {
+      return state.teachers
+        .filter((item) => lookup.has(item.id))
+        .map((item) => ({
+          id: item.id,
+          label: `${item.name} (${item.code})`,
+          isActive: item.isActive,
+        }));
+    }
+    return state.subjects
+      .filter((item) => lookup.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        label: `${item.name} (${item.code})`,
+        isActive: item.isActive,
+      }));
+  }, [activeTab, state.classes, state.teachers, state.subjects, validSelectedIds]);
+
+  const activeSelectedCount = useMemo(
+    () => selectedItemsMeta.filter((item) => item.isActive).length,
+    [selectedItemsMeta]
+  );
+  const inactiveSelectedCount = selectedItemsMeta.length - activeSelectedCount;
+
   const toggleSelectOne = (id: string) => {
-    setConfirmBulkDelete(false);
-    setConfirmBulkStatus(false);
+    setBulkConfirmMode(null);
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
   const toggleSelectPage = () => {
-    setConfirmBulkDelete(false);
-    setConfirmBulkStatus(false);
+    setBulkConfirmMode(null);
     if (isAllPageSelected) {
       const pageSet = new Set(pageIds);
       setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
@@ -265,34 +358,57 @@ export function MasterScreen({
   };
 
   const selectAllFiltered = () => {
-    setConfirmBulkDelete(false);
-    setConfirmBulkStatus(false);
+    setBulkConfirmMode(null);
     setSelectedIds(currentList.map((item) => item.id));
   };
 
   const clearSelection = () => {
-    setConfirmBulkDelete(false);
-    setConfirmBulkStatus(false);
+    setBulkConfirmMode(null);
     setSelectedIds([]);
   };
 
+  const openBulkStatusConfirmModal = () => {
+    setBulkTargetActive(inactiveSelectedCount > 0);
+    setBulkConfirmMode('toggle-active');
+  };
+
+  const openBulkDeleteConfirmModal = () => {
+    setBulkConfirmMode('delete');
+  };
+
+  const handleConfirmBulkDelete = () => {
+    if (validSelectedIds.length === 0) return;
+    onBulkDelete?.(activeTab, validSelectedIds);
+    clearSelection();
+  };
+
+  const handleConfirmBulkToggleActive = () => {
+    if (validSelectedIds.length === 0) return;
+    onBulkToggleActive?.(activeTab, validSelectedIds, bulkTargetActive);
+    clearSelection();
+  };
+
   const tabEntityLabel = activeTab === 'classes' ? 'Kelas' : activeTab === 'teachers' ? 'Guru' : 'Mapel';
+  const tabEntityLower = tabEntityLabel.toLowerCase();
+  const previewItems = selectedItemsMeta.slice(0, 6);
+  const remainingPreviewCount = Math.max(0, selectedItemsMeta.length - previewItems.length);
 
   return (
     <>
       <EditorialPageHeader
         kicker="BASIS DATA MASTER"
         title="Data Master Madrasah"
-        subtitle="Kelola kelas, dewan guru, dan mata pelajaran."
+        subtitle="Kelola kelas, dewan guru, mata pelajaran, dan data siswa (Neon)."
         meta={
           <>
-            <span>T.A. {state.settings.academicYear} ({state.settings.semester})</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>{activeClasses.length} Rombel</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>{activeTeachers.length} Guru</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>Kesiapan {integrityScore}%</span>
+            <TelemetrySpecPill>
+              T.A. {state.settings.academicYear} ({state.settings.semester})
+            </TelemetrySpecPill>
+            <TelemetrySpecPill>{activeClasses.length} Rombel</TelemetrySpecPill>
+            <TelemetrySpecPill>{activeTeachers.length} Guru</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone={integrityScore === 100 ? 'emerald' : 'amber'}>
+              Kesiapan {integrityScore}%
+            </TelemetrySpecPill>
           </>
         }
         overflowLabel={onNavigate ? 'Lainnya' : undefined}
@@ -303,29 +419,40 @@ export function MasterScreen({
                   id: 'nav-workload',
                   label: 'Matriks Beban Guru',
                   description: 'Tinjau distribusi JP per pendidik',
-                  icon: <Activity size={15} />,
+                  icon: <Activity size={15} strokeWidth={1.5} />,
                   onClick: () => onNavigate('workload'),
                 },
                 {
                   id: 'nav-validation',
                   label: 'Validasi & Konflik',
                   description: 'Periksa kelengkapan dan kepatuhan data',
-                  icon: <FileCheck2 size={15} />,
+                  icon: <FileCheck2 size={15} strokeWidth={1.5} />,
                   onClick: () => onNavigate('validation'),
+                },
+                {
+                  id: 'nav-cards',
+                  label: 'Studio Kartu Sekolah',
+                  description: 'Terbitkan Kartu Pelajar, Guru & Panitia',
+                  icon: <GraduationCap size={15} strokeWidth={1.5} />,
+                  onClick: () => onNavigate('cards'),
                 },
               ]
             : undefined
         }
-        primaryAction={{
-          label: `Tambah ${tabEntityLabel}`,
-          icon: <Plus size={15} />,
-          shortcut: 'N',
-          title: `Tambah ${tabEntityLabel} baru`,
-          onClick: () =>
-            onOpenAddModal
-              ? onOpenAddModal(activeTab === 'classes' ? 'class' : activeTab === 'teachers' ? 'teacher' : 'subject')
-              : onAdd(activeTab === 'classes' ? 'class' : activeTab === 'teachers' ? 'teacher' : 'subject'),
-        }}
+        primaryAction={
+          activeTab === 'students'
+            ? undefined
+            : {
+                label: `Tambah ${tabEntityLabel}`,
+                icon: <Plus size={15} strokeWidth={1.5} />,
+                shortcut: 'N',
+                title: `Tambah ${tabEntityLabel} baru`,
+                onClick: () =>
+                  onOpenAddModal
+                    ? onOpenAddModal(activeTab === 'classes' ? 'class' : activeTab === 'teachers' ? 'teacher' : 'subject')
+                    : onAdd(activeTab === 'classes' ? 'class' : activeTab === 'teachers' ? 'teacher' : 'subject'),
+              }
+        }
       />
 
       <div className="stat-grid" role="region" aria-label="Ringkasan Statistik Master">
@@ -358,9 +485,9 @@ export function MasterScreen({
             <strong>
               <KpiAnimatedNumber value={activeClasses.length} />
             </strong>
-            <span className="stat-unit">Rombel · {totalAssignedJP} JP</span>
+            <span className="stat-unit s5-tnum">Rombel · {totalAssignedJP} JP</span>
           </div>
-          <div className="stat-sub">
+          <div className="stat-sub s5-tnum">
             VII: {classesVII} · VIII: {classesVIII} · IX: {classesIX}
           </div>
         </KpiMotionCard>
@@ -378,7 +505,7 @@ export function MasterScreen({
             </strong>
             <span className="stat-unit">Mapel Aktif</span>
           </div>
-          <div className="stat-sub">
+          <div className="stat-sub s5-tnum">
             {missingTeachersInSubjects === 0
               ? 'Semua mata pelajaran terampu'
               : `${missingTeachersInSubjects} mapel belum ada guru`}
@@ -398,7 +525,7 @@ export function MasterScreen({
             </strong>
             <span className="stat-unit">{integrityScore === 100 ? 'Valid' : 'Perlu Lengkapi'}</span>
           </div>
-          <div className="stat-sub">
+          <div className="stat-sub s5-tnum">
             {integrityScore === 100
               ? 'Validasi master terpenuhi'
               : `${missingTeachersInSubjects + classesWithoutRequirements} catatan kelengkapan`}
@@ -406,90 +533,87 @@ export function MasterScreen({
         </KpiMotionCard>
       </div>
 
-      <Card
-        className="master-data-card"
-        action={
-          <div className="master-toolbar-row">
-            <div className="segmented-tabs" role="tablist" aria-label="Kategori Data Master">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'classes'}
-                className={activeTab === 'classes' ? 'active' : ''}
-                onClick={() => onTabChange('classes')}
-              >
-                {activeTab === 'classes' && (
-                  <motion.span
-                    layoutId="masterTabPill"
-                    className="s5-sliding-tab-pill"
-                    transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: MICRO_EASE }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="master-tab-btn-content">
-                  <GraduationCap size={14} className="master-tab-icon" />
-                  <span>Kelas</span>
-                  <span className="tab-count">{state.classes.length}</span>
+      <JewelSegmentedBar
+        rightSlot={
+          <ViewCounterCapsule className="s5-tabs-meta-strip" ariaLabel="Ringkasan data master">
+            {activeTab === 'students' ? (
+              <span>Database eksklusif Neon PostgreSQL</span>
+            ) : (
+              <>
+                <strong>{currentList.length}</strong>
+                <span>ditampilkan</span>
+                <span className="s5-counter-divider" aria-hidden="true" />
+                <span>
+                  {activeTab === 'classes'
+                    ? `${activeClasses.length} rombel aktif`
+                    : activeTab === 'teachers'
+                      ? `${activeTeachers.length} pendidik aktif`
+                      : `${activeSubjects.length} mapel aktif`}
                 </span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'teachers'}
-                className={activeTab === 'teachers' ? 'active' : ''}
-                onClick={() => onTabChange('teachers')}
-              >
-                {activeTab === 'teachers' && (
-                  <motion.span
-                    layoutId="masterTabPill"
-                    className="s5-sliding-tab-pill"
-                    transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: MICRO_EASE }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="master-tab-btn-content">
-                  <Users size={14} className="master-tab-icon" />
-                  <span>Dewan Guru</span>
-                  <span className="tab-count">{state.teachers.length}</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'subjects'}
-                className={activeTab === 'subjects' ? 'active' : ''}
-                onClick={() => onTabChange('subjects')}
-              >
-                {activeTab === 'subjects' && (
-                  <motion.span
-                    layoutId="masterTabPill"
-                    className="s5-sliding-tab-pill"
-                    transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: MICRO_EASE }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="master-tab-btn-content">
-                  <BookOpen size={14} className="master-tab-icon" />
-                  <span>Mata Pelajaran</span>
-                  <span className="tab-count">{state.subjects.length}</span>
-                </span>
-              </button>
-            </div>
-          </div>
+              </>
+            )}
+          </ViewCounterCapsule>
         }
       >
+        <JewelSegmentedControl<MasterTab>
+          ariaLabel="Kategori Data Master"
+          layoutId="masterTabPill"
+          className="segmented-tabs"
+          countClassName="tab-count"
+          activeClassName="active"
+          activeId={activeTab}
+          onChange={onTabChange}
+          items={[
+            {
+              id: 'classes',
+              label: 'Kelas',
+              icon: <GraduationCap size={15} className="master-tab-icon" />,
+              count: state.classes.length,
+            },
+            {
+              id: 'teachers',
+              label: 'Dewan Guru',
+              icon: <Users size={15} className="master-tab-icon" />,
+              count: state.teachers.length,
+            },
+            {
+              id: 'subjects',
+              label: 'Mata Pelajaran',
+              icon: <BookOpen size={15} className="master-tab-icon" />,
+              count: state.subjects.length,
+            },
+            {
+              id: 'students',
+              label: 'Siswa (Neon)',
+              icon: <Database size={15} className="master-tab-icon" />,
+            },
+          ]}
+        />
+      </JewelSegmentedBar>
+
+      {activeTab === 'students' ? (
+        <StudentNeonPanel
+          classes={state.classes}
+          academicYear={state.settings.academicYear}
+          onOpenCardStudio={onOpenStudentCardStudio}
+        />
+      ) : (
+      <>
+      <Card className="master-data-card">
         <div className="master-unified-controls" role="region" aria-label="Filter dan Pencarian Data Master">
           <div className="master-unified-chips" role="group" aria-label="Filter Preset Data Master">
             <span className="master-filter-label">Filter:</span>
             <button
               type="button"
-              className={`master-filter-chip ${filterPreset === 'all' ? 'active' : ''}`}
+              aria-pressed={filterPreset === 'all'}
+              className={`master-filter-chip s5-tnum ${filterPreset === 'all' ? 'active' : ''}`}
               onClick={() => setFilterPreset('all')}
             >
               Semua ({activeTab === 'classes' ? state.classes.length : activeTab === 'teachers' ? state.teachers.length : state.subjects.length})
             </button>
             <button
               type="button"
+              aria-pressed={filterPreset === 'active'}
               className={`master-filter-chip ${filterPreset === 'active' ? 'active' : ''}`}
               onClick={() => setFilterPreset('active')}
             >
@@ -500,24 +624,27 @@ export function MasterScreen({
               <>
                 <button
                   type="button"
-                  className={`master-filter-chip ${filterPreset === 'vii' ? 'active' : ''}`}
+                  aria-pressed={filterPreset === 'vii'}
+                  className={`master-filter-chip s5-tnum ${filterPreset === 'vii' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'vii' ? 'all' : 'vii')}
                 >
-                  Kelas VII ({state.classes.filter((c) => c.level === 'VII').length})
+                  Kelas VII ({classesVII})
                 </button>
                 <button
                   type="button"
-                  className={`master-filter-chip ${filterPreset === 'viii' ? 'active' : ''}`}
+                  aria-pressed={filterPreset === 'viii'}
+                  className={`master-filter-chip s5-tnum ${filterPreset === 'viii' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'viii' ? 'all' : 'viii')}
                 >
-                  Kelas VIII ({state.classes.filter((c) => c.level === 'VIII').length})
+                  Kelas VIII ({classesVIII})
                 </button>
                 <button
                   type="button"
-                  className={`master-filter-chip ${filterPreset === 'ix' ? 'active' : ''}`}
+                  aria-pressed={filterPreset === 'ix'}
+                  className={`master-filter-chip s5-tnum ${filterPreset === 'ix' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'ix' ? 'all' : 'ix')}
                 >
-                  Kelas IX ({state.classes.filter((c) => c.level === 'IX').length})
+                  Kelas IX ({classesIX})
                 </button>
               </>
             )}
@@ -526,13 +653,15 @@ export function MasterScreen({
               <>
                 <button
                   type="button"
-                  className={`master-filter-chip ${filterPreset === 'optimal' ? 'active' : ''}`}
+                  aria-pressed={filterPreset === 'optimal'}
+                  className={`master-filter-chip s5-tnum ${filterPreset === 'optimal' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'optimal' ? 'all' : 'optimal')}
                 >
                   Beban Optimal ({globalOptimalMin}–{globalMaxJP} JP)
                 </button>
                 <button
                   type="button"
+                  aria-pressed={filterPreset === 'overload'}
                   className={`master-filter-chip ${filterPreset === 'overload' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'overload' ? 'all' : 'overload')}
                 >
@@ -540,7 +669,8 @@ export function MasterScreen({
                 </button>
                 <button
                   type="button"
-                  className={`master-filter-chip ${filterPreset === 'zero' ? 'active' : ''}`}
+                  aria-pressed={filterPreset === 'zero'}
+                  className={`master-filter-chip s5-tnum ${filterPreset === 'zero' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'zero' ? 'all' : 'zero')}
                 >
                   Belum Ada JP (0 JP)
@@ -552,6 +682,7 @@ export function MasterScreen({
               <>
                 <button
                   type="button"
+                  aria-pressed={filterPreset === 'has-teacher'}
                   className={`master-filter-chip ${filterPreset === 'has-teacher' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'has-teacher' ? 'all' : 'has-teacher')}
                 >
@@ -559,7 +690,8 @@ export function MasterScreen({
                 </button>
                 <button
                   type="button"
-                  className={`master-filter-chip ${filterPreset === 'no-teacher' ? 'active' : ''}`}
+                  aria-pressed={filterPreset === 'no-teacher'}
+                  className={`master-filter-chip s5-tnum ${filterPreset === 'no-teacher' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'no-teacher' ? 'all' : 'no-teacher')}
                 >
                   Belum Ada Guru ({missingTeachersInSubjects})
@@ -569,66 +701,53 @@ export function MasterScreen({
           </div>
 
           <div className="master-unified-search">
-            <div className="table-search">
-              <Search size={15} />
-              <input
-                ref={searchInputRef}
-                value={search}
-                onChange={(e) => onSearch(e.target.value)}
-                placeholder={`Cari ${activeTab === 'classes' ? 'nama kelas' : activeTab === 'teachers' ? 'guru / NIP / kode' : 'mata pelajaran'}…`}
-              />
-              {search ? (
-                <button
-                  type="button"
-                  className="search-clear-btn"
-                  onClick={() => onSearch('')}
-                  title="Hapus pencarian"
-                  aria-label="Hapus kata kunci pencarian"
-                >
-                  <X size={14} />
-                </button>
-              ) : (
-                <span className="search-shortcut-hint" title="Tekan / untuk mencari di Data Master">
-                  /
-                </span>
-              )}
-            </div>
+            <ExpandableSearchBar
+              value={search}
+              onChange={onSearch}
+              inputRef={searchInputRef}
+              ariaLabel="Cari data master madrasah"
+              placeholder={`Cari ${activeTab === 'classes' ? 'nama kelas' : activeTab === 'teachers' ? 'guru / NIP / kode' : 'mata pelajaran'}…`}
+              enableSlashShortcut
+              fullWidthWhenExpanded
+            />
           </div>
         </div>
 
         {addType && (
           <form className="inline-create-form" onSubmit={onSave}>
             <div className="inline-create-title">
-              <div className="inline-create-icon"><Plus size={17} /></div>
+              <div className="inline-create-icon" aria-hidden="true"><Plus size={17} /></div>
               <div>
                 <strong>Tambah {addType === 'class' ? 'Kelas Baru' : addType === 'teacher' ? 'Guru Baru' : 'Mapel Baru'}</strong>
                 <span
                   tabIndex={0}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  data-s5-tooltip="Data tersimpan secara lokal dan aman di browser Anda."
+                  data-s5-tooltip="Data disimpan terpusat ke database Neon PostgreSQL."
                 >
-                  <HardDrive size={12} aria-hidden="true" />
-                  <span>Penyimpanan Lokal</span>
+                  <Database size={12} aria-hidden="true" />
+                  <span>Database Neon</span>
                 </span>
               </div>
-              <button className="icon-button" type="button" onClick={onCancelAdd}><X size={16} /></button>
+              <button className="icon-button" type="button" onClick={onCancelAdd} aria-label="Tutup form tambah">
+                <X size={16} aria-hidden="true" />
+              </button>
             </div>
             <div className="form-grid-two">
               <div className="field-group">
-                <label>{addType === 'class' ? 'Nama Kelas' : addType === 'teacher' ? 'Nama Guru' : 'Nama Mapel'}</label>
-                <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Masukkan nama..." />
+                <label htmlFor="master-add-name">{addType === 'class' ? 'Nama Kelas' : addType === 'teacher' ? 'Nama Guru' : 'Nama Mapel'}</label>
+                <input id="master-add-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Masukkan nama..." />
               </div>
               {addType === 'class' ? (
                 <div className="field-group">
-                  <label>Tingkat</label>
-                  <select value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+                  <label htmlFor="master-add-level">Tingkat</label>
+                  <select id="master-add-level" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
                     <option>VII</option><option>VIII</option><option>IX</option>
                   </select>
                 </div>
               ) : (
                 <div className="field-group">
-                  <label>Kode</label>
-                  <input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="Contoh: T-10 atau MAT" />
+                  <label htmlFor="master-add-code">Kode</label>
+                  <input id="master-add-code" className="s5-tnum" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="Contoh: T-10 atau MAT" />
                 </div>
               )}
             </div>
@@ -637,8 +756,9 @@ export function MasterScreen({
               <>
                 <div className="form-grid-two">
                   <div className="field-group">
-                    <label>Jabatan Guru (Isi Manual / Rekomendasi)</label>
+                    <label htmlFor="master-add-role">Jabatan Guru (Isi Manual / Rekomendasi)</label>
                     <input
+                      id="master-add-role"
                       value={form.roleTitle}
                       onChange={(e) => setForm({ ...form, roleTitle: e.target.value })}
                       placeholder="Misal: Waka Kurikulum, Guru Mapel, Guru BK..."
@@ -648,16 +768,9 @@ export function MasterScreen({
                         <button
                           key={pos}
                           type="button"
+                          aria-pressed={form.roleTitle === pos}
                           onClick={() => setForm({ ...form, roleTitle: pos })}
-                          style={{
-                            fontSize: '11px',
-                            padding: '2px 7px',
-                            borderRadius: '5px',
-                            border: form.roleTitle === pos ? '1px solid #16483f' : '1px solid #d4d7cc',
-                            background: form.roleTitle === pos ? '#e6f0ed' : '#ffffff',
-                            color: form.roleTitle === pos ? '#0b3435' : '#435e58',
-                            cursor: 'pointer',
-                          }}
+                          className={`s5-inline-chip ${form.roleTitle === pos ? 'is-active' : ''}`}
                         >
                           {pos}
                         </button>
@@ -665,8 +778,10 @@ export function MasterScreen({
                     </div>
                   </div>
                   <div className="field-group">
-                    <label>NIP / NPK / NUPTK</label>
+                    <label htmlFor="master-add-nip">NIP / NPK / NUPTK</label>
                     <input
+                      id="master-add-nip"
+                      className="s5-tnum"
                       value={form.nip}
                       onChange={(e) => setForm({ ...form, nip: e.target.value })}
                       placeholder="Contoh: 19820514 200801 1 005 atau tanda (-)"
@@ -676,7 +791,9 @@ export function MasterScreen({
                 </div>
 
                 <div className="field-group">
-                  <label>Identitas &amp; Profil Avatar Madrasah</label>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923', marginBottom: '4px', display: 'block' }}>
+                    Identitas &amp; Profil Avatar Madrasah
+                  </span>
                   <TeacherGenderToggle
                     value={form.gender}
                     onChange={(gender) => setForm({ ...form, gender })}
@@ -684,7 +801,9 @@ export function MasterScreen({
                 </div>
 
                 <div className="field-group">
-                  <label>Kualifikasi Mapel yang Diampu</label>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923', marginBottom: '4px', display: 'block' }}>
+                    Kualifikasi Mapel yang Diampu
+                  </span>
                   <div className="qualification-check-grid">
                     {state.subjects.map((sub) => (
                       <label key={sub.id} className={`qualification-check ${form.selectedSubjectIds.includes(sub.id) ? 'checked' : ''}`}>
@@ -700,15 +819,15 @@ export function MasterScreen({
                             })
                           }
                         />
-                        <span className="tiny-subject-dot" style={{ background: sub.color }} />
+                        <span className="tiny-subject-dot" aria-hidden="true" style={{ background: sub.color }} />
                         {sub.name}
                       </label>
                     ))}
                   </div>
                 </div>
                 <div className="field-group narrow-field">
-                  <label>Batas Maksimum Mengajar (JP/minggu)</label>
-                  <input type="number" min="1" max="80" value={form.maxWeeklyJP} onChange={(e) => setForm({ ...form, maxWeeklyJP: e.target.value })} />
+                  <label htmlFor="master-add-maxjp">Batas Maksimum Mengajar (JP/minggu)</label>
+                  <input id="master-add-maxjp" className="s5-tnum" type="number" min="1" max="80" value={form.maxWeeklyJP} onChange={(e) => setForm({ ...form, maxWeeklyJP: e.target.value })} />
                 </div>
               </>
             )}
@@ -738,17 +857,17 @@ export function MasterScreen({
                       </span>
                     </label>
                   </th>
-                  <th>Rombongan Belajar</th>
-                  <th>Tingkat</th>
-                  <th>Alokasi Kebutuhan JP</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Aksi</th>
+                  <th scope="col">Rombongan Belajar</th>
+                  <th scope="col">Tingkat</th>
+                  <th scope="col">Alokasi Kebutuhan JP</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {(paginatedList as SchoolClass[]).map((c) => {
-                  const reqs = state.requirements.filter((r) => r.classId === c.id);
-                  const total = reqs.reduce((sum, r) => sum + r.requiredJP, 0);
+                  const reqCount = classReqCountMap.get(c.id) ?? 0;
+                  const total = classReqJpMap.get(c.id) ?? 0;
                   const lvlClass = c.level.toLowerCase() as 'vii' | 'viii' | 'ix';
                   const isSelected = selectedSet.has(c.id);
                   return (
@@ -763,13 +882,13 @@ export function MasterScreen({
                             aria-label={`Pilih Kelas ${c.name}`}
                           />
                           <span className="s5-checkbox-box">
-                            {isSelected && <Check size={12} strokeWidth={3} />}
+                            {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
                           </span>
                         </label>
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <GraduationCap size={16} style={{ color: '#0e5f47', flexShrink: 0 }} />
+                          <GraduationCap size={16} aria-hidden="true" style={{ color: '#0e5f47', flexShrink: 0 }} />
                           <strong style={{ color: '#0e2b24', fontSize: '13px' }}>Kelas {c.name}</strong>
                         </div>
                       </td>
@@ -781,7 +900,7 @@ export function MasterScreen({
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <strong className="s5-tnum" style={{ color: '#0e2e26' }}>{total} JP</strong>
-                          <span style={{ fontSize: '11px', color: '#5f7c72' }}>({reqs.length} mapel)</span>
+                          <span className="s5-tnum" style={{ fontSize: '12px', color: '#526861' }}>({reqCount} mapel)</span>
                         </div>
                       </td>
                       <td>
@@ -837,19 +956,18 @@ export function MasterScreen({
                       </span>
                     </label>
                   </th>
-                  <th>Dewan Asatidz &amp; Guru</th>
-                  <th>Jabatan</th>
-                  <th>Kode</th>
-                  <th>Kualifikasi Mapel</th>
-                  <th>Beban Jam Mengajar (JP)</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Aksi</th>
+                  <th scope="col">Dewan Asatidz &amp; Guru</th>
+                  <th scope="col">Jabatan</th>
+                  <th scope="col">Kode</th>
+                  <th scope="col">Kualifikasi Mapel</th>
+                  <th scope="col">Beban Jam Mengajar (JP)</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {(paginatedList as Teacher[]).map((t) => {
-                  const teacherReqs = state.requirements.filter((r) => r.teacherId === t.id);
-                  const totalAssignedJP = teacherReqs.reduce((sum, r) => sum + r.requiredJP, 0);
+                  const totalAssignedJP = teacherReqJpMap.get(t.id) ?? 0;
                   const maxJP = t.maxWeeklyJP && t.maxWeeklyJP > 0 ? t.maxWeeklyJP : globalMaxJP;
                   const pct = Math.round((totalAssignedJP / maxJP) * 100);
                   const isOverload = totalAssignedJP > maxJP;
@@ -870,7 +988,7 @@ export function MasterScreen({
                             aria-label={`Pilih ${t.name}`}
                           />
                           <span className="s5-checkbox-box">
-                            {isSelected && <Check size={12} strokeWidth={3} />}
+                            {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
                           </span>
                         </label>
                       </td>
@@ -879,8 +997,8 @@ export function MasterScreen({
                           <MadrasahTeacherAvatar teacher={t} size={42} showStatusDot={true} />
                           <div className="teacher-meta-col">
                             <strong className="teacher-name-text">{t.name}</strong>
-                            <span className="teacher-nip-text">
-                              {t.nip ? `NIP. ${t.nip}` : `KODE: ${t.code}`}
+                            <span className="teacher-nip-text s5-tnum">
+                              {t.nip ? `NIP. ${t.nip}` : `Kode ${t.code}`}
                             </span>
                           </div>
                         </div>
@@ -890,24 +1008,24 @@ export function MasterScreen({
                           {t.roleTitle || 'Guru Mapel'}
                         </span>
                       </td>
-                      <td><span className="code-pill">{t.code}</span></td>
+                      <td><span className="code-pill s5-tnum">{t.code}</span></td>
                       <td>
                         <div className="tag-list">
                           {t.subjectIds.slice(0, 3).map((sid) => {
-                            const sub = getSubject(state, sid);
+                            const sub = subjectMap.get(sid);
                             return sub ? (
-                              <span key={sid} className="subject-tag" title={sub.name}>
-                                <i style={{ background: sub.color }} />
+                              <span key={sid} className="subject-tag s5-tnum" title={sub.name}>
+                                <i aria-hidden="true" style={{ background: sub.color }} />
                                 {sub.code}
                               </span>
                             ) : null;
                           })}
                           {t.subjectIds.length > 3 && (
                             <span
-                              className="subject-tag-more"
+                              className="subject-tag-more s5-tnum"
                               title={t.subjectIds
                                 .slice(3)
-                                .map((sid) => getSubject(state, sid)?.name)
+                                .map((sid) => subjectMap.get(sid)?.name)
                                 .filter(Boolean)
                                 .join(', ')}
                             >
@@ -915,7 +1033,7 @@ export function MasterScreen({
                             </span>
                           )}
                           {t.subjectIds.length === 0 && (
-                            <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
+                            <span style={{ fontSize: '12px', color: '#526861', fontStyle: 'italic' }}>
                               Belum diatur
                             </span>
                           )}
@@ -924,15 +1042,24 @@ export function MasterScreen({
                       <td>
                         <div
                           className="prestige-workload-cell"
+                          role={onNavigate ? 'button' : undefined}
+                          tabIndex={onNavigate ? 0 : undefined}
+                          aria-label={onNavigate ? `Analisis beban kerja ${t.name}: ${totalAssignedJP} dari ${maxJP} JP` : undefined}
                           onClick={() => onNavigate && onNavigate('workload')}
+                          onKeyDown={(e) => {
+                            if (onNavigate && (e.key === 'Enter' || e.key === ' ')) {
+                              e.preventDefault();
+                              onNavigate('workload');
+                            }
+                          }}
                           title={onNavigate ? 'Klik untuk analisis beban kerja mengajar' : undefined}
                         >
                           <div className="workload-gauge-top">
-                            <span className="workload-jp-val" style={{ color: isOverload ? '#b24c3d' : '#14382f' }}>
+                            <span className="workload-jp-val s5-tnum" style={{ color: isOverload ? '#9E2A21' : '#14382f' }}>
                               <strong>{totalAssignedJP}</strong>/{maxJP}{' '}
-                              <small style={{ color: '#526861', fontSize: '11px' }}>JP</small>
+                              <small style={{ color: '#526861', fontSize: '12px' }}>JP</small>
                             </span>
-                            <span className={`workload-pct-badge ${isOverload ? 'overload' : isOptimal ? 'optimal' : 'normal'}`}>
+                            <span className={`workload-pct-badge s5-tnum ${isOverload ? 'overload' : isOptimal ? 'optimal' : 'normal'}`}>
                               {pct}%
                             </span>
                           </div>
@@ -1026,16 +1153,16 @@ export function MasterScreen({
                       </span>
                     </label>
                   </th>
-                  <th>Mata Pelajaran</th>
-                  <th>Kode</th>
-                  <th>Guru Pengampu Berkualifikasi</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Aksi</th>
+                  <th scope="col">Mata Pelajaran</th>
+                  <th scope="col">Kode</th>
+                  <th scope="col">Guru Pengampu Berkualifikasi</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {(paginatedList as Subject[]).map((s) => {
-                  const teachers = state.teachers.filter((t) => t.isActive && t.subjectIds.includes(s.id));
+                  const teachers = qualifiedTeachersBySubjectMap.get(s.id) ?? [];
                   const isSelected = selectedSet.has(s.id);
                   return (
                     <tr key={s.id} className={isSelected ? 's5-row-selected' : undefined}>
@@ -1049,23 +1176,24 @@ export function MasterScreen({
                             aria-label={`Pilih ${s.name}`}
                           />
                           <span className="s5-checkbox-box">
-                            {isSelected && <Check size={12} strokeWidth={3} />}
+                            {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
                           </span>
                         </label>
                       </td>
                       <td>
                         <div className="subject-jewel-cell">
-                          <span className="subject-jewel-swatch" style={{ background: s.color }} />
+                          <span className="subject-jewel-swatch" aria-hidden="true" style={{ background: s.color }} />
                           <strong className="subject-jewel-name">{s.name}</strong>
                         </div>
                       </td>
-                      <td><span className="code-pill">{s.code}</span></td>
+                      <td><span className="code-pill s5-tnum">{s.code}</span></td>
                       <td>
                         <span
+                          className="s5-tnum"
                           style={{
                             fontSize: '12px',
                             fontWeight: 600,
-                            color: teachers.length > 0 ? '#16483f' : '#b45309',
+                            color: teachers.length > 0 ? '#16483f' : '#854D0E',
                           }}
                           title={teachers.map((t) => t.name).join(', ') || 'Belum ada guru yang mengampu mapel ini'}
                         >
@@ -1189,101 +1317,38 @@ export function MasterScreen({
           <div className="s5-bulk-divider" aria-hidden="true" />
 
           <div className="s5-bulk-actions">
-            {!confirmBulkDelete && !confirmBulkStatus ? (
-              <>
-                {onBulkToggleActive && (
-                  <button
-                    type="button"
-                    className="s5-bulk-btn status"
-                    onClick={() => setConfirmBulkStatus(true)}
-                    title={`Ubah status aktif ${validSelectedIds.length} ${tabEntityLabel} terpilih`}
-                  >
-                    <ToggleRight size={14} />
-                    <span>Ubah Status Aktif</span>
-                  </button>
-                )}
-                {onBulkExport && (
-                  <button
-                    type="button"
-                    className="s5-bulk-btn export"
-                    onClick={() => onBulkExport(activeTab, validSelectedIds)}
-                    title={`Ekspor ${validSelectedIds.length} ${tabEntityLabel} terpilih ke CSV`}
-                  >
-                    <Download size={14} />
-                    <span>Ekspor CSV Terpilih</span>
-                  </button>
-                )}
-                {onBulkDelete && (
-                  <button
-                    type="button"
-                    className="s5-bulk-btn danger"
-                    onClick={() => setConfirmBulkDelete(true)}
-                    title={`Hapus ${validSelectedIds.length} ${tabEntityLabel} terpilih`}
-                  >
-                    <Trash2 size={14} />
-                    <span>Hapus Terpilih</span>
-                  </button>
-                )}
-              </>
-            ) : confirmBulkStatus ? (
-              <>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#C7DCD2', marginRight: '2px' }}>
-                  Status {validSelectedIds.length} {tabEntityLabel}:
-                </span>
-                <button
-                  type="button"
-                  className="s5-bulk-btn activate"
-                  onClick={() => {
-                    onBulkToggleActive?.(activeTab, validSelectedIds, true);
-                    clearSelection();
-                  }}
-                >
-                  <CheckCircle2 size={14} />
-                  <span>Aktifkan</span>
-                </button>
-                <button
-                  type="button"
-                  className="s5-bulk-btn deactivate"
-                  onClick={() => {
-                    onBulkToggleActive?.(activeTab, validSelectedIds, false);
-                    clearSelection();
-                  }}
-                >
-                  <XCircle size={14} />
-                  <span>Nonaktifkan</span>
-                </button>
-                <button
-                  type="button"
-                  className="s5-bulk-btn subtle"
-                  onClick={() => setConfirmBulkStatus(false)}
-                >
-                  Batal
-                </button>
-              </>
-            ) : (
-              <>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#FCA5A5', marginRight: '2px' }}>
-                  Hapus {validSelectedIds.length} {tabEntityLabel}?
-                </span>
-                <button
-                  type="button"
-                  className="s5-bulk-btn confirm-danger"
-                  onClick={() => {
-                    onBulkDelete?.(activeTab, validSelectedIds);
-                    clearSelection();
-                  }}
-                >
-                  <Check size={14} />
-                  <span>Ya, Hapus</span>
-                </button>
-                <button
-                  type="button"
-                  className="s5-bulk-btn subtle"
-                  onClick={() => setConfirmBulkDelete(false)}
-                >
-                  Batal
-                </button>
-              </>
+            {onBulkToggleActive && (
+              <button
+                type="button"
+                className="s5-bulk-btn status"
+                onClick={openBulkStatusConfirmModal}
+                title={`Ubah status aktif ${validSelectedIds.length} ${tabEntityLabel} terpilih`}
+              >
+                <ToggleRight size={14} />
+                <span>Ubah Status Aktif</span>
+              </button>
+            )}
+            {onBulkExport && (
+              <button
+                type="button"
+                className="s5-bulk-btn export"
+                onClick={() => onBulkExport(activeTab, validSelectedIds)}
+                title={`Ekspor ${validSelectedIds.length} ${tabEntityLabel} terpilih ke CSV`}
+              >
+                <Download size={14} />
+                <span>Ekspor CSV Terpilih</span>
+              </button>
+            )}
+            {onBulkDelete && (
+              <button
+                type="button"
+                className="s5-bulk-btn danger"
+                onClick={openBulkDeleteConfirmModal}
+                title={`Hapus ${validSelectedIds.length} ${tabEntityLabel} terpilih`}
+              >
+                <Trash2 size={14} />
+                <span>Hapus Terpilih</span>
+              </button>
             )}
           </div>
 
@@ -1297,6 +1362,161 @@ export function MasterScreen({
             <X size={15} />
           </button>
         </div>
+      )}
+
+      {validSelectedIds.length > 0 && bulkConfirmMode === 'delete' && (
+        <Modal
+          title={`Konfirmasi Hapus ${validSelectedIds.length} ${tabEntityLabel} Terpilih`}
+          subtitle="Tindakan penghapusan massal ini permanen dan membersihkan relasi terkait."
+          icon={AlertTriangle}
+          onClose={() => setBulkConfirmMode(null)}
+        >
+          <div className="s5-bulk-confirm-body">
+            <div className="s5-bulk-confirm-callout is-danger" role="alert">
+              <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </div>
+              <div className="s5-bulk-confirm-callout-copy">
+                <strong>
+                  Anda akan menghapus {validSelectedIds.length} data {tabEntityLower} secara permanen.
+                </strong>
+                <p>
+                  {activeTab === 'classes'
+                    ? 'Seluruh alokasi kebutuhan JP dan penempatan jadwal (draf maupun terbit) milik kelas terpilih akan ikut dibersihkan otomatis.'
+                    : activeTab === 'teachers'
+                    ? 'Seluruh alokasi kebutuhan JP dan slot mengajar (draf maupun terbit) milik guru terpilih akan ikut dibersihkan otomatis.'
+                    : 'Kualifikasi mata pelajaran pada profil guru, alokasi kebutuhan JP, dan slot jadwal terkait akan ikut dibersihkan otomatis.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="s5-bulk-confirm-preview">
+              <span className="s5-bulk-confirm-preview-title">
+                Pratinjau Data yang Akan Dihapus ({selectedItemsMeta.length})
+              </span>
+              <div className="s5-bulk-confirm-chips">
+                {previewItems.map((item) => (
+                  <span key={item.id} className="s5-bulk-confirm-chip">
+                    <span
+                      className={`s5-bulk-confirm-dot ${item.isActive ? '' : 'is-inactive'}`.trim()}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+                {remainingPreviewCount > 0 && (
+                  <span className="s5-bulk-confirm-chip is-more">+{remainingPreviewCount} lainnya</span>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <Button variant="quiet" onClick={() => setBulkConfirmMode(null)}>
+                Batal
+              </Button>
+              <Button variant="danger" icon={Trash2} onClick={handleConfirmBulkDelete}>
+                Ya, Hapus {validSelectedIds.length} {tabEntityLabel}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {validSelectedIds.length > 0 && bulkConfirmMode === 'toggle-active' && (
+        <Modal
+          title={`Konfirmasi Ubah Status Aktif (${validSelectedIds.length} ${tabEntityLabel})`}
+          subtitle="Tentukan status keaktifan baru sebelum diterapkan secara massal."
+          icon={ToggleRight}
+          onClose={() => setBulkConfirmMode(null)}
+        >
+          <div className="s5-bulk-confirm-body">
+            <div className="s5-bulk-confirm-target-block">
+              <div className="s5-bulk-confirm-target-head">
+                <span>Pilih Status Baru</span>
+                <span className="s5-bulk-confirm-state-summary">
+                  Saat ini: {activeSelectedCount} aktif · {inactiveSelectedCount} nonaktif
+                </span>
+              </div>
+              <JewelSegmentedControl
+                ariaLabel="Pilih status aktif massal"
+                layoutId="masterBulkStatusPill"
+                roleMode="radiogroup"
+                size="sm"
+                fullWidth
+                activeId={bulkTargetActive ? 'activate' : 'deactivate'}
+                onChange={(val) => setBulkTargetActive(val === 'activate')}
+                items={[
+                  {
+                    id: 'activate',
+                    label: 'Aktifkan Terpilih',
+                    icon: <CheckCircle2 size={14} />,
+                  },
+                  {
+                    id: 'deactivate',
+                    label: 'Nonaktifkan Terpilih',
+                    icon: <XCircle size={14} />,
+                  },
+                ]}
+              />
+            </div>
+
+            <div
+              className={`s5-bulk-confirm-callout ${bulkTargetActive ? '' : 'is-warning'}`.trim()}
+              role="note"
+            >
+              <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                {bulkTargetActive ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+              </div>
+              <div className="s5-bulk-confirm-callout-copy">
+                <strong>
+                  {bulkTargetActive
+                    ? `Aktifkan ${validSelectedIds.length} ${tabEntityLower} terpilih?`
+                    : `Nonaktifkan ${validSelectedIds.length} ${tabEntityLower} terpilih?`}
+                </strong>
+                <p>
+                  {bulkTargetActive
+                    ? `Data ${tabEntityLower} yang diaktifkan kembali tersedia dalam alokasi kebutuhan JP dan penyusunan jadwal otomatis.`
+                    : `Data ${tabEntityLower} nonaktif tidak akan diikutsertakan dalam penyusunan jadwal baru maupun perhitungan target aktif.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="s5-bulk-confirm-preview">
+              <span className="s5-bulk-confirm-preview-title">
+                Daftar {tabEntityLabel} Terdampak ({selectedItemsMeta.length})
+              </span>
+              <div className="s5-bulk-confirm-chips">
+                {previewItems.map((item) => (
+                  <span key={item.id} className="s5-bulk-confirm-chip">
+                    <span
+                      className={`s5-bulk-confirm-dot ${item.isActive ? '' : 'is-inactive'}`.trim()}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+                {remainingPreviewCount > 0 && (
+                  <span className="s5-bulk-confirm-chip is-more">+{remainingPreviewCount} lainnya</span>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <Button variant="quiet" onClick={() => setBulkConfirmMode(null)}>
+                Batal
+              </Button>
+              <Button
+                variant={bulkTargetActive ? 'primary' : 'danger'}
+                icon={bulkTargetActive ? CheckCircle2 : XCircle}
+                onClick={handleConfirmBulkToggleActive}
+              >
+                Ya, {bulkTargetActive ? 'Aktifkan' : 'Nonaktifkan'} {validSelectedIds.length} {tabEntityLabel}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      </>
       )}
     </>
   );

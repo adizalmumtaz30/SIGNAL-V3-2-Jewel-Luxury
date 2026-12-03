@@ -9,8 +9,7 @@
 .schedule-table,
 .master-class-weekly-table,
 .matrix-controls-bar,
-.schedule-summary-row,
-.schedule-view-switcher {
+.schedule-summary-row {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -27,12 +26,23 @@
   font-feature-settings: 'tnum' 1, 'cv05' 1;
 }
 
-/* --- 2. SCHEDULE TOOLBAR & VIEW SWITCHER --- */
+/* --- 2. SCHEDULE TOOLBAR, WORKSPACE CONTAINERS & VIEW SWITCHER --- */
+.schedule-workspace,
+.schedule-single-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .toolbar-card {
   background: #ffffff;
   border: 1px solid #dee7e1;
   border-radius: 12px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   box-shadow: 0 2px 8px rgba(22, 53, 44, 0.04);
   display: flex;
   flex-wrap: wrap;
@@ -41,44 +51,7 @@
   gap: 12px;
 }
 
-.schedule-view-switcher {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  background: #edf3ef;
-  border: 1px solid #dce6e0;
-  border-radius: 10px;
-  padding: 3px;
-  gap: 3px;
-}
-
-.view-switch-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0.5em 1.15em;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #4b665d;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.view-switch-btn:hover {
-  color: #173d32;
-  background: rgba(255, 255, 255, 0.6);
-}
-
-.view-switch-btn.active {
-  background: #ffffff;
-  color: #164638;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgba(18, 50, 42, 0.08);
-}
+/* .schedule-view-switcher & .view-switch-btn governed by canonical PorcelainTabs in sakala-design-system.css */
 
 .class-selector-wrap {
   display: flex;
@@ -87,7 +60,7 @@
 }
 
 .class-selector-wrap label {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #557067;
@@ -105,12 +78,12 @@
   background: #ffffff;
   border: 1px solid #d4e0d8;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #1a3c33;
   appearance: none;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .select-with-icon select:focus {
@@ -145,11 +118,11 @@
   gap: 8px;
   padding: 0.42em 1.05em;
   border-radius: 9999px;
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
 }
 
@@ -168,14 +141,13 @@
 
 .interactive-status-badge.is-warning {
   background: #fef2f2;
-  border-color: #fecaca;
+  border-color: #f87171;
   color: #991b1b;
-  animation: pulse-border 2s infinite;
 }
 
 .interactive-status-badge.is-warning:hover {
   background: #fee2e2;
-  border-color: #f87171;
+  border-color: #ef4444;
   box-shadow: 0 2px 6px rgba(153, 27, 27, 0.15);
   transform: translateY(-1px);
 }
@@ -208,7 +180,7 @@
 }
 
 .status-badge-action {
-  font-size: 11px;
+  font-size: 0.75rem;
   opacity: 0.85;
   font-weight: 700;
   text-decoration: underline;
@@ -228,25 +200,25 @@
   border: 1px solid #d4dfd8;
   border-radius: 12px;
   box-shadow: 0 10px 25px -5px rgba(22, 53, 44, 0.15), 0 4px 10px rgba(0, 0, 0, 0.05);
-  padding: 6px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  animation: menuFadeIn 0.12s ease-out;
+  animation: menuFadeIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .export-dropdown-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-radius: 8px;
   border: none;
   background: transparent;
   cursor: pointer;
   text-align: left;
   width: 100%;
-  transition: background 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .export-dropdown-item:hover {
@@ -254,14 +226,14 @@
 }
 
 .export-item-title {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   font-weight: 700;
   color: #1a3c33;
   line-height: 1.3;
 }
 
 .export-item-desc {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #617c72;
   margin-top: 2px;
   line-height: 1.35;
@@ -280,15 +252,15 @@
   border: 1px solid #d4dfd8;
   border-radius: 12px;
   box-shadow: 0 10px 25px -5px rgba(22, 53, 44, 0.15), 0 4px 10px rgba(0, 0, 0, 0.05);
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  animation: menuFadeIn 0.12s ease-out;
+  animation: menuFadeIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .view-popover-title {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #557067;
@@ -314,14 +286,14 @@
   background: #ffffff;
   border: 1px solid #dee7e1;
   border-radius: 12px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   box-shadow: 0 2px 8px rgba(22, 53, 44, 0.03);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .matrix-filter-group {
@@ -337,10 +309,10 @@
   border-radius: 8px;
   border: 1px solid #d4dfd8;
   background: #ffffff;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #1e3b33;
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
 }
 
@@ -361,7 +333,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #38554c;
   cursor: pointer;
@@ -391,13 +363,13 @@
   border: none;
   background: transparent;
   color: #4b665d;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .matrix-zoom-btn:hover {
@@ -408,7 +380,7 @@
 .matrix-zoom-btn.zoom-text {
   min-width: 42px;
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #1e453b;
 }
 
@@ -417,13 +389,20 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .master-matrix-row-container {
   background: #ffffff;
   border: 1px solid #dee7e1;
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 16px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 2px 10px rgba(22, 53, 44, 0.03);
 }
 
@@ -448,7 +427,7 @@
 .row-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 0.2em 0.65em;
@@ -460,19 +439,19 @@
 
 .row-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 700;
   color: #153e34;
 }
 
 .row-count {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: #637d74;
 }
 
 .row-legend-hint {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #6d857d;
   font-weight: 500;
 }
@@ -522,7 +501,7 @@
 .class-level-tag {
   display: inline-flex;
   align-items: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.12em 0.55em;
   background: #ffffff;
@@ -541,7 +520,7 @@
 .class-stats .jp-counter {
   display: inline-flex;
   align-items: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #215446;
   font-variant-numeric: tabular-nums;
@@ -561,10 +540,10 @@
   border: 1px solid #c9d8ce;
   background: #ffffff;
   color: #195243;
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editor-shortcut-btn:hover {
@@ -577,14 +556,14 @@
 .master-class-weekly-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 0.75rem;
   background: #ffffff;
 }
 
 .master-class-weekly-table thead th {
   background: #f4f8f5;
   color: #27483f;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -621,7 +600,7 @@
 
 .jp-row-header strong {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #1a4237;
   font-variant-numeric: tabular-nums;
@@ -630,7 +609,7 @@
 
 .jp-row-header small {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #5c756d;
   font-variant-numeric: tabular-nums;
 }
@@ -645,7 +624,7 @@
   border: 1px solid #d4e0d8;
   background: #f6f9f7;
   cursor: grab;
-  transition: all 0.12s ease;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 42px;
   display: flex;
   flex-direction: column;
@@ -669,7 +648,7 @@
 }
 
 .master-slot-subject {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -678,7 +657,7 @@
 }
 
 .master-slot-teacher {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 500;
   opacity: 0.85;
   white-space: nowrap;
@@ -692,7 +671,7 @@
   height: 38px;
   border-radius: 6px;
   padding: 3px 5px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -768,16 +747,16 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0;
 }
 
 .master-empty-slot span {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #206d57;
   opacity: 0.35;
-  transition: opacity 0.12s ease;
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .master-empty-slot:hover {
@@ -793,12 +772,12 @@
 .schedule-summary-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   background: linear-gradient(135deg, #ffffff 0%, #f9fbfa 64%, #eef4f1 100%);
   border: 1px solid #d3dfd9;
   border-radius: 14px;
-  padding: 13px 18px;
-  margin-bottom: 14px;
+  padding: 12px 16px;
+  margin-bottom: 0;
   box-shadow: 0 2px 8px rgba(11, 41, 35, 0.035), inset 0 1px 0 rgba(255, 255, 255, 0.96);
   flex-wrap: wrap;
 }
@@ -835,7 +814,7 @@
 
 .schedule-selected-class span {
   display: block;
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   color: #526861;
   margin-top: 2px;
 }
@@ -848,7 +827,7 @@
 }
 
 .schedule-summary-metric span {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -874,7 +853,7 @@
 }
 
 .schedule-summary-metric strong small {
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #526861;
 }
@@ -913,7 +892,7 @@
   min-width: 660px;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   background: #ffffff;
 }
 
@@ -924,7 +903,7 @@ table.schedule-table thead th,
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   padding: 8px 6px;
   text-align: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   border-bottom: 1px solid #dce6e0;
   border-right: 1px solid #e5ede7;
@@ -939,7 +918,7 @@ table.schedule-table thead th,
 
 .schedule-table thead th span {
   display: block;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   font-weight: 750;
   color: #153e33;
   line-height: 1.15;
@@ -947,7 +926,7 @@ table.schedule-table thead th,
 
 .schedule-table thead th small {
   display: block;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: #537367;
@@ -961,7 +940,7 @@ table.schedule-table thead th,
   text-align: center;
   background: #eef5f1;
   color: #154236;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   position: sticky;
@@ -971,13 +950,13 @@ table.schedule-table thead th,
 }
 
 .schedule-table th.schedule-time-column span {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #123d32;
 }
 
 .schedule-table th.schedule-time-column small {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   color: #4f6e63;
   letter-spacing: 0.04em;
 }
@@ -1000,7 +979,7 @@ table.schedule-table thead th,
 
 .schedule-table tbody th.period-heading span {
   display: block;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   font-weight: 700;
   color: #154236;
   font-variant-numeric: tabular-nums;
@@ -1009,7 +988,7 @@ table.schedule-table thead th,
 
 .schedule-table tbody th.period-heading small {
   display: block;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #4a685e;
   font-variant-numeric: tabular-nums;
@@ -1023,7 +1002,7 @@ table.schedule-table thead th,
 
 table.schedule-table tbody td,
 .schedule-table tbody td {
-  padding: 3.5px;
+  padding: 4px;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   border-bottom: 1px solid #eef3ef;
   border-right: 1px solid #eef3ef;
@@ -1040,7 +1019,7 @@ table.schedule-table tbody td,
 /* Single-Class Non-KBM Row Cells (Crisp, compact, non-intrusive) */
 .non-kbm-cell-wrap {
   background: #f9fbf9;
-  padding: 2.5px 3.5px;
+  padding: 2px 4px;
   height: 30px;
   min-height: 30px;
 }
@@ -1055,7 +1034,7 @@ table.schedule-table tbody td,
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
   box-sizing: border-box;
@@ -1110,7 +1089,7 @@ table.schedule-table tbody td,
   flex-direction: column;
   justify-content: space-between;
   box-sizing: border-box;
-  transition: all 0.12s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   background: #ffffff;
   position: relative;
@@ -1135,7 +1114,7 @@ table.schedule-table tbody td,
 }
 
 .schedule-cell .cell-time {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #557268;
@@ -1155,7 +1134,7 @@ table.schedule-table tbody td,
 .cell-subject-code {
   display: inline-flex;
   align-items: center;
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   color: #2b554a;
@@ -1191,7 +1170,7 @@ table.schedule-table tbody td,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   font-family: var(--font-mono);
   letter-spacing: 0.03em;
@@ -1206,7 +1185,7 @@ table.schedule-table tbody td,
 
 .teacher-name-text,
 .schedule-cell small {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: #3f5d54;
   white-space: nowrap;
@@ -1220,7 +1199,7 @@ table.schedule-table tbody td,
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   color: #657e75;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -1244,11 +1223,11 @@ table.schedule-table tbody td,
 }
 
 .schedule-cell.is-empty .empty-cell-hint {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #668278;
   opacity: 0.65;
-  transition: all 0.12s ease;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .schedule-cell.is-empty:hover {
@@ -1274,7 +1253,7 @@ table.schedule-table tbody td,
 @media (max-width: 768px) {
   .schedule-table-wrap {
     border-radius: 8px;
-    margin: 0 -4px;
+    margin: 0;
   }
 
   .schedule-table {
@@ -1290,19 +1269,19 @@ table.schedule-table tbody td,
   }
 
   .schedule-table th.schedule-time-column span {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-table th.schedule-time-column small {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-table tbody th.period-heading span {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-table tbody th.period-heading small {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-table thead th {
@@ -1310,11 +1289,11 @@ table.schedule-table tbody td,
   }
 
   .schedule-table thead th span {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-table thead th small {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-table tbody td {
@@ -1332,21 +1311,21 @@ table.schedule-table tbody td,
   }
 
   .schedule-cell .cell-time {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-cell strong {
-    font-size: 11.5px;
+    font-size: 0.75rem;
     line-height: 1.15;
   }
 
   .schedule-cell small {
-    font-size: 11.5px;
+    font-size: 0.75rem;
     line-height: 1.1;
   }
 
   .schedule-cell .cell-foot {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-cell .cell-foot-time {
@@ -1362,7 +1341,7 @@ table.schedule-table tbody td,
   .non-kbm-card {
     height: 21px;
     min-height: 21px;
-    font-size: 11.5px;
+    font-size: 0.75rem;
     padding: 0 4px;
     gap: 3px;
   }
@@ -1385,11 +1364,11 @@ table.schedule-table tbody td,
   }
 
   .schedule-cell strong {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 
   .schedule-cell small {
-    font-size: 11.5px;
+    font-size: 0.75rem;
   }
 }
 
@@ -1397,12 +1376,12 @@ table.schedule-table tbody td,
 .schedule-legend-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 8px 12px;
   background: #ffffff;
   border: 1px solid #dee7e1;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #4d685f;
   flex-wrap: wrap;
 }
@@ -1410,7 +1389,7 @@ table.schedule-table tbody td,
 .schedule-legend-row span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .legend-dot {
@@ -1434,7 +1413,7 @@ table.schedule-table tbody td,
 }
 
 .schedule-legend-row .text-link {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #1a5c4c;
   display: inline-flex;
@@ -1462,7 +1441,7 @@ table.schedule-table tbody td,
   justify-content: center;
   border-radius: 50%;
   cursor: pointer;
-  transition: all 0.15s ease-in-out;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
   outline: none;
 }
 
@@ -1471,7 +1450,7 @@ table.schedule-table tbody td,
 }
 
 .info-notice-popover {
-  animation: fadeInNotice 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeInNotice 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes fadeInNotice {
@@ -1499,7 +1478,7 @@ table.schedule-table tbody td,
 }
 
 .density-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #4b665d;
@@ -1518,11 +1497,11 @@ table.schedule-table tbody td,
   border-radius: 6px;
   border: none;
   background: transparent;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #4b665d;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
   white-space: nowrap;
 }
 
@@ -1552,11 +1531,11 @@ table.schedule-table tbody td,
 }
 
 .density-compact .cell-subject-title {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-compact .teacher-name-text {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-compact .cell-foot {
@@ -1566,13 +1545,13 @@ table.schedule-table tbody td,
 .density-compact .non-kbm-cell-wrap {
   height: 24px;
   min-height: 24px;
-  padding: 1.5px 2px;
+  padding: 2px;
 }
 
 .density-compact .non-kbm-card {
   height: 20px;
   min-height: 20px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   padding: 0 4px;
 }
 
@@ -1582,18 +1561,18 @@ table.schedule-table tbody td,
 }
 
 .density-compact .master-slot-subject {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-compact .master-slot-teacher {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-compact .master-non-kbm-slot {
   height: 28px;
   min-height: 28px;
-  font-size: 11.5px;
-  padding: 1px 3px;
+  font-size: 0.75rem;
+  padding: 2px 4px;
 }
 
 .density-compact .master-empty-slot {
@@ -1606,11 +1585,11 @@ table.schedule-table tbody td,
 }
 
 .density-compact .jp-row-header strong {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-compact .jp-row-header small {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 /* --- DENSITY 2: STANDAR (Default) --- */
@@ -1638,11 +1617,11 @@ table.schedule-table tbody td,
 }
 
 .density-comfortable .cell-subject-title {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .density-comfortable .teacher-name-text {
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .density-comfortable .non-kbm-cell-wrap {
@@ -1653,7 +1632,7 @@ table.schedule-table tbody td,
 .density-comfortable .non-kbm-card {
   height: 30px;
   min-height: 30px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .density-comfortable .master-slot-btn {
@@ -1662,17 +1641,17 @@ table.schedule-table tbody td,
 }
 
 .density-comfortable .master-slot-subject {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 
 .density-comfortable .master-slot-teacher {
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-comfortable .master-non-kbm-slot {
   height: 44px;
   min-height: 44px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 .density-comfortable .master-empty-slot {
@@ -1692,12 +1671,12 @@ table.schedule-table tbody td,
   border-radius: 6px;
   pointer-events: none;
   z-index: 20;
-  animation: hudPulse 0.15s ease-out;
+  animation: hudPulse 160ms cubic-bezier(0.22, 1, 0.36, 1);
   padding: 2px 4px;
 }
 
 .drag-hud-badge {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 6px;
@@ -1806,7 +1785,7 @@ table.schedule-table tbody td,
   color: #3b5a51;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.14s ease, transform 0.14s ease;
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 5;
   padding: 0;
 }
@@ -1838,11 +1817,11 @@ table.schedule-table tbody td,
   background: #ffffff;
   border: 1px solid #d5e0d8;
   border-radius: 10px;
-  padding: 6px;
+  padding: 8px;
   min-width: 190px;
   box-shadow: 0 10px 28px -4px rgba(18, 45, 43, 0.22), 0 0 0 1px rgba(23, 54, 55, 0.08);
-  font-size: 11.5px;
-  animation: popoverFadeIn 0.12s ease-out;
+  font-size: 0.75rem;
+  animation: popoverFadeIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .quick-menu-header {
@@ -1853,14 +1832,14 @@ table.schedule-table tbody td,
 
 .quick-menu-header strong {
   display: block;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   color: #173637;
   font-weight: 700;
 }
 
 .quick-menu-header small {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #657e75;
 }
 
@@ -1873,12 +1852,12 @@ table.schedule-table tbody td,
   border: none;
   background: transparent;
   border-radius: 6px;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #28413b;
   cursor: pointer;
   text-align: left;
-  transition: all 0.1s ease;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .quick-menu-item:hover {
@@ -1914,7 +1893,7 @@ table.schedule-table tbody td,
   border: 1px solid #dbe5df;
   border-radius: 12px;
   padding: 12px 16px;
-  margin-top: 14px;
+  margin-top: 0;
   box-shadow: 0 2px 8px rgba(22, 53, 44, 0.03);
 }
 
@@ -1922,7 +1901,7 @@ table.schedule-table tbody td,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .unplaced-dock-title {
@@ -1932,13 +1911,13 @@ table.schedule-table tbody td,
 }
 
 .unplaced-dock-title strong {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #154236;
 }
 
 .unplaced-dock-title span {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #267c64;
   background: #edf6f2;
@@ -1948,7 +1927,7 @@ table.schedule-table tbody td,
 }
 
 .unplaced-dock-hint {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #607b71;
   font-weight: 500;
 }
@@ -1963,13 +1942,13 @@ table.schedule-table tbody td,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   background: #f9fbf9;
   border: 1px solid #d5e2da;
   border-left: 3.5px solid var(--subject-color, #24635e);
   border-radius: 8px;
   cursor: grab;
-  transition: all 0.15s ease;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
 }
 
@@ -2009,14 +1988,14 @@ table.schedule-table tbody td,
 }
 
 .unplaced-card-sub {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #163e32;
   line-height: 1.2;
 }
 
 .unplaced-card-tch {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: #557267;
   display: flex;
   align-items: center;
@@ -2024,7 +2003,7 @@ table.schedule-table tbody td,
 }
 
 .unplaced-card-badge {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 6px;
@@ -2039,12 +2018,12 @@ table.schedule-table tbody td,
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background: #f0fdf4;
   border: 1px solid #bbf7d0;
   border-radius: 8px;
   color: #166534;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -2059,8 +2038,12 @@ table.schedule-table tbody td,
   border: 0.75px solid #D3DFD9;
   color: #0B2923;
   padding: 20px 24px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   box-shadow: var(--s5-shadow-card, 0 2px 8px rgba(11, 41, 35, 0.04)), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.s5-screen-stack > .master-prestige-hero {
+  margin-bottom: 0;
 }
 
 .master-prestige-hero::before {
@@ -2100,7 +2083,7 @@ table.schedule-table tbody td,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2119,7 +2102,7 @@ table.schedule-table tbody td,
 
 .master-hero-title {
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #0B2923;
@@ -2129,7 +2112,7 @@ table.schedule-table tbody td,
 }
 
 .master-hero-desc {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: #526861;
   margin: 0 0 12px 0;
   line-height: 1.5;
@@ -2139,7 +2122,7 @@ table.schedule-table tbody td,
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
   color: #526861;
   flex-wrap: wrap;
 }
@@ -2160,7 +2143,7 @@ table.schedule-table tbody td,
 .master-hero-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   margin-left: auto;
 }
@@ -2173,14 +2156,14 @@ table.schedule-table tbody td,
   min-height: 38px;
   background: linear-gradient(135deg, #164D42 0%, #0E362D 100%);
   color: #ffffff;
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 600;
   padding: 0 16px;
   border-radius: 10px;
   border: 1px solid rgba(203, 216, 209, 0.34);
   box-shadow: 0 2px 6px rgba(11, 41, 35, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .master-hero-primary-btn:hover {
@@ -2189,7 +2172,7 @@ table.schedule-table tbody td,
 }
 
 .hero-kbd-badge {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   font-family: var(--font-mono);
   background: rgba(255, 255, 255, 0.16);
@@ -2203,18 +2186,18 @@ table.schedule-table tbody td,
 .master-hero-secondary-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 38px;
   min-height: 38px;
   background: #ffffff;
   color: #163830;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  padding: 0 15px;
+  padding: 0 16px;
   border-radius: 10px;
   border: 1px solid #C9D7D0;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .master-hero-secondary-btn:hover {
@@ -2228,7 +2211,7 @@ table.schedule-table tbody td,
 .master-prestige-metric-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
-  gap: 14px;
+  gap: 16px;
   margin-bottom: 20px;
 }
 
@@ -2236,12 +2219,12 @@ table.schedule-table tbody td,
   background: #ffffff;
   border: 1px solid #dce8e1;
   border-radius: 14px;
-  padding: 16px 18px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   box-shadow: 0 2px 8px rgba(18, 50, 42, 0.03), 0 1px 2px rgba(18, 50, 42, 0.02);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   overflow: hidden;
 }
@@ -2293,13 +2276,13 @@ table.schedule-table tbody td,
 }
 
 .prestige-card-tag {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #496d60;
   background: #f1f6f3;
   border: 1px solid #dae7df;
   border-radius: 6px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2310,7 +2293,7 @@ table.schedule-table tbody td,
 }
 
 .prestige-val {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   color: #0e2e26;
   font-variant-numeric: tabular-nums;
@@ -2319,24 +2302,24 @@ table.schedule-table tbody td,
 }
 
 .prestige-subval {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #6d887f;
   font-variant-numeric: tabular-nums;
 }
 
 .prestige-card-lbl {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #1c453a;
-  margin-top: -3px;
+  margin-top: -2px;
 }
 
 .prestige-card-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #5c7b70;
   padding-top: 8px;
   border-top: 1px solid #edf4ef;
@@ -2371,11 +2354,11 @@ table.schedule-table tbody td,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 14px 16px;
   width: 100%;
   flex-wrap: wrap;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #edf4ef;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #E2EAE5;
   margin-bottom: 16px;
 }
 
@@ -2414,7 +2397,7 @@ table.schedule-table tbody td,
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 600;
   font-family: var(--font-mono);
   color: #6a867c;
@@ -2487,7 +2470,7 @@ table.schedule-table tbody td,
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   border: 1px solid rgba(255, 255, 255, 0.25);
@@ -2517,14 +2500,14 @@ table.schedule-table tbody td,
 }
 
 .teacher-name-text {
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 700;
   color: #0d2822;
   line-height: 1.25;
 }
 
 .teacher-nip-text {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   color: #617b73;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -2686,7 +2669,7 @@ table.schedule-table tbody td,
 }
 
 .subject-jewel-name {
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   font-weight: 700;
   color: #0e2b24;
 }
@@ -2696,12 +2679,12 @@ table.schedule-table tbody td,
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 
 .master-filter-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #627b72;
   text-transform: uppercase;
@@ -2713,28 +2696,30 @@ table.schedule-table tbody td,
   display: inline-flex;
   align-items: center;
   height: 32px;
-  background: #f3f7f5;
-  border: 1px solid #dce6e1;
-  color: #415e54;
+  background: #f5f8f6;
+  border: 1px solid #d8e2dc;
+  color: #435e54;
   font-size: 0.8125rem;
   font-weight: 600;
-  padding: 0 1em;
+  padding: 0 13px;
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .master-filter-chip:hover {
-  background: #e9f2ee;
-  color: #173d32;
-  border-color: #bcd2c6;
+  background: #ebf3ee;
+  color: #0b2923;
+  border-color: #b7ccc1;
 }
 
 .master-filter-chip.active {
-  background: #124037;
-  color: #ffffff;
-  border-color: #124037;
-  box-shadow: 0 2px 6px rgba(18, 64, 55, 0.22);
+  background: #e5f1ec;
+  color: #0b2923;
+  border-color: rgba(18, 64, 55, 0.34);
+  box-shadow:
+    0 1px 2px rgba(11, 41, 35, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 /* Bespoke Madrasah Empty State */
@@ -2789,7 +2774,7 @@ table.schedule-table tbody td,
   border: 1px solid rgba(203, 216, 209, 0.34);
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(11, 41, 35, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .master-empty-reset-btn:hover {
@@ -2831,7 +2816,7 @@ table.schedule-table tbody td,
   flex: 1;
   min-height: 160px;
   overflow: auto;
-  padding: 6px;
+  padding: 8px;
   background: #fbfdfc;
 }
 
@@ -2855,7 +2840,7 @@ table.schedule-table tbody td,
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   background: #f4f8f5;
   border-top: 1px solid #d3e0d9;
   flex-shrink: 0;
@@ -2872,7 +2857,7 @@ table.schedule-table tbody td,
 
 .scv-popover-note {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.45;
   color: #536e65;
 }
@@ -2883,7 +2868,7 @@ table.schedule-table tbody td,
 }
 
 .master-class-weekly-table.is-single-mode .master-slot-subject {
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 
 .master-class-weekly-table.is-single-mode .master-empty-slot {
@@ -2892,5 +2877,39 @@ table.schedule-table tbody td,
 
 .master-class-weekly-table.is-single-mode .master-non-kbm-slot {
   height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-with-icon select,
+  .interactive-status-badge,
+  .schedule-export-menu-dropdown,
+  .export-dropdown-item,
+  .view-options-popover,
+  .master-filter-select,
+  .matrix-zoom-btn,
+  .editor-shortcut-btn,
+  .master-slot-btn,
+  .master-empty-slot,
+  .master-empty-slot span,
+  .schedule-cell,
+  .schedule-cell.is-empty .empty-cell-hint,
+  .info-notice-trigger,
+  .info-notice-popover,
+  .density-btn,
+  .drag-hud-overlay,
+  .quick-cell-trigger,
+  .quick-cell-popover,
+  .quick-menu-item,
+  .unplaced-card,
+  .madrasah-avatar-container,
+  .master-hero-primary-btn,
+  .master-hero-secondary-btn,
+  .prestige-metric-card,
+  .prestige-spark-fill,
+  .workload-gauge-fill,
+  .master-empty-reset-btn {
+    animation: none;
+    transition: none;
+  }
 }
 }

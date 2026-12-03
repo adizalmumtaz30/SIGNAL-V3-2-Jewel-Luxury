@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   ArchiveRestore,
   ArrowLeft,
@@ -22,6 +23,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { Button, Modal, TelemetrySpecPill, ViewCounterCapsule } from '../ScreenPrimitives';
+import { copyTextSafe, useTransientConfirm } from '../KpiMotion';
 import type { AppState } from '../../domain/types';
 import type {
   DocumentAttachmentMeta,
@@ -65,6 +68,10 @@ import { getEffectivePaperDimensionsMm } from '../../domain/persuratan/studio/co
 import type { KopIdentityOverrideInput, KopRenderMode } from '../../domain/kopIdentity';
 import { LivePreviewViewport } from '../LivePreviewViewport';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
+import {
+  JewelSegmentedBar,
+  JewelSegmentedControl,
+} from '../ui/JewelSegmentedControl';
 import './DocumentArchiveDetail.css';
 
 export interface DocumentArchiveDetailProps {
@@ -158,7 +165,7 @@ function renderStaticNodes(nodes: TipTapJSONNode[] | undefined) {
           style={{
             borderTop: '1px dashed #8da89e',
             textAlign: 'center',
-            fontSize: '11.5px',
+            fontSize: '12px',
             color: '#526861',
             margin: '10px 0',
             paddingTop: '4px',
@@ -305,7 +312,10 @@ export function DocumentArchiveDetail({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
   const [revisionReason, setRevisionReason] = useState('');
+  const [deleteDraftModalOpen, setDeleteDraftModalOpen] = useState(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
+  const { confirmed: numberCopied, trigger: triggerNumberCopied } = useTransientConfirm(1500);
+  const { confirmed: pdfDownloaded, trigger: triggerPdfDownloaded } = useTransientConfirm(1500);
   const [dispositionDraft, setDispositionDraft] = useState('');
   const [dispositionStatus, setDispositionStatus] = useState<'RECEIVED' | 'IN_REVIEW'>('RECEIVED');
   const [rasterPreview, setRasterPreview] = useState<{
@@ -330,6 +340,17 @@ export function DocumentArchiveDetail({
       setTimeout(() => revisionInputRef.current?.focus(), 0);
     }
   }, [revisionModalOpen]);
+
+  useEffect(() => {
+    if (!deleteDraftModalOpen || isBusy) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDeleteDraftModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deleteDraftModalOpen, isBusy]);
 
   const doc: DocumentRecord | null = useMemo(
     () => (state.documents ?? []).find((d) => d.id === documentId) ?? null,
@@ -381,7 +402,7 @@ export function DocumentArchiveDetail({
         <div className="s06-card">
           <h2>Dokumen tidak ditemukan</h2>
           <p style={{ margin: 0, fontSize: '13px', color: '#4b635d' }}>
-            Rekaman dokumen tidak tersedia di arsip lokal saat ini.
+            Rekaman dokumen tidak tersedia di database workspace saat ini.
           </p>
           <div>
             <button type="button" className="s02-btn-primary" onClick={onBackToCenter}>
@@ -448,6 +469,7 @@ export function DocumentArchiveDetail({
       const resolved = await resolveFinalPdfBytes();
       if (!resolved) return;
       triggerPdfBytesDownload(resolved.bytes, resolved.fileName);
+      triggerPdfDownloaded();
       onNotify?.(
         resolved.fromCache
           ? `PDF final "${resolved.fileName}" diunduh dari arsip terverifikasi.`
@@ -643,22 +665,58 @@ export function DocumentArchiveDetail({
               <span className="s02-code-tag s5-tnum">v{activeVersion.versionNumber}</span>
             )}
           </div>
-          <div className="s06-subline s5-tnum">
-            <span>
-              Nomor: <strong>{doc.documentNumber ?? 'Belum Bernomor'}</strong>
-            </span>
+          <div className="s06-subline s5-telemetry-pills s5-tnum">
+            <TelemetrySpecPill tone={doc.documentNumber ? 'emerald' : 'neutral'} showDot={Boolean(doc.documentNumber)}>
+              <span className="s06-number-inline">
+                Nomor: <strong>{doc.documentNumber ?? 'Belum Bernomor'}</strong>
+                {doc.documentNumber && (
+                  <button
+                    type="button"
+                    className={`s06-copy-number-btn ${numberCopied ? 'is-copied' : ''}`}
+                    aria-label={numberCopied ? 'Nomor surat tersalin' : `Salin nomor surat ${doc.documentNumber}`}
+                    aria-live="polite"
+                    title="Salin nomor surat resmi"
+                    onClick={() => {
+                      if (!doc.documentNumber) return;
+                      void copyTextSafe(doc.documentNumber).then((ok) => {
+                        if (ok) triggerNumberCopied();
+                      });
+                    }}
+                  >
+                    {numberCopied ? (
+                      <span>✓ Tersalin</span>
+                    ) : (
+                      <>
+                        <Copy size={12} strokeWidth={1.5} aria-hidden="true" />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </span>
+            </TelemetrySpecPill>
             {doc.direction === 'INCOMING' && doc.incomingAgendaNumber && (
-              <span>· Agenda: {doc.incomingAgendaNumber}</span>
+              <TelemetrySpecPill tone="neutral">
+                Agenda: {doc.incomingAgendaNumber}
+              </TelemetrySpecPill>
             )}
-            <span>· {DOCUMENT_KIND_LABELS[doc.documentType]}</span>
-            <span>· Tanggal: {formatIndonesianDate(doc.documentDate)}</span>
-            {doc.archivedAt && <span>· Diarsipkan: {doc.archivedAt.slice(0, 10)}</span>}
+            <TelemetrySpecPill tone="neutral">
+              {DOCUMENT_KIND_LABELS[doc.documentType]}
+            </TelemetrySpecPill>
+            <TelemetrySpecPill tone="neutral">
+              Tanggal: {formatIndonesianDate(doc.documentDate)}
+            </TelemetrySpecPill>
+            {doc.archivedAt && (
+              <TelemetrySpecPill tone="emerald">
+                Diarsipkan: {doc.archivedAt.slice(0, 10)}
+              </TelemetrySpecPill>
+            )}
           </div>
         </div>
 
         <div className="s06-topbar-actions">
           <button type="button" className="s06-ghost-back" onClick={onBackToCenter}>
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>Arsip</span>
           </button>
 
@@ -669,7 +727,7 @@ export function DocumentArchiveDetail({
               disabled={isBusy}
               onClick={() => void handleArchiveToggle()}
             >
-              <Archive size={14} aria-hidden="true" />
+              <Archive size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Arsipkan</span>
             </button>
           )}
@@ -681,7 +739,7 @@ export function DocumentArchiveDetail({
               disabled={isBusy}
               onClick={() => void handleArchiveToggle()}
             >
-              <ArchiveRestore size={14} aria-hidden="true" />
+              <ArchiveRestore size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Pulihkan dari Arsip</span>
             </button>
           )}
@@ -692,7 +750,7 @@ export function DocumentArchiveDetail({
               className="s02-btn-primary"
               onClick={() => onOpenStudio(linkedDraft.id)}
             >
-              <FileEdit size={14} aria-hidden="true" />
+              <FileEdit size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Lanjutkan Naskah</span>
             </button>
           )}
@@ -708,17 +766,24 @@ export function DocumentArchiveDetail({
                 data-tooltip="Cetak langsung PDF resmi"
                 data-tooltip-pos="bottom"
               >
-                <Printer size={16} strokeWidth={1.75} aria-hidden="true" />
+                <Printer size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span className="sr-only">Cetak</span>
               </button>
               <button
                 type="button"
-                className="s02-btn-primary"
+                className={`s02-btn-primary ${pdfDownloaded ? 'is-export-done' : ''}`}
                 disabled={isBusy}
+                aria-live="polite"
                 onClick={() => void handleDownloadFinalPdf()}
               >
-                <Download size={14} aria-hidden="true" />
-                <span>Unduh PDF Final</span>
+                {pdfDownloaded ? (
+                  <span>✓ Selesai</span>
+                ) : (
+                  <>
+                    <Download size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Unduh PDF Final</span>
+                  </>
+                )}
               </button>
             </>
           )}
@@ -733,7 +798,7 @@ export function DocumentArchiveDetail({
                 aria-label="Tindakan lainnya"
                 onClick={() => setOverflowMenuOpen((prev) => !prev)}
               >
-                <MoreHorizontal size={16} aria-hidden="true" />
+                <MoreHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
               <div
                 className="s06-overflow-menu"
@@ -815,67 +880,70 @@ export function DocumentArchiveDetail({
       </header>
 
       {/* Sub-tabs */}
-      <div className="s06-tabs-bar">
-        <div className="s06-tablist" role="tablist" aria-label="Bagian Detail Arsip">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'overview'}
-            className={`s06-tab ${activeTab === 'overview' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('overview')}
-          >
-            <FileText size={14} aria-hidden="true" />
-            <span>Pratinjau Dokumen</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'metadata'}
-            className={`s06-tab ${activeTab === 'metadata' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('metadata')}
-          >
-            <Database size={14} aria-hidden="true" />
-            <span>Info &amp; Sumber ({sourceSnapshots.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'attachments'}
-            className={`s06-tab ${activeTab === 'attachments' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('attachments')}
-          >
-            <Paperclip size={14} aria-hidden="true" />
-            <span>Lampiran ({attachments.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'versions'}
-            className={`s06-tab ${activeTab === 'versions' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('versions')}
-          >
-            <History size={14} aria-hidden="true" />
-            <span>Riwayat Versi ({versionChain?.versions.length ?? 0})</span>
-          </button>
-        </div>
+      <JewelSegmentedBar
+        className="s06-tabs-bar"
+        rightSlot={
+          <div className="s06-tabs-right">
+            <ViewCounterCapsule>
+              <span>{activeVersion ? `Versi v${activeVersion.versionNumber}` : 'Draft Aktif'}</span>
+              <span className="s5-counter-divider" aria-hidden="true" />
+              <span>{attachments.length} lampiran</span>
+            </ViewCounterCapsule>
 
-        {doc.status === 'DRAFT' && onOpenPreview && linkedDraft && (
-          <button
-            type="button"
-            className="s02-icon-btn"
-            onClick={() =>
-              onOpenPreview({
-                documentId: doc.id,
-                draftId: linkedDraft.id,
-                versionId: activeVersion?.id ?? null,
-              })
-            }
-          >
-            <CheckCircle2 size={13} aria-hidden="true" />
-            <span>Pratinjau &amp; Sahkan</span>
-          </button>
-        )}
-      </div>
+            {doc.status === 'DRAFT' && onOpenPreview && linkedDraft && (
+              <button
+                type="button"
+                className="s02-icon-btn"
+                onClick={() =>
+                  onOpenPreview({
+                    documentId: doc.id,
+                    draftId: linkedDraft.id,
+                    versionId: activeVersion?.id ?? null,
+                  })
+                }
+              >
+                <CheckCircle2 size={13} strokeWidth={1.5} aria-hidden="true" />
+                <span>Pratinjau &amp; Sahkan</span>
+              </button>
+            )}
+          </div>
+        }
+      >
+        <JewelSegmentedControl<S06TabId>
+          ariaLabel="Bagian Detail Arsip"
+          layoutId="s06ArchiveTabPill"
+          className="s06-tablist"
+          tabClassName="s06-tab"
+          activeClassName="is-active"
+          activeId={activeTab}
+          onChange={setActiveTab}
+          items={[
+            {
+              id: 'overview',
+              label: 'Pratinjau Dokumen',
+              icon: <FileText size={15} strokeWidth={1.5} aria-hidden="true" />,
+            },
+            {
+              id: 'metadata',
+              label: 'Info & Sumber',
+              icon: <Database size={15} strokeWidth={1.5} aria-hidden="true" />,
+              count: sourceSnapshots.length,
+            },
+            {
+              id: 'attachments',
+              label: 'Lampiran',
+              icon: <Paperclip size={15} strokeWidth={1.5} aria-hidden="true" />,
+              count: attachments.length,
+            },
+            {
+              id: 'versions',
+              label: 'Riwayat Versi',
+              icon: <History size={15} strokeWidth={1.5} aria-hidden="true" />,
+              count: versionChain?.versions.length ?? 0,
+            },
+          ]}
+        />
+      </JewelSegmentedBar>
 
       {/* Main Content + Rail */}
       <div className="s06-grid">
@@ -1129,13 +1197,13 @@ export function DocumentArchiveDetail({
                 </div>
                 <div className="s06-meta-item">
                   <dt>Nomor Surat Resmi</dt>
-                  <dd>{doc.documentNumber ?? 'Belum Bernomor'}</dd>
+                  <dd className="s5-tnum">{doc.documentNumber ?? 'Belum Bernomor'}</dd>
                 </div>
                 {doc.direction === 'INCOMING' && (
                   <>
                     <div className="s06-meta-item">
                       <dt>Nomor Agenda Masuk</dt>
-                      <dd>{doc.incomingAgendaNumber ?? '—'}</dd>
+                      <dd className="s5-tnum">{doc.incomingAgendaNumber ?? '—'}</dd>
                     </div>
                     <div className="s06-meta-item">
                       <dt>Tanggal Diterima</dt>
@@ -1171,7 +1239,7 @@ export function DocumentArchiveDetail({
                   <>
                     <div className="s06-meta-item is-wide">
                       <dt>Kode Verifikasi Digital</dt>
-                      <dd style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px' }}>
+                      <dd style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
                         {activeVersion.pdfChecksum}
                       </dd>
                     </div>
@@ -1230,7 +1298,7 @@ export function DocumentArchiveDetail({
                   <strong style={{ fontSize: '13px', color: '#0b2923' }}>
                     Tambahkan Lampiran Resmi (PDF, PNG, JPG, WEBP, DOCX · maks. 10 MB)
                   </strong>
-                  <small style={{ fontSize: '11.5px', color: '#4c635d' }}>
+                  <small style={{ fontSize: '12px', color: '#4c635d' }}>
                     Format berkas dan keaslian isi diperiksa otomatis demi keamanan arsip madrasah.
                   </small>
                 </div>
@@ -1374,7 +1442,7 @@ export function DocumentArchiveDetail({
                         }}
                       >
                         <div className="s06-attachment-info">
-                          <strong>
+                          <strong className="s5-tnum">
                             Versi {ver.versionNumber} · {ver.documentNumber} ({ver.status})
                           </strong>
                           <small className="s5-tnum">
@@ -1410,7 +1478,7 @@ export function DocumentArchiveDetail({
           </h2>
 
           <div className="s06-protection-box">
-            <ShieldCheck size={17} style={{ color: '#124037', flexShrink: 0, marginTop: '2px' }} />
+            <ShieldCheck size={17} aria-hidden="true" style={{ color: '#124037', flexShrink: 0, marginTop: '2px' }} />
             <div>
               {deleteCheck.allowed ? (
                 <>
@@ -1448,12 +1516,8 @@ export function DocumentArchiveDetail({
             <button
               type="button"
               className="s01-btn-danger-outline s06-btn-danger-lock"
-              onClick={() =>
-                void onDeleteDraft({
-                  draftId: doc.intakeDraftId ?? null,
-                  documentId: doc.id,
-                })
-              }
+              disabled={isBusy}
+              onClick={() => setDeleteDraftModalOpen(true)}
             >
               <Trash2 size={14} aria-hidden="true" />
               <span>Hapus Draft Belum Bernomor</span>
@@ -1499,7 +1563,7 @@ export function DocumentArchiveDetail({
                 aria-label="Tutup modal revisi"
                 onClick={() => setRevisionModalOpen(false)}
               >
-                <X size={16} />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
             <div className="s01-modal-body">
@@ -1541,6 +1605,70 @@ export function DocumentArchiveDetail({
             </div>
           </div>
         </div>
+      )}
+
+      {deleteDraftModalOpen && deleteCheck.allowed && onDeleteDraft && (
+        <Modal
+          title="Konfirmasi Hapus Draft Belum Bernomor"
+          subtitle="Draft surat yang belum memiliki nomor resmi akan dihapus permanen."
+          icon={AlertTriangle}
+          onClose={() => {
+            if (!isBusy) setDeleteDraftModalOpen(false);
+          }}
+        >
+          <div className="s5-bulk-confirm-body">
+            <div className="s5-bulk-confirm-callout is-danger" role="alert">
+              <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </div>
+              <div className="s5-bulk-confirm-callout-copy">
+                <strong>Hapus draft &ldquo;{doc.title}&rdquo; secara permanen?</strong>
+                <p>
+                  Isi konsep surat dan data draft terkait belum diterbitkan sehingga tidak dapat dipulihkan setelah dihapus.
+                </p>
+              </div>
+            </div>
+
+            <div className="s5-bulk-confirm-preview">
+              <span className="s5-bulk-confirm-preview-title">Ringkasan Draft yang Akan Dihapus</span>
+              <div className="s5-bulk-confirm-chips">
+                <span className="s5-bulk-confirm-chip">
+                  <span>{doc.title}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{DOCUMENT_KIND_LABELS[doc.documentType]}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{DOCUMENT_STATUS_LABELS[doc.status]}</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <Button
+                variant="quiet"
+                disabled={isBusy}
+                onClick={() => setDeleteDraftModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                icon={Trash2}
+                disabled={isBusy}
+                onClick={() => {
+                  setDeleteDraftModalOpen(false);
+                  void onDeleteDraft({
+                    draftId: doc.intakeDraftId ?? null,
+                    documentId: doc.id,
+                  });
+                }}
+              >
+                Ya, Hapus Draft
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );

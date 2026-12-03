@@ -32,13 +32,6 @@ const HOVER_SPRING = {
   mass: 0.7,
 };
 
-const POPOVER_SPRING = {
-  type: 'spring' as const,
-  stiffness: 500,
-  damping: 32,
-  mass: 0.65,
-};
-
 /**
  * Subtle Framer Motion wrapper for dashboard KPI stat cards.
  * Animates compositor-only properties (opacity + transform) + shadow elevation
@@ -96,19 +89,18 @@ export function KpiMotionCard({
     initial: { opacity: 0, y: 10 },
     animate: { opacity: 1, y: 0 },
     transition: {
-      duration: 0.32,
-      delay: Math.min(index, 6) * 0.045,
-      ease: EASE_OUT_EXPO,
+      duration: 0.22,
+      delay: Math.min(index, 6) * 0.03,
+      ease: MICRO_EASE,
     },
     whileHover: {
       y: -2,
-      boxShadow: '0 12px 24px rgba(17, 24, 39, 0.14)',
       transition: HOVER_SPRING,
     },
     whileTap: {
-      scale: 0.988,
-      y: -1,
-      transition: { duration: 0.1 },
+      scale: 0.98,
+      y: 0,
+      transition: { duration: 0.15, ease: MICRO_EASE },
     },
   };
 
@@ -230,9 +222,16 @@ export function MotionPageTransition({
         key={screenKey}
         className="s5-screen-stack"
         initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -5 }}
-        transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          transition: { duration: 0.2, ease: MICRO_EASE },
+        }}
+        exit={{
+          opacity: 0,
+          y: -5,
+          transition: { duration: 0.15, ease: MICRO_EASE_OUT },
+        }}
       >
         {children}
       </motion.div>
@@ -271,9 +270,9 @@ export function MotionStaggerItem({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.28,
-        delay: Math.min(index, 10) * 0.04,
-        ease: EASE_OUT_EXPO,
+        duration: 0.21,
+        delay: Math.min(index, 6) * 0.03,
+        ease: MICRO_EASE,
       }}
     >
       {children}
@@ -288,27 +287,61 @@ export function MotionPopover({
   isOpen,
   className,
   children,
+  floatingRef,
+  floatingStyle,
+  role,
+  ariaLabel,
+  id,
 }: {
   isOpen: boolean;
   className?: string;
   children: ReactNode;
+  floatingRef?: (node: HTMLElement | null) => void;
+  floatingStyle?: CSSProperties;
+  role?: string;
+  ariaLabel?: string;
+  id?: string;
 }) {
   const shouldReduceMotion = useReducedMotion();
 
   if (shouldReduceMotion) {
-    return isOpen ? <div className={className}>{children}</div> : null;
+    return isOpen ? (
+      <div
+        id={id}
+        ref={floatingRef}
+        className={className}
+        style={floatingStyle}
+        role={role}
+        aria-label={ariaLabel}
+      >
+        {children}
+      </div>
+    ) : null;
   }
 
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          id={id}
+          ref={floatingRef}
           className={className}
-          style={{ transformOrigin: 'top right' }}
+          role={role}
+          aria-label={ariaLabel}
+          style={{ transformOrigin: 'top right', ...floatingStyle }}
           initial={{ opacity: 0, y: -6, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -4, scale: 0.97 }}
-          transition={POPOVER_SPRING}
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            transition: SPRING_CONTROL,
+          }}
+          exit={{
+            opacity: 0,
+            y: -4,
+            scale: 0.97,
+            transition: { duration: 0.14, ease: MICRO_EASE_OUT },
+          }}
         >
           {children}
         </motion.div>
@@ -318,8 +351,15 @@ export function MotionPopover({
 }
 
 export const MICRO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+export const MICRO_EASE_OUT: [number, number, number, number] = [0.4, 0, 1, 1];
 export const MICRO_DURATION_IN = 0.21;
-export const MICRO_DURATION_OUT = 0.18;
+export const MICRO_DURATION_OUT = 0.16;
+export const SPRING_CONTROL = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 34,
+  mass: 0.85,
+};
 
 /**
  * Transient 1.5s confirmation state helper (e.g. "✓ Tersalin" / "✓ Selesai")
@@ -404,6 +444,8 @@ export function MotionModalDialog({
   isOpen,
   children,
   onBackdropMouseDown,
+  onKeyDown,
+  onClose,
   panelClassName = 'modal-panel',
   panelStyle,
   scrimClassName = 'modal-scrim',
@@ -413,6 +455,8 @@ export function MotionModalDialog({
   isOpen?: boolean;
   children: ReactNode;
   onBackdropMouseDown?: MouseEventHandler<HTMLDivElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  onClose?: () => void;
   panelClassName?: string;
   panelStyle?: CSSProperties;
   scrimClassName?: string;
@@ -421,12 +465,47 @@ export function MotionModalDialog({
 }) {
   const shouldReduceMotion = useReducedMotion();
   const visible = isOpen === undefined ? true : isOpen;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (visible) {
+      prevFocusRef.current =
+        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+      const timerId = window.setTimeout(() => {
+        const panel = panelRef.current;
+        if (panel && typeof document !== 'undefined' && !panel.contains(document.activeElement)) {
+          panel.focus();
+        }
+      }, 20);
+      return () => window.clearTimeout(timerId);
+    } else if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
+      prevFocusRef.current.focus();
+      prevFocusRef.current = null;
+    }
+  }, [visible]);
+
+  const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (e) => {
+    if (e.key === 'Escape' && onClose) {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    onKeyDown?.(e);
+  };
 
   if (shouldReduceMotion) {
     if (!visible) return null;
     return (
-      <div className={scrimClassName} role="presentation" onMouseDown={onBackdropMouseDown}>
+      <div
+        className={scrimClassName}
+        role="presentation"
+        onMouseDown={onBackdropMouseDown}
+        onKeyDown={handleKeyDown}
+      >
         <div
+          ref={panelRef}
+          tabIndex={-1}
           className={panelClassName}
           style={panelStyle}
           role="dialog"
@@ -446,12 +525,20 @@ export function MotionModalDialog({
       className={scrimClassName}
       role="presentation"
       onMouseDown={onBackdropMouseDown}
+      onKeyDown={handleKeyDown}
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: MICRO_DURATION_OUT, ease: MICRO_EASE }}
+      animate={{
+        opacity: 1,
+        transition: { duration: MICRO_DURATION_IN, ease: MICRO_EASE },
+      }}
+      exit={{
+        opacity: 0,
+        transition: { duration: MICRO_DURATION_OUT, ease: MICRO_EASE_OUT },
+      }}
     >
       <motion.div
+        ref={panelRef}
+        tabIndex={-1}
         className={panelClassName}
         style={panelStyle}
         role="dialog"
@@ -459,9 +546,18 @@ export function MotionModalDialog({
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         initial={{ opacity: 0, y: 10, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 6, scale: 0.975 }}
-        transition={{ duration: MICRO_DURATION_IN, ease: MICRO_EASE }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          transition: { duration: MICRO_DURATION_IN, ease: MICRO_EASE },
+        }}
+        exit={{
+          opacity: 0,
+          y: 6,
+          scale: 0.975,
+          transition: { duration: MICRO_DURATION_OUT, ease: MICRO_EASE_OUT },
+        }}
       >
         {children}
       </motion.div>
@@ -476,7 +572,8 @@ export function MotionModalDialog({
 }
 
 /**
- * Crisp 220ms enter / 190ms exit slide-over drawer with GPU slide & scrim fade.
+ * Crisp 220ms enter / 190ms exit slide-over drawer with GPU slide, scrim fade,
+ * unified Escape close handling, and focus capture/restore.
  */
 export function MotionSlideDrawer({
   isOpen,
@@ -484,6 +581,7 @@ export function MotionSlideDrawer({
   onBackdropMouseDown,
   onBackdropClick,
   onKeyDown,
+  onClose,
   scrimClassName = 's5-drawer-overlay',
   panelClassName = 's5-drawer-panel',
   panelStyle,
@@ -496,6 +594,7 @@ export function MotionSlideDrawer({
   onBackdropMouseDown?: MouseEventHandler<HTMLDivElement>;
   onBackdropClick?: MouseEventHandler<HTMLDivElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  onClose?: () => void;
   scrimClassName?: string;
   panelClassName?: string;
   panelStyle?: CSSProperties;
@@ -504,6 +603,46 @@ export function MotionSlideDrawer({
   ariaLabelledBy?: string;
 }) {
   const shouldReduceMotion = useReducedMotion();
+  const internalPanelRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+
+  const assignPanelRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      internalPanelRef.current = node;
+      if (panelRef) {
+        (panelRef as { current: HTMLDivElement | null }).current = node;
+      }
+    },
+    [panelRef]
+  );
+
+  useEffect(() => {
+    if (isOpen) {
+      prevFocusRef.current =
+        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+      const timerId = window.setTimeout(() => {
+        const panel = internalPanelRef.current;
+        if (panel && typeof document !== 'undefined' && !panel.contains(document.activeElement)) {
+          panel.focus();
+        }
+      }, 20);
+      return () => window.clearTimeout(timerId);
+    } else if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
+      prevFocusRef.current.focus();
+      prevFocusRef.current = null;
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !onClose || typeof window === 'undefined') return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
 
   if (shouldReduceMotion) {
     if (!isOpen) return null;
@@ -516,7 +655,7 @@ export function MotionSlideDrawer({
         onKeyDown={onKeyDown}
       >
         <div
-          ref={panelRef}
+          ref={assignPanelRef}
           tabIndex={-1}
           className={panelClassName}
           style={panelStyle}
@@ -543,12 +682,17 @@ export function MotionSlideDrawer({
           onClick={onBackdropClick}
           onKeyDown={onKeyDown}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.19, ease: MICRO_EASE }}
+          animate={{
+            opacity: 1,
+            transition: { duration: 0.2, ease: MICRO_EASE },
+          }}
+          exit={{
+            opacity: 0,
+            transition: { duration: 0.16, ease: MICRO_EASE_OUT },
+          }}
         >
           <motion.div
-            ref={panelRef}
+            ref={assignPanelRef}
             tabIndex={-1}
             className={panelClassName}
             style={panelStyle}
@@ -558,9 +702,16 @@ export function MotionSlideDrawer({
             aria-labelledby={ariaLabelledBy}
             onClick={(e) => e.stopPropagation()}
             initial={{ x: '100%', opacity: 0.96 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: '100%', opacity: 0.96 }}
-            transition={{ duration: 0.22, ease: MICRO_EASE }}
+            animate={{
+              x: 0,
+              opacity: 1,
+              transition: SPRING_CONTROL,
+            }}
+            exit={{
+              x: '100%',
+              opacity: 0.96,
+              transition: { duration: 0.17, ease: MICRO_EASE_OUT },
+            }}
           >
             {children}
           </motion.div>

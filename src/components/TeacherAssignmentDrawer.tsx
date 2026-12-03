@@ -13,6 +13,7 @@ import {
   Save,
   ShieldCheck,
   X,
+  ArrowRight,
 } from 'lucide-react';
 import type {
   AppState,
@@ -31,6 +32,7 @@ import {
   upsertTeacherAssignmentInState,
 } from '../domain/persuratan/assignments/teacherIntegration';
 import { MadrasahTeacherAvatar } from './MadrasahTeacherAvatar';
+import { MotionSlideDrawer } from './KpiMotion';
 
 export interface TeacherAssignmentDrawerProps {
   isOpen: boolean;
@@ -95,20 +97,11 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
     setFormError(null);
   }, [teacher?.id, isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const subjectById = useMemo(() => new Map(state.subjects.map((s) => [s.id, s])), [state.subjects]);
 
-  if (!isOpen || !teacher || !profile) return null;
-
-  const subjectById = new Map(state.subjects.map((s) => [s.id, s]));
+  if (!teacher || !profile) {
+    return <MotionSlideDrawer isOpen={false}>{null}</MotionSlideDrawer>;
+  }
 
   const openNewAssignmentForm = () => {
     setEditingId(undefined);
@@ -235,19 +228,13 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
   };
 
   return (
-    <div
-      className="s5-drawer-overlay"
-      role="presentation"
-      onClick={onClose}
+    <MotionSlideDrawer
+      isOpen={isOpen}
+      onClose={onClose}
+      onBackdropClick={onClose}
+      ariaLabelledBy="teacher-assignment-drawer-title"
+      panelStyle={{ width: 'min(540px, 100%)' }}
     >
-      <div
-        className="s5-drawer-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="teacher-assignment-drawer-title"
-        style={{ width: 'min(540px, 100%)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="s5-drawer-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <MadrasahTeacherAvatar
@@ -269,7 +256,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
               >
                 {teacher.name}
               </h2>
-              <small style={{ fontSize: '11.5px', color: '#536D65', display: 'block' }}>
+              <small style={{ fontSize: '12px', color: '#536D65', display: 'block' }}>
                 {teacher.code} · {teacher.roleTitle || 'Guru Mapel'} ·{' '}
                 {teacher.isActive ? 'Aktif' : 'Nonaktif'}
               </small>
@@ -314,7 +301,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                 <span>Sumber Resmi SK Mengajar (Jadwal Terbit)</span>
               </div>
               {profile.officialVersion && (
-                <span className="s5-tnum" style={{ fontSize: '11px', fontWeight: 700, color: '#14532D' }}>
+                <span className="s5-tnum" style={{ fontSize: '12px', fontWeight: 700, color: '#14532D' }}>
                   v{profile.officialVersion.version.version} · {profile.officialVersion.metadata.fingerprint}
                 </span>
               )}
@@ -334,7 +321,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                         .join(', ')
                     : 'Belum ada alokasi pada versi terbit ini'}
                 </div>
-                <div className="s5-tnum" style={{ fontSize: '11px', color: '#4A665E' }}>
+                <div className="s5-tnum" style={{ fontSize: '12px', color: '#4A665E' }}>
                   Terbit: {formatVersionDateTime(profile.officialVersion.version.createdAt)}
                   {profile.hasUnpublishedDraft ? ' · Catatan: Draft jadwal baru belum diterbitkan tidak ikut SK.' : ''}
                 </div>
@@ -391,7 +378,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
               </button>
             </div>
             {!teacher.isActive && (
-              <small style={{ color: '#991B1B', fontSize: '11.5px' }}>
+              <small style={{ color: '#991B1B', fontSize: '12px' }}>
                 Guru berstatus nonaktif. Aktifkan kembali guru terlebih dahulu sebelum membuat penugasan baru.
               </small>
             )}
@@ -435,7 +422,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                   </div>
                 )}
                 <div style={{ display: 'grid', gap: '4px' }}>
-                  <label htmlFor="ta-title" style={{ fontSize: '11.5px', fontWeight: 700, color: '#27443D' }}>
+                  <label htmlFor="ta-title" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D' }}>
                     Nama Tugas / Jabatan *
                   </label>
                   <input
@@ -450,7 +437,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: '8px' }}>
                   <div>
-                    <label htmlFor="ta-type" style={{ fontSize: '11.5px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
+                    <label htmlFor="ta-type" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                       Jenis Penugasan
                     </label>
                     <select
@@ -467,7 +454,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="ta-jp" style={{ fontSize: '11.5px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
+                    <label htmlFor="ta-jp" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                       Ekuivalen JP
                     </label>
                     <input
@@ -484,7 +471,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <div>
-                    <label htmlFor="ta-start" style={{ fontSize: '11.5px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
+                    <label htmlFor="ta-start" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                       TMT / Mulai
                     </label>
                     <input
@@ -496,7 +483,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                     />
                   </div>
                   <div>
-                    <label htmlFor="ta-end" style={{ fontSize: '11.5px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
+                    <label htmlFor="ta-end" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                       Selesai (Opsional)
                     </label>
                     <input
@@ -509,7 +496,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="ta-desc" style={{ fontSize: '11.5px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
+                  <label htmlFor="ta-desc" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                     Uraian Tugas (Opsional)
                   </label>
                   <textarea
@@ -566,14 +553,14 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                           <strong style={{ fontSize: '12.5px', color: '#0B2923', display: 'block' }}>
                             {item.title}
                           </strong>
-                          <span style={{ fontSize: '11px', color: '#536D65' }}>
+                          <span style={{ fontSize: '12px', color: '#536D65' }}>
                             {ASSIGNMENT_TYPE_LABELS[item.assignmentType]} · Sumber: {item.sourceType}
                             {item.weeklyJP ? ` · ${item.weeklyJP} JP` : ''}
                           </span>
                         </div>
                         <span
                           style={{
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontWeight: 600,
                             padding: '2px 8px',
                             borderRadius: '6px',
@@ -587,7 +574,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                         </span>
                       </div>
 
-                      <div className="s5-tnum" style={{ fontSize: '11px', color: '#476159', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                      <div className="s5-tnum" style={{ fontSize: '12px', color: '#476159', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                           <Calendar size={11} aria-hidden="true" />
                           {item.isDateUnknown || !item.startDate
@@ -609,7 +596,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                           <button
                             type="button"
                             className="s02-btn-secondary"
-                            style={{ padding: '4px 9px', fontSize: '11px' }}
+                            style={{ padding: '4px 9px', fontSize: '12px' }}
                             onClick={() => openEditAssignmentForm(item)}
                           >
                             Ubah
@@ -618,7 +605,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                             <button
                               type="button"
                               className="s02-btn-secondary"
-                              style={{ padding: '4px 9px', fontSize: '11px' }}
+                              style={{ padding: '4px 9px', fontSize: '12px' }}
                               onClick={() => handleChangeAssignmentStatus(item.id, 'COMPLETED')}
                             >
                               Tandai Selesai
@@ -648,7 +635,8 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                               )
                             }
                           >
-                            <span>Buat Surat Tugas &rarr;</span>
+                            <span>Buat Surat Tugas</span>
+                            <ArrowRight size={12} aria-hidden="true" />
                           </button>
                         ) : null}
                       </div>
@@ -693,7 +681,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                       <strong style={{ display: 'block', fontSize: '12.5px', color: '#0B2923', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {doc.title}
                       </strong>
-                      <span className="s5-tnum" style={{ fontSize: '11px', color: '#536D65' }}>
+                      <span className="s5-tnum" style={{ fontSize: '12px', color: '#536D65' }}>
                         {doc.documentNumber || 'Belum bernomor (Draft)'} · {doc.status} · {doc.documentDate}
                       </span>
                     </div>
@@ -704,7 +692,6 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
             )}
           </section>
         </div>
-      </div>
-    </div>
+    </MotionSlideDrawer>
   );
 };

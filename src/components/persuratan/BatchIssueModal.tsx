@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FileStack, Search, Users, X } from 'lucide-react';
+import { CheckCircle2, FileStack, Users, X } from 'lucide-react';
+import { ExpandableSearchBar } from '../ExpandableSearchBar';
+import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import type { AppState } from '../../domain/types';
 import type { DocumentTemplate } from '../../domain/persuratan/templates/types';
 import type { IntakeFormValues } from '../../domain/persuratan/intake/types';
@@ -190,42 +192,40 @@ export function BatchIssueModal({
             </div>
 
             {/* Source Selector */}
-            <div className="bim-segment" role="tablist" aria-label="Sumber penerima surat massal">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sourceMode === 'teachers'}
-                className={`bim-seg-btn ${sourceMode === 'teachers' ? 'is-active' : ''}`}
-                onClick={() => setSourceMode('teachers')}
-              >
-                <Users size={14} aria-hidden="true" />
-                <span>Dari Daftar Guru ({selectedTeacherIds.length})</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sourceMode === 'manual'}
-                className={`bim-seg-btn ${sourceMode === 'manual' ? 'is-active' : ''}`}
-                onClick={() => setSourceMode('manual')}
-              >
-                <FileStack size={14} aria-hidden="true" />
-                <span>Tempel Daftar Nama (Siswa / Penerima)</span>
-              </button>
-            </div>
+            <JewelSegmentedControl<'teachers' | 'manual'>
+              ariaLabel="Sumber penerima surat massal"
+              layoutId="bimSourceModePill"
+              roleMode="radiogroup"
+              size="sm"
+              fullWidth
+              activeId={sourceMode}
+              onChange={setSourceMode}
+              items={[
+                {
+                  id: 'teachers',
+                  label: 'Dari Daftar Guru',
+                  icon: <Users size={14} aria-hidden="true" />,
+                  count: selectedTeacherIds.length,
+                },
+                {
+                  id: 'manual',
+                  label: 'Tempel Daftar Nama (Siswa / Penerima)',
+                  icon: <FileStack size={14} aria-hidden="true" />,
+                },
+              ]}
+            />
 
             {sourceMode === 'teachers' ? (
               <div className="bim-teacher-panel">
                 <div className="bim-teacher-bar">
-                  <div className="bim-search-wrap">
-                    <Search size={14} className="bim-search-icon" aria-hidden="true" />
-                    <input
-                      type="search"
-                      className="bim-input has-icon"
-                      placeholder="Cari nama guru..."
-                      value={teacherSearch}
-                      onChange={(e) => setTeacherSearch(e.target.value)}
-                    />
-                  </div>
+                  <ExpandableSearchBar
+                    size="sm"
+                    ariaLabel="Cari nama guru"
+                    placeholder="Cari nama guru…"
+                    value={teacherSearch}
+                    onChange={setTeacherSearch}
+                    fullWidthWhenExpanded
+                  />
                   <button
                     type="button"
                     className="bim-mini-btn"

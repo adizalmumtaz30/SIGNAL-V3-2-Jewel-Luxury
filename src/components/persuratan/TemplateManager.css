@@ -15,23 +15,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 20px 24px;
   flex-wrap: wrap;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #FFFFFF 0%, #F7FAF8 62%, #EEF4F1 100%);
-  border: 0.75px solid #D3DFD9;
+  padding: 22px 26px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8FBF9 58%, #EEF5F2 100%);
+  border: 1px solid #d2dfd8;
   border-radius: 16px;
-  box-shadow: var(--s5-shadow-resting, 0 2px 10px rgba(11, 41, 35, 0.04)), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 2px 12px rgba(11, 41, 35, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .s07-header::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 24px;
-  right: 24px;
+  left: 26px;
+  right: 26px;
   height: 1.5px;
-  background: linear-gradient(90deg, rgba(18, 64, 55, 0.55), rgba(168, 200, 186, 0.7), transparent);
+  background: linear-gradient(90deg, rgba(18, 64, 55, 0.58), rgba(168, 200, 186, 0.72), transparent);
+  pointer-events: none;
 }
 
 .s07-header-actions {
@@ -139,7 +142,10 @@
   border-radius: 12px;
   border: 1px solid #dbe5e0;
   background: #fcfdfb;
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .s07-row:hover {

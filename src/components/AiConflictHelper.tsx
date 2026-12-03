@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import {
   Sparkles,
   RefreshCw,
@@ -7,9 +8,14 @@ import {
   CheckCircle2,
   Clock,
   WifiOff,
+  HelpCircle,
+  X,
+  ShieldCheck,
+  ArrowRight,
 } from 'lucide-react';
 import type { ValidationIssue } from '../domain/types';
 import { formatValidationCategoryLabel } from '../domain/validationLabels';
+import { MotionPopover } from './KpiMotion';
 
 interface AiConflictHelperProps {
   issues: ValidationIssue[];
@@ -31,9 +37,44 @@ export function AiConflictHelper({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [customQuestion, setCustomQuestion] = useState('');
   const [lastAskedQuestion, setLastAskedQuestion] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideTriggerWrapRef = useRef<HTMLDivElement | null>(null);
+  const guidePopoverId = useId();
+  const guideFloating = useFloating({
+    open: guideOpen,
+    onOpenChange: setGuideOpen,
+    placement: 'bottom-end',
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(8), flip({ padding: 10 }), shift({ padding: 10 })],
+  });
   const [healthAvailable, setHealthAvailable] = useState<boolean | null>(
     initialHealthAvailable !== undefined ? initialHealthAvailable : null
   );
+
+  useEffect(() => {
+    if (!guideOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        guideTriggerWrapRef.current &&
+        !guideTriggerWrapRef.current.contains(target) &&
+        !guideFloating.refs.floating.current?.contains(target)
+      ) {
+        setGuideOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setGuideOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [guideOpen, guideFloating.refs.floating]);
 
   useEffect(() => {
     if (initialHealthAvailable !== undefined) {
@@ -118,141 +159,132 @@ export function AiConflictHelper({
   };
 
   return (
-    <div
-      className="ai-conflict-helper-box"
-      style={{
-        border: '1px solid #dbe6e0',
-        borderRadius: '14px',
-        background: 'linear-gradient(135deg, #f7faf9 0%, #fffdf8 100%)',
-        padding: compact ? '14px' : '18px',
-        marginTop: compact ? '14px' : 0,
-        boxShadow: '0 2px 8px rgba(36, 99, 94, 0.04)',
-      }}
-    >
+    <div className={`s5-ai-helper ${compact ? 'is-compact' : ''}`}>
       {/* Header with status badge */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '8px',
-          marginBottom: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
-              background: '#24635e',
-              color: '#f6f3eb',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <Sparkles size={16} />
+      <div className="s5-ai-helper-head">
+        <div className="s5-ai-helper-brand">
+          <div className="s5-ai-helper-icon">
+            <Sparkles size={16} aria-hidden="true" />
           </div>
           <div>
-            <h4
-              style={{
-                margin: 0,
-                fontSize: '13px',
-                fontWeight: 700,
-                color: '#173637',
-                letterSpacing: '-0.01em',
-              }}
-            >
+            <h4 className="s5-ai-helper-title">
               Asisten Analisis Konflik (Gemini)
             </h4>
-            <span style={{ fontSize: '11px', color: '#688279' }}>
+            <span className="s5-ai-helper-sub">
               Konsultasi pemecahan bentrok jadwal & saran alternatif
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className="s5-drawer-actions-row">
           {!geminiEnabledInSettings ? (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                background: '#f4f5f1',
-                color: '#526861',
-                border: '1px solid #dcded5',
-              }}
-            >
+            <span className="s5-ai-status-pill is-off">
               AI Standby (OFF)
             </span>
           ) : healthAvailable === null ? (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                background: '#f4f5f1',
-                color: '#526861',
-                border: '1px solid #dcded5',
-              }}
-            >
-              <Clock size={12} /> Memeriksa Server AI
+            <span className="s5-ai-status-pill is-checking">
+              <Clock size={12} aria-hidden="true" /> Memeriksa Server AI
             </span>
           ) : healthAvailable ? (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                background: '#e9f5ee',
-                color: '#1f6952',
-                border: '1px solid #b8e3cd',
-              }}
-            >
-              <CheckCircle2 size={12} /> AI Aktif
+            <span className="s5-ai-status-pill is-active">
+              <CheckCircle2 size={12} aria-hidden="true" /> AI Aktif
             </span>
           ) : (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                fontSize: '11px',
-                fontWeight: 600,
-                background: '#fdf5e9',
-                color: '#8a5314',
-                border: '1px solid #ebd1a7',
-              }}
-            >
-              <WifiOff size={12} /> Server AI Belum Terhubung
+            <span className="s5-ai-status-pill is-unavailable">
+              <WifiOff size={12} aria-hidden="true" /> Server AI Belum Terhubung
             </span>
           )}
+
+          <div ref={guideTriggerWrapRef} style={{ position: 'relative' }}>
+            <button
+              ref={guideFloating.refs.setReference}
+              type="button"
+              className={`s5-rule-info-btn ${guideOpen ? 'is-active' : ''}`}
+              aria-haspopup="dialog"
+              aria-expanded={guideOpen}
+              aria-controls={guidePopoverId}
+              aria-label="Panduan cara kerja Asisten Analisis Konflik"
+              title="Panduan & batasan analisis AI"
+              onClick={() => setGuideOpen((prev) => !prev)}
+            >
+              <HelpCircle size={15} strokeWidth={1.6} aria-hidden="true" />
+            </button>
+            <MotionPopover
+              id={guidePopoverId}
+              isOpen={guideOpen}
+              floatingRef={guideFloating.refs.setFloating}
+              floatingStyle={{
+                ...guideFloating.floatingStyles,
+                zIndex: 450,
+                width: 'min(320px, calc(100vw - 24px))',
+                padding: '14px 16px',
+                borderRadius: '12px',
+                background: '#ffffff',
+                border: '1px solid #d0dcd5',
+                boxShadow: '0 14px 34px rgba(11, 41, 35, 0.16)',
+                transformOrigin: 'top right',
+              }}
+              role="dialog"
+              ariaLabel="Panduan Asisten Analisis Konflik"
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  marginBottom: '8px',
+                }}
+              >
+                <strong style={{ fontSize: '0.78125rem', color: '#0b2923' }}>
+                  Cara Kerja Asisten AI
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen(false)}
+                  aria-label="Tutup panduan AI"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#526861',
+                    cursor: 'pointer',
+                    padding: '2px',
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <ul
+                style={{
+                  margin: 0,
+                  paddingLeft: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontSize: '0.75rem',
+                  lineHeight: 1.48,
+                  color: '#425952',
+                }}
+              >
+                <li>Ringkasan dikirim aman melalui server internal (tanpa kunci API di browser).</li>
+                <li>AI hanya memberi rekomendasi pemecahan bentrok dan tidak mengubah jadwal otomatis.</li>
+                <li>Setiap perubahan tetap diverifikasi penuh oleh validator deterministik SAKALA.</li>
+              </ul>
+            </MotionPopover>
+          </div>
         </div>
       </div>
 
       {/* Description / Info */}
-      <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#556d65', lineHeight: 1.5 }}>
+      <p className="s5-ai-helper-desc">
         {geminiEnabledInSettings && healthAvailable === false
           ? 'Layanan AI pada server belum terhubung atau kunci API server belum diaktifkan. Seluruh fungsi inti penjadwalan dan validasi SAKALA tetap berjalan normal.'
           : (
             <>
               AI membantu menerjemahkan bentrok yang rumit menjadi langkah aksi konkret.
-              <strong style={{ color: '#173637' }}>
+              <strong style={{ color: '#0b2923' }}>
                 {' '}
                 Keputusan akhir tetap diverifikasi oleh validator aturan SAKALA.
               </strong>
@@ -261,7 +293,7 @@ export function AiConflictHelper({
       </p>
 
       {/* Trigger Buttons */}
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+      <div className="s5-ai-helper-actions">
         <button
           type="button"
           className="button button-primary"
@@ -270,11 +302,11 @@ export function AiConflictHelper({
         >
           {loading ? (
             <>
-              <RefreshCw size={14} className="spin-animation" /> Menganalisis dengan Gemini…
+              <RefreshCw size={14} className="spin-animation" aria-hidden="true" /> Menganalisis dengan Gemini…
             </>
           ) : (
             <>
-              <Sparkles size={14} /> Minta Saran Penyelesaian Bentrok
+              <Sparkles size={14} aria-hidden="true" /> Minta Saran Penyelesaian Bentrok
             </>
           )}
         </button>
@@ -296,16 +328,11 @@ export function AiConflictHelper({
       </div>
 
       {/* Operator Custom Question Box */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '10px',
-          alignItems: 'center',
-          marginTop: '8px',
-        }}
-      >
+      <div className="s5-ai-query-row">
         <input
           type="text"
+          className="s5-ai-query-input"
+          aria-label="Pertanyaan spesifik untuk asisten analisis konflik"
           placeholder="Tanyakan hal spesifik ke AI (misal: 'Bagaimana menukar jam di kelas VIIA?')"
           value={customQuestion}
           onChange={(e) => setCustomQuestion(e.target.value)}
@@ -316,16 +343,6 @@ export function AiConflictHelper({
             }
           }}
           disabled={loading}
-          style={{
-            flex: 1,
-            height: '38px',
-            padding: '0 12px',
-            fontSize: '12.5px',
-            borderRadius: '10px',
-            border: '1px solid #C9D7D0',
-            background: '#ffffff',
-            color: '#163830',
-          }}
         />
         <button
           type="button"
@@ -333,27 +350,17 @@ export function AiConflictHelper({
           disabled={loading || !customQuestion.trim()}
           onClick={() => handleAskAI()}
         >
-          <Send size={14} /> Tanya
+          <Send size={14} aria-hidden="true" /> Tanya
         </button>
       </div>
 
       {/* Error state */}
       {errorMessage && (
-        <div
-          style={{
-            marginTop: '12px',
-            padding: '10px 14px',
-            borderRadius: '8px',
-            background: '#fdf0ee',
-            border: '1px solid #f7c8c1',
-            color: '#9e3223',
-            fontSize: '12px',
-          }}
-        >
+        <div className="s5-ai-error-box" role="alert">
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-            <AlertTriangle size={15} /> Bantuan AI Tidak Tersedia
+            <AlertTriangle size={15} aria-hidden="true" /> Bantuan AI Tidak Tersedia
           </div>
-          <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: '#68251c' }}>
+          <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#68251c' }}>
             {errorMessage}
           </p>
         </div>
@@ -361,16 +368,7 @@ export function AiConflictHelper({
 
       {/* AI Answer Box */}
       {answer && (
-        <div
-          style={{
-            marginTop: '14px',
-            padding: '14px 16px',
-            borderRadius: '9px',
-            background: '#ffffff',
-            border: '1px solid #bfe0d6',
-            boxShadow: '0 2px 6px rgba(36, 99, 94, 0.06)',
-          }}
-        >
+        <div className="s5-ai-answer-box">
           <div
             style={{
               display: 'flex',
@@ -388,7 +386,7 @@ export function AiConflictHelper({
               </strong>
             </div>
             {lastAskedQuestion && (
-              <span style={{ fontSize: '11px', color: '#526861' }}>
+              <span style={{ fontSize: '12px', color: '#526861' }}>
                 Topik: "{lastAskedQuestion.slice(0, 45)}…"
               </span>
             )}
@@ -413,12 +411,15 @@ export function AiConflictHelper({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              fontSize: '11px',
+              fontSize: '12px',
               color: '#526861',
             }}
           >
-            <span>
-              🛡️ Verifikasi perubahan dengan menekan tombol <strong>Uji Ulang Jadwal</strong>.
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <ShieldCheck size={14} color="#1b5e43" aria-hidden="true" />
+              <span>
+                Verifikasi perubahan dengan menekan tombol <strong>Uji Ulang Jadwal</strong>.
+              </span>
             </span>
             {onNavigateToScreen && (
               <button
@@ -426,7 +427,7 @@ export function AiConflictHelper({
                 className="button button-sm button-secondary"
                 onClick={() => onNavigateToScreen('schedule')}
               >
-                Buka Meja Jadwal →
+                Buka Meja Jadwal <ArrowRight size={13} aria-hidden="true" />
               </button>
             )}
           </div>

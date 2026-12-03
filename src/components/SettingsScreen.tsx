@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   Building2,
   CalendarDays,
@@ -9,11 +10,9 @@ import {
   ChevronUp,
   Clock,
   Clock3,
-  Cloud,
   Database,
   FileText,
   GripVertical,
-  HardDrive,
   HelpCircle,
   Layers,
   LockKeyhole,
@@ -30,10 +29,30 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import {
+  JewelSegmentedBar,
+  JewelSegmentedControl,
+} from './ui/JewelSegmentedControl';
 import type { ActivityType, AppState, Day, PeriodDefinition } from '../domain/types';
 import { DAYS } from '../domain/types';
 import { MotionModalDialog } from './KpiMotion';
 import { EditorialPageHeader } from './EditorialPageHeader';
+import { TelemetrySpecPill, ViewCounterCapsule } from './ScreenPrimitives';
 import {
   clockToMinutes,
   createDefaultPeriodDefinitions,
@@ -196,6 +215,56 @@ function alignSequentialSlots(
   return result;
 }
 
+interface SortableSlotRowRenderArgs {
+  setActivatorNodeRef: (element: HTMLElement | null) => void;
+  handleProps: Record<string, unknown>;
+}
+
+function SortableSlotRow({
+  id,
+  disabled,
+  className,
+  children,
+}: {
+  id: string;
+  disabled: boolean;
+  className: string;
+  children: (args: SortableSlotRowRenderArgs) => React.ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled });
+
+  const transformCss = transform
+    ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`
+    : undefined;
+
+  return (
+    <tr
+      ref={setNodeRef}
+      style={{
+        transform: transformCss,
+        transition,
+        opacity: isDragging ? 0.65 : undefined,
+        position: isDragging ? 'relative' : undefined,
+        zIndex: isDragging ? 20 : undefined,
+      }}
+      className={[className, isDragging ? 'is-dragging-row' : ''].filter(Boolean).join(' ')}
+    >
+      {children({
+        setActivatorNodeRef,
+        handleProps: { ...attributes, ...listeners },
+      })}
+    </tr>
+  );
+}
+
 export function SettingsScreen({
   state,
   onSettingsChange,
@@ -216,12 +285,6 @@ export function SettingsScreen({
   const [searchLimit, setSearchLimit] = useState(String(state.settings.searchLimit ?? 65000));
   const [activeDays, setActiveDays] = useState<Day[]>(state.settings.activeDays);
   const [geminiEnabled, setGeminiEnabled] = useState(state.settings.geminiEnabled);
-  const [databaseMode, setDatabaseMode] = useState<'neon' | 'local'>(
-    state.settings.databaseMode ?? (state.settings.cloudSyncEnabled === false ? 'local' : 'neon'),
-  );
-  const [figmaPremiumEnabled, setFigmaPremiumEnabled] = useState(
-    Boolean(state.settings.figmaPremiumEnabled),
-  );
   const [previewDay, setPreviewDay] = useState<Day>(state.settings.activeDays[0] || 'Senin');
   const [autoCascade, setAutoCascade] = useState(true);
 
@@ -236,8 +299,10 @@ export function SettingsScreen({
   } | null>(null);
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
 
-  const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const slotSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [showCascadeControls, setShowCascadeControls] = useState(false);
@@ -330,10 +395,6 @@ export function SettingsScreen({
     setSearchLimit(String(nextSettings.searchLimit ?? 65000));
     setActiveDays(nextSettings.activeDays);
     setGeminiEnabled(nextSettings.geminiEnabled);
-    setDatabaseMode(
-      nextSettings.databaseMode ?? (nextSettings.cloudSyncEnabled === false ? 'local' : 'neon'),
-    );
-    setFigmaPremiumEnabled(Boolean(nextSettings.figmaPremiumEnabled));
     setPreviewDay(nextSettings.activeDays[0] || 'Senin');
     setMinistry(nextSettings.ministry ?? DEFAULT_MADRASAH_IDENTITY.ministry);
     setRegionalOffice(
@@ -871,9 +932,9 @@ export function SettingsScreen({
       teachingPeriodsPerDay: Math.max(1, kbmCount),
       periodDefinitions: definitions,
       geminiEnabled,
-      databaseMode,
-      cloudSyncEnabled: databaseMode === 'neon',
-      figmaPremiumEnabled,
+      databaseMode: 'neon',
+      cloudSyncEnabled: true,
+      figmaPremiumEnabled: false,
       documentNumbering: normalizeDocumentNumberingConfig(
         {
           enabled: true,
@@ -912,10 +973,6 @@ export function SettingsScreen({
     if (maxWeeklyJP !== String(s.maxWeeklyJP ?? 24)) return true;
     if (searchLimit !== String(s.searchLimit ?? 65000)) return true;
     if (geminiEnabled !== s.geminiEnabled) return true;
-    const savedDatabaseMode =
-      s.databaseMode ?? (s.cloudSyncEnabled === false ? 'local' : 'neon');
-    if (databaseMode !== savedDatabaseMode) return true;
-    if (figmaPremiumEnabled !== Boolean(s.figmaPremiumEnabled)) return true;
     if (JSON.stringify(activeDays) !== JSON.stringify(s.activeDays)) return true;
     if (JSON.stringify(definitions) !== JSON.stringify(savedDefs)) return true;
     if (ministry !== (s.ministry ?? DEFAULT_MADRASAH_IDENTITY.ministry)) return true;
@@ -955,8 +1012,6 @@ export function SettingsScreen({
     maxWeeklyJP,
     searchLimit,
     geminiEnabled,
-    databaseMode,
-    figmaPremiumEnabled,
     activeDays,
     definitions,
     ministry,
@@ -1135,11 +1190,11 @@ export function SettingsScreen({
         subtitle="Kelola jadwal harian, identitas madrasah, dan preferensi sistem."
         meta={
           <>
-            <span>{schoolName || 'Madrasah'}</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>T.A. {academicYear}</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>Semester {semester}</span>
+            <TelemetrySpecPill>{schoolName || 'Madrasah'}</TelemetrySpecPill>
+            <TelemetrySpecPill>T.A. {academicYear}</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone="emerald">
+              Semester {semester}
+            </TelemetrySpecPill>
           </>
         }
         rightSlot={
@@ -1151,7 +1206,7 @@ export function SettingsScreen({
           isDirty
             ? {
                 label: 'Kembalikan',
-                icon: <RotateCcw size={14} />,
+                icon: <RotateCcw size={14} strokeWidth={1.5} />,
                 onClick: handleDiscardChanges,
                 title: 'Batalkan perubahan terakhir',
               }
@@ -1159,49 +1214,40 @@ export function SettingsScreen({
         }
         primaryAction={{
           label: 'Simpan Pengaturan',
-          icon: <Save size={14} />,
+          icon: <Save size={14} strokeWidth={1.5} />,
           onClick: handleSave,
         }}
       />
       </div>
 
       {/* B. Sovereign Segmented Tabs + Quiet Live Readout */}
-      <div className="s5-settings-nav-bar">
-        <div className="s5-segmented-nav" style={{ marginBottom: 0 }}>
-          <button
-            type="button"
-            className={`s5-segmented-btn ${activeTab === 'time' ? 'active' : ''}`}
-            onClick={() => setActiveTab('time')}
-          >
-            <Clock size={14} />
-            <span>Hari &amp; Jam Kegiatan</span>
-          </button>
-          <button
-            type="button"
-            className={`s5-segmented-btn ${activeTab === 'general' ? 'active' : ''}`}
-            onClick={() => setActiveTab('general')}
-          >
-            <Building2 size={14} />
-            <span>Identitas &amp; Kop Surat</span>
-          </button>
-          <button
-            type="button"
-            className={`s5-segmented-btn ${activeTab === 'ai' ? 'active' : ''}`}
-            onClick={() => setActiveTab('ai')}
-          >
-            <Sparkles size={14} />
-            <span>AI &amp; Sistem</span>
-          </button>
-        </div>
-
-        <div className="s5-settings-live-strip s5-tnum">
-          <span>{activeDays.length} Hari Aktif</span>
-          <span aria-hidden="true">·</span>
-          <span>{liveStats.weeklyKbm} JP/Pekan</span>
-          <span aria-hidden="true">·</span>
-          <span>{safeMinutes} Menit/JP</span>
-        </div>
-      </div>
+      <JewelSegmentedBar
+        className="s5-settings-nav-bar"
+        rightSlot={
+          <ViewCounterCapsule className="s5-settings-live-strip" ariaLabel="Ringkasan konfigurasi jam KBM">
+            <strong>{activeDays.length} Hari Aktif</strong>
+            <span className="s5-counter-divider" aria-hidden="true" />
+            <span>{liveStats.weeklyKbm} JP/Pekan</span>
+            <span className="s5-counter-divider" aria-hidden="true" />
+            <span>{safeMinutes} Menit/JP</span>
+          </ViewCounterCapsule>
+        }
+      >
+        <JewelSegmentedControl
+          ariaLabel="Kategori Pengaturan Workspace"
+          layoutId="settingsTabPill"
+          className="s5-segmented-nav"
+          tabClassName="s5-segmented-btn"
+          activeClassName="active"
+          activeId={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'time', label: 'Hari & Jam Kegiatan', icon: <Clock size={15} /> },
+            { id: 'general', label: 'Identitas & Kop Surat', icon: <Building2 size={15} /> },
+            { id: 'ai', label: 'AI & Sistem', icon: <Sparkles size={15} /> },
+          ]}
+        />
+      </JewelSegmentedBar>
 
       {/* =================================================================== */}
       {/* TAB 1: HARI & JAM KEGIATAN                                          */}
@@ -1587,86 +1633,76 @@ export function SettingsScreen({
                 )}
               </div>
 
-              {/* Luxury Slots Table */}
+              {/* Luxury Slots Table (@dnd-kit/sortable accessible reordering) */}
               <div className="s5-calm-table-wrap" ref={tableWrapRef}>
-                <table className="data-table s5-calm-table s5-slots-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '112px' }}>Urutan</th>
-                      <th style={{ width: '104px' }}>Mulai</th>
-                      <th style={{ width: '82px', textAlign: 'center' }}>Durasi</th>
-                      <th style={{ width: '100px' }}>Selesai</th>
-                      <th style={{ width: '195px' }}>Kategori</th>
-                      <th style={{ width: '140px' }}>Hari Berlaku</th>
-                      <th>Keterangan</th>
-                      <th style={{ width: '74px', textAlign: 'center' }}>Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {definitions.map((def, idx) => {
-                      const startMins = clockToMinutes(def.start);
-                      const endMins = clockToMinutes(def.end);
-                      const currentDur = Math.max(0, endMins - startMins);
-                      const isKbm = def.activityType === 'KBM';
-                      if (isKbm) runningRowKbm += 1;
-                      const cat = CATEGORY_META[def.activityType];
-                      const diag = slotDiagnostics.byIndex[idx];
-                      const isDragging = dragIdx === idx;
-                      const isDropTarget = dragOverIdx === idx && dragIdx !== null && dragIdx !== idx;
-
-                      return (
-                        <tr
-                          key={`${idx}-${def.order}`}
-                          draggable={insertMenuState === null}
-                          onDragStart={(e) => {
-                            const tag = (e.target as HTMLElement | null)?.tagName;
-                            if (tag && ['INPUT', 'SELECT', 'BUTTON'].includes(tag)) {
-                              e.preventDefault();
-                              return;
-                            }
-                            setDragIdx(idx);
-                            e.dataTransfer.effectAllowed = 'move';
-                            e.dataTransfer.setData('text/plain', String(idx));
-                          }}
-                          onDragOver={(e) => {
-                            if (dragIdx === null) return;
-                            e.preventDefault();
-                            e.dataTransfer.dropEffect = 'move';
-                            if (dragOverIdx !== idx) {
-                              setDragOverIdx(idx);
-                            }
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            if (dragIdx !== null && dragIdx !== idx) {
-                              handleDropReorder(dragIdx, idx);
-                            }
-                            setDragIdx(null);
-                            setDragOverIdx(null);
-                          }}
-                          onDragEnd={() => {
-                            setDragIdx(null);
-                            setDragOverIdx(null);
-                          }}
-                          className={[
+                <DndContext
+                  sensors={slotSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={(event: DragEndEvent) => {
+                    const { active, over } = event;
+                    if (!over || active.id === over.id) return;
+                    const fromIdx = Number(String(active.id).replace('slot-', ''));
+                    const toIdx = Number(String(over.id).replace('slot-', ''));
+                    if (Number.isInteger(fromIdx) && Number.isInteger(toIdx)) {
+                      handleDropReorder(fromIdx, toIdx);
+                    }
+                  }}
+                >
+                  <table className="data-table s5-calm-table s5-slots-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '112px' }}>Urutan</th>
+                        <th style={{ width: '104px' }}>Mulai</th>
+                        <th style={{ width: '82px', textAlign: 'center' }}>Durasi</th>
+                        <th style={{ width: '100px' }}>Selesai</th>
+                        <th style={{ width: '195px' }}>Kategori</th>
+                        <th style={{ width: '140px' }}>Hari Berlaku</th>
+                        <th>Keterangan</th>
+                        <th style={{ width: '74px', textAlign: 'center' }}>Aksi</th>
+                      </tr>
+                    </thead>
+                    <SortableContext
+                      items={definitions.map((_, idx) => `slot-${idx}`)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <tbody>
+                        {definitions.map((def, idx) => {
+                          const startMins = clockToMinutes(def.start);
+                          const endMins = clockToMinutes(def.end);
+                          const currentDur = Math.max(0, endMins - startMins);
+                          const isKbm = def.activityType === 'KBM';
+                          if (isKbm) runningRowKbm += 1;
+                          const cat = CATEGORY_META[def.activityType];
+                          const diag = slotDiagnostics.byIndex[idx];
+                          const rowClassName = [
                             !isKbm ? 'is-nonkbm' : '',
                             diag?.kind === 'overlap' || diag?.kind === 'invalid' ? 'is-overlap-row' : '',
                             diag?.kind === 'gap' ? 'is-gap-row' : '',
-                            isDragging ? 'is-dragging-row' : '',
-                            isDropTarget ? 'is-drop-target-row' : '',
                           ]
                             .filter(Boolean)
-                            .join(' ')}
-                        >
-                          <td>
-                            <div className="s5-slot-order-cell">
-                              <span
-                                className="s5-drag-grip"
-                                title="Seret baris untuk mengubah urutan"
-                                aria-hidden="true"
-                              >
-                                <GripVertical size={13} />
-                              </span>
+                            .join(' ');
+
+                          return (
+                            <SortableSlotRow
+                              key={`slot-${idx}-${def.order}`}
+                              id={`slot-${idx}`}
+                              disabled={insertMenuState !== null}
+                              className={rowClassName}
+                            >
+                              {({ setActivatorNodeRef, handleProps }) => (
+                                <>
+                                  <td>
+                                    <div className="s5-slot-order-cell">
+                                      <button
+                                        ref={setActivatorNodeRef}
+                                        type="button"
+                                        className="s5-drag-grip"
+                                        title="Seret atau tekan Spasi + Panah untuk mengubah urutan slot"
+                                        aria-label={`Ubah urutan slot ${def.order}`}
+                                        {...handleProps}
+                                      >
+                                        <GripVertical size={13} aria-hidden="true" />
+                                      </button>
 
                               <div className="s5-slot-order-stack">
                                 <span className="s5-tnum s5-slot-num">{def.order}</span>
@@ -1896,11 +1932,15 @@ export function SettingsScreen({
                               </button>
                             </div>
                           </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                </>
+                              )}
+                            </SortableSlotRow>
+                          );
+                        })}
+                      </tbody>
+                    </SortableContext>
+                  </table>
+                </DndContext>
               </div>
 
               {/* Subtle Composition Meter Bar */}
@@ -2119,7 +2159,7 @@ export function SettingsScreen({
                     <span>
                       Kapasitas mingguan berubah{' '}
                       <strong>
-                        {impactStats.savedWeeklyKbm} → {liveStats.weeklyKbm} JP
+                        {impactStats.savedWeeklyKbm} <ArrowRight size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: 'middle' }} /> {liveStats.weeklyKbm} JP
                       </strong>{' '}
                       ({impactStats.weeklyDelta > 0 ? `+${impactStats.weeklyDelta}` : impactStats.weeklyDelta} JP/kelas).
                     </span>
@@ -2544,7 +2584,16 @@ export function SettingsScreen({
                 <>
                   <div className="s5-emblem-row">
                     <div className="s5-emblem-ring">
-                      <img src={logoUrl || getDefaultMadrasahLogo()} alt="Logo Madrasah" />
+                      {(logoUrl || getDefaultMadrasahLogo()) ? (
+                        <img src={logoUrl || getDefaultMadrasahLogo()} alt="Logo Madrasah" />
+                      ) : (
+                        <span
+                          aria-label="Logo Madrasah"
+                          style={{ fontSize: '12px', fontWeight: 700, color: '#124037', fontFamily: 'var(--font-serif)' }}
+                        >
+                          MTs
+                        </span>
+                      )}
                     </div>
                     <div className="s5-emblem-copy">
                       <strong>
@@ -2777,88 +2826,25 @@ export function SettingsScreen({
                   <Database size={18} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <h3 className="s5-calm-panel-title">Model Penyimpanan Database</h3>
+                  <h3 className="s5-calm-panel-title">Database Utama: Neon PostgreSQL</h3>
                   <p className="s5-calm-panel-desc" style={{ marginTop: '4px', lineHeight: 1.55 }}>
-                    Pilih prioritas penyimpanan: <strong>Neon First</strong> (database cloud utama + cadangan lokal) atau <strong>Lokal</strong> (browser saja).
+                    Seluruh data jadwal, master madrasah, presensi, dan persuratan disimpan secara terpusat di database server <strong>Neon PostgreSQL</strong> tanpa penyimpanan lokal browser.
                   </p>
                 </div>
               </div>
 
-              <div className="s5-db-model-grid" role="radiogroup" aria-label="Pilih Model Database">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={databaseMode === 'neon'}
-                  className={`s5-db-model-card ${databaseMode === 'neon' ? 'is-selected' : ''}`}
-                  onClick={() => setDatabaseMode('neon')}
-                >
+              <div className="s5-db-model-grid" role="status" aria-label="Status Database Neon PostgreSQL">
+                <div className="s5-db-model-card is-selected">
                   <div className="s5-db-model-card-head">
                     <span className="s5-db-model-title">
-                      <Cloud size={15} />
-                      <span>1. Neon PostgreSQL</span>
+                      <Database size={15} />
+                      <span>Neon PostgreSQL</span>
                     </span>
-                    <span className="s5-db-model-tag">Utama (Neon First)</span>
+                    <span className="s5-db-model-tag">Aktif · Database Tunggal</span>
                   </div>
                   <span className="s5-db-model-desc">
-                    Data utama disinkronkan ke server Neon PostgreSQL; penyimpanan lokal browser berperan sebagai cadangan kedua.
+                    Seluruh pembacaan dan penyimpanan workspace terhubung langsung ke server Neon PostgreSQL tanpa salinan lokal IndexedDB.
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={databaseMode === 'local'}
-                  className={`s5-db-model-card ${databaseMode === 'local' ? 'is-selected' : ''}`}
-                  onClick={() => setDatabaseMode('local')}
-                >
-                  <div className="s5-db-model-card-head">
-                    <span className="s5-db-model-title">
-                      <HardDrive size={15} />
-                      <span>2. Lokal IndexedDB</span>
-                    </span>
-                    <span className="s5-db-model-tag">Pilihan Kedua</span>
-                  </div>
-                  <span className="s5-db-model-desc">
-                    Data disimpan sepenuhnya di browser perangkat ini secara offline tanpa mengirim ke server Neon.
-                  </span>
-                </button>
-              </div>
-            </section>
-
-            <section className="s5-lux-panel">
-              <div className="s5-ai-clean-row">
-                <div className="s5-panel-title-group" style={{ alignItems: 'flex-start' }}>
-                  <div className="s5-panel-crest gold" style={{ width: '40px', height: '40px' }}>
-                    <Layers size={18} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <h3 className="s5-calm-panel-title">Figma Premium</h3>
-                    <p className="s5-calm-panel-desc" style={{ marginTop: '4px', lineHeight: 1.55 }}>
-                      Aktifkan lapisan tampilan Figma Premium (elevasi kartu, garis halus, dan efek interaksi tambahan).
-                    </p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-                  <span
-                    style={{
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      color: figmaPremiumEnabled ? '#145343' : '#526861',
-                    }}
-                  >
-                    {figmaPremiumEnabled ? 'Aktif' : 'Nonaktif'}
-                  </span>
-                  <button
-                    type="button"
-                    className={`toggle-switch ${figmaPremiumEnabled ? 'is-on' : ''}`}
-                    role="switch"
-                    aria-checked={figmaPremiumEnabled}
-                    aria-label="Toggle Figma Premium"
-                    onClick={() => setFigmaPremiumEnabled((prev) => !prev)}
-                  >
-                    <span />
-                  </button>
                 </div>
               </div>
             </section>
@@ -2915,25 +2901,19 @@ export function SettingsScreen({
                       <span style={{ fontSize: '12px', color: '#526861', fontWeight: 600 }}>kombinasi</span>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {[
-                        { label: 'Cepat (15.000)', value: '15000' },
-                        { label: 'Standar (65.000)', value: '65000' },
-                        { label: 'Mendalam (100.000)', value: '100000' },
-                      ].map((preset) => {
-                        const isActivePreset = String(Number(searchLimit) || 0) === preset.value;
-                        return (
-                          <button
-                            key={preset.value}
-                            type="button"
-                            className={`filter-tab-btn ${isActivePreset ? 'active' : ''}`}
-                            onClick={() => setSearchLimit(preset.value)}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <JewelSegmentedControl<string>
+                      ariaLabel="Preset kapasitas pencarian jadwal"
+                      layoutId="settingsSolverDepthPill"
+                      roleMode="radiogroup"
+                      size="sm"
+                      activeId={String(Number(searchLimit) || 0)}
+                      onChange={setSearchLimit}
+                      items={[
+                        { id: '15000', label: 'Cepat (15.000)' },
+                        { id: '65000', label: 'Standar (65.000)' },
+                        { id: '100000', label: 'Mendalam (100.000)' },
+                      ]}
+                    />
                   </div>
                 </div>
               )}
@@ -2947,7 +2927,7 @@ export function SettingsScreen({
               <div>
                 <strong>Reset Workspace ke Dataset Demo</strong>
                 <span>
-                  Mengembalikan seluruh jadwal, data kelas/guru, presensi, dan identitas madrasah di browser ini ke data simulasi awal.
+                  Mengembalikan seluruh jadwal, data kelas/guru, presensi, dan identitas madrasah pada database Neon PostgreSQL ke data simulasi awal.
                 </span>
               </div>
               <button
@@ -3012,7 +2992,7 @@ export function SettingsScreen({
               </div>
               <div>
                 <h2>Reset Workspace ke Demo?</h2>
-                <p>Tindakan ini akan mengganti seluruh data lokal browser saat ini.</p>
+                <p>Tindakan ini akan mengganti seluruh data pada database Neon PostgreSQL saat ini.</p>
               </div>
               <button
                 type="button"

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import { ChevronDown, HelpCircle, MoreHorizontal } from 'lucide-react';
+import { MotionPopover } from './KpiMotion';
 
 export interface EditorialHeaderAction {
   label: string;
@@ -71,15 +73,41 @@ export function EditorialPageHeader({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const rulePopoverId = useId();
 
+  const ruleFloating = useFloating({
+    open: ruleOpen,
+    onOpenChange: setRuleOpen,
+    placement: 'bottom-start',
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(8), flip({ padding: 10 }), shift({ padding: 10 })],
+  });
+
+  const menuFloating = useFloating({
+    open: menuOpen,
+    onOpenChange: setMenuOpen,
+    placement: 'bottom-end',
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(8), flip({ padding: 10 }), shift({ padding: 10 })],
+  });
+
   useEffect(() => {
     if (!ruleOpen && !menuOpen) return;
 
     const handleMouseDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (ruleOpen && ruleRef.current && !ruleRef.current.contains(target)) {
+      if (
+        ruleOpen &&
+        ruleRef.current &&
+        !ruleRef.current.contains(target) &&
+        !ruleFloating.refs.floating.current?.contains(target)
+      ) {
         setRuleOpen(false);
       }
-      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
+      if (
+        menuOpen &&
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        !menuFloating.refs.floating.current?.contains(target)
+      ) {
         setMenuOpen(false);
       }
     };
@@ -97,7 +125,7 @@ export function EditorialPageHeader({
       document.removeEventListener('mousedown', handleMouseDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [ruleOpen, menuOpen]);
+  }, [ruleOpen, menuOpen, ruleFloating.refs.floating, menuFloating.refs.floating]);
 
   const visibleOverflow = (overflowActions ?? []).filter(Boolean);
   const hasSecondaryOrMenu = Boolean(secondaryAction) || visibleOverflow.length > 0;
@@ -115,6 +143,7 @@ export function EditorialPageHeader({
           {ruleInfo && ruleInfo.items.length > 0 && (
             <div className="s5-rule-info-wrap" ref={ruleRef}>
               <button
+                ref={ruleFloating.refs.setReference}
                 type="button"
                 className={`s5-rule-info-btn s5-tooltip-bottom ${ruleOpen ? 'is-active' : ''}`}
                 aria-expanded={ruleOpen}
@@ -123,28 +152,33 @@ export function EditorialPageHeader({
                 data-s5-tooltip="Ketentuan & panduan singkat"
                 onClick={() => setRuleOpen((prev) => !prev)}
               >
-                <HelpCircle size={15} aria-hidden="true" />
+                <HelpCircle size={15} strokeWidth={1.5} aria-hidden="true" />
               </button>
-              {ruleOpen && (
-                <div
-                  id={rulePopoverId}
-                  className="s5-rule-popover"
-                  role="dialog"
-                  aria-label={ruleInfo.title ?? 'Ketentuan Halaman'}
-                >
-                  <div className="s5-rule-popover-title">{ruleInfo.title ?? 'Ketentuan'}</div>
-                  <ul className="s5-rule-popover-list">
-                    {ruleInfo.items.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <MotionPopover
+                id={rulePopoverId}
+                isOpen={ruleOpen}
+                floatingRef={ruleFloating.refs.setFloating}
+                floatingStyle={{
+                  ...ruleFloating.floatingStyles,
+                  right: 'auto',
+                  transformOrigin: 'top left',
+                }}
+                className="s5-rule-popover"
+                role="dialog"
+                ariaLabel={ruleInfo.title ?? 'Ketentuan Halaman'}
+              >
+                <div className="s5-rule-popover-title">{ruleInfo.title ?? 'Ketentuan'}</div>
+                <ul className="s5-rule-popover-list">
+                  {ruleInfo.items.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </MotionPopover>
             </div>
           )}
         </div>
         {subtitle && <p className="s5-page-subtitle s5-editorial-subtitle">{subtitle}</p>}
-        {meta && <div className="s5-editorial-meta">{meta}</div>}
+        {meta && <div className="s5-editorial-meta s5-telemetry-pills">{meta}</div>}
       </div>
 
       {hasAnyActions && (
@@ -156,49 +190,60 @@ export function EditorialPageHeader({
               {visibleOverflow.length > 0 && (
                 <div className="s5-header-overflow-wrap" ref={menuRef}>
                   <button
+                    ref={menuFloating.refs.setReference}
                     type="button"
                     className={`button button-secondary ${menuOpen ? 'is-active' : ''}`}
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     onClick={() => setMenuOpen((prev) => !prev)}
                   >
-                    {overflowIcon ?? <MoreHorizontal size={15} aria-hidden="true" />}
+                    {overflowIcon ?? <MoreHorizontal size={15} strokeWidth={1.5} aria-hidden="true" />}
                     <span>{overflowLabel}</span>
                     {overflowLabel !== '⋯' && (
                       <ChevronDown
                         size={13}
+                        strokeWidth={1.5}
                         aria-hidden="true"
                         style={{
                           transform: menuOpen ? 'rotate(180deg)' : 'none',
-                          transition: 'transform 140ms ease',
+                          transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                         }}
                       />
                     )}
                   </button>
 
-                  {menuOpen && (
-                    <div className="s5-header-overflow-menu" role="menu" aria-label={overflowLabel}>
-                      {visibleOverflow.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="menuitem"
-                          disabled={item.disabled}
-                          className={`s5-menu-item ${item.tone === 'danger' ? 'danger' : ''}`}
-                          onClick={() => {
-                            setMenuOpen(false);
-                            item.onClick();
-                          }}
-                        >
-                          {item.icon && <span className="s5-menu-item-icon">{item.icon}</span>}
-                          <span className="s5-menu-item-copy">
-                            <strong>{item.label}</strong>
-                            {item.description && <small>{item.description}</small>}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <MotionPopover
+                    isOpen={menuOpen}
+                    floatingRef={menuFloating.refs.setFloating}
+                    floatingStyle={{
+                      ...menuFloating.floatingStyles,
+                      right: 'auto',
+                      transformOrigin: 'top right',
+                    }}
+                    className="s5-header-overflow-menu"
+                    role="menu"
+                    ariaLabel={overflowLabel}
+                  >
+                    {visibleOverflow.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        disabled={item.disabled}
+                        className={`s5-menu-item ${item.tone === 'danger' ? 'danger' : ''}`}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          item.onClick();
+                        }}
+                      >
+                        {item.icon && <span className="s5-menu-item-icon">{item.icon}</span>}
+                        <span className="s5-menu-item-copy">
+                          <strong>{item.label}</strong>
+                          {item.description && <small>{item.description}</small>}
+                        </span>
+                      </button>
+                    ))}
+                  </MotionPopover>
                 </div>
               )}
 

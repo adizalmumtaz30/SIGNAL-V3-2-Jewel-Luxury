@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -27,7 +28,7 @@ import {
 import { getActionLabelForIssue, getTargetScreenForIssue } from '../domain/validationLabels';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { KpiAnimatedNumber, KpiMotionCard, MotionModalDialog } from '../components/KpiMotion';
-import { Button, Card, EmptyState, StatusPill, type ScreenId } from '../components/ScreenPrimitives';
+import { Button, Card, EmptyState, StatusPill, TelemetrySpecPill, type ScreenId } from '../components/ScreenPrimitives';
 
 export function GeneratorScreen({
   state,
@@ -115,9 +116,11 @@ export function GeneratorScreen({
         subtitle="Susun jadwal mingguan otomatis bebas bentrok jam."
         meta={
           <>
-            <span>{allJP} JP terdaftar</span>
-            <span className="s5-editorial-meta-sep" aria-hidden="true">·</span>
-            <span>{activeClassesCount} rombel aktif</span>
+            <TelemetrySpecPill>{allJP} JP terdaftar</TelemetrySpecPill>
+            <TelemetrySpecPill>{activeClassesCount} rombel aktif</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone={preflightErrors.length === 0 ? 'emerald' : 'rose'}>
+              {preflightErrors.length === 0 ? `${totalSlotsCapacity} slot siap` : `${preflightErrors.length} prasyarat kurang`}
+            </TelemetrySpecPill>
           </>
         }
         ruleInfo={{
@@ -132,14 +135,14 @@ export function GeneratorScreen({
           isGenerating
             ? {
                 label: 'Batalkan Proses',
-                icon: <X size={15} />,
+                icon: <X size={15} strokeWidth={1.5} />,
                 onClick: onCancel,
               }
             : undefined
         }
         primaryAction={{
           label: isGenerating ? 'Sedang Menyusun…' : 'Susun Jadwal Otomatis',
-          icon: <WandSparkles size={15} />,
+          icon: <WandSparkles size={15} strokeWidth={1.5} />,
           onClick: triggerGenerateWithOptions,
           disabled: isGenerating || preflightErrors.length > 0,
         }}
@@ -279,10 +282,8 @@ export function GeneratorScreen({
                 {showPreflightDetails ? 'Tutup Rincian' : `Lihat Semua Rincian (${preflightIssues.length})`}
                 <ChevronDown
                   size={13}
-                  style={{
-                    transform: showPreflightDetails ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 0.15s',
-                  }}
+                  className={`s5-chevron-toggle ${showPreflightDetails ? 'is-open' : ''}`}
+                  aria-hidden="true"
                 />
               </Button>
             )}
@@ -292,7 +293,7 @@ export function GeneratorScreen({
                 size="sm"
                 onClick={() => onNavigate(getTargetScreenForIssue(preflightErrors[0]))}
               >
-                {getActionLabelForIssue(preflightErrors[0])} →
+                {getActionLabelForIssue(preflightErrors[0])} <ArrowRight size={13} aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -317,7 +318,7 @@ export function GeneratorScreen({
                       size="sm"
                       onClick={() => onNavigate(getTargetScreenForIssue(issue))}
                     >
-                      {getActionLabelForIssue(issue)} →
+                      {getActionLabelForIssue(issue)} <ArrowRight size={13} aria-hidden="true" />
                     </Button>
                   )}
                 </div>
@@ -406,7 +407,7 @@ export function GeneratorScreen({
               >
                 <Info size={12} aria-hidden="true" />
               </span>
-              <span className="s5-tnum" style={{ fontSize: '11.5px', background: '#E1E8E4', padding: '2px 9px', borderRadius: '6px', fontWeight: 600, color: '#124037' }}>
+              <span className="s5-tnum" style={{ fontSize: '12px', background: '#E1E8E4', padding: '2px 9px', borderRadius: '6px', fontWeight: 600, color: '#124037' }}>
                 {nodesProgress.toLocaleString('id-ID')} kombinasi diperiksa
               </span>
             </div>
@@ -453,7 +454,7 @@ export function GeneratorScreen({
           {result?.status === 'SUCCESS' && onNavigate && (
             <div style={{ marginBottom: '14px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <Button icon={CalendarDays} onClick={() => onNavigate('schedule')}>
-                Buka Matriks Jadwal →
+                Buka Matriks Jadwal <ArrowRight size={13} aria-hidden="true" />
               </Button>
               <Button variant="secondary" icon={ShieldCheck} onClick={() => onNavigate('validation')}>
                 Lihat Audit Validasi
@@ -475,7 +476,7 @@ export function GeneratorScreen({
                 </Button>
               )}
               <Button variant="secondary" size="sm" onClick={() => onNavigate('requirements')}>
-                Tinjau Kebutuhan &amp; Alokasi JP →
+                Tinjau Kebutuhan &amp; Alokasi JP <ArrowRight size={13} aria-hidden="true" />
               </Button>
             </div>
           )}
@@ -559,7 +560,7 @@ export function GeneratorScreen({
                             <StatusPill status={cand.report.valid ? 'success' : 'danger'}>
                               {cand.report.valid ? '100% Lolos' : `${cand.report.hardErrorCount} Isu`}
                             </StatusPill>
-                            <span style={{ fontSize: '11px', color: '#526861' }}>
+                            <span style={{ fontSize: '12px', color: '#526861' }}>
                               +{breakdown.doubleBlockCount} blok 2JP
                               {breakdown.sameDayPenalty > 0 ? ` · -${breakdown.sameDayPenalty} tumpuk` : ''}
                               {breakdown.freeSlotPenalty > 0 ? ` · -${breakdown.freeSlotPenalty} kosong` : ''}
@@ -641,23 +642,23 @@ export function GeneratorScreen({
             <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))', gap: '10px' }}>
                 <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #DCE6E0', background: '#F8FAF7' }}>
-                  <span style={{ fontSize: '11px', color: '#526861', display: 'block', fontWeight: 600 }}>Skor Total</span>
+                  <span style={{ fontSize: '12px', color: '#526861', display: 'block', fontWeight: 600 }}>Skor Total</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#0B2923' }}>{previewCandidate.score}</strong>
                 </div>
                 <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #B4DEC9', background: '#F6FBF8' }}>
-                  <span style={{ fontSize: '11px', color: '#166534', display: 'block', fontWeight: 600 }}>Bonus Blok 2 JP</span>
+                  <span style={{ fontSize: '12px', color: '#166534', display: 'block', fontWeight: 600 }}>Bonus Blok 2 JP</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#166534' }}>+{bd.doubleBlockBonus}</strong>
-                  <small style={{ fontSize: '11px', color: '#526861', display: 'block' }}>{bd.doubleBlockCount} blok berurutan</small>
+                  <small style={{ fontSize: '12px', color: '#526861', display: 'block' }}>{bd.doubleBlockCount} blok berurutan</small>
                 </div>
                 <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EAD39C', background: '#FFFDF5' }}>
-                  <span style={{ fontSize: '11px', color: '#92400E', display: 'block', fontWeight: 600 }}>Penalti Tumpuk</span>
+                  <span style={{ fontSize: '12px', color: '#92400E', display: 'block', fontWeight: 600 }}>Penalti Tumpuk</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#92400E' }}>-{bd.sameDayPenalty}</strong>
-                  <small style={{ fontSize: '11px', color: '#78350F', display: 'block' }}>Mapel sama terpisah</small>
+                  <small style={{ fontSize: '12px', color: '#78350F', display: 'block' }}>Mapel sama terpisah</small>
                 </div>
                 <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #F3C4BE', background: '#FFF8F7' }}>
-                  <span style={{ fontSize: '11px', color: '#9E2A21', display: 'block', fontWeight: 600 }}>Penalti Kosong</span>
+                  <span style={{ fontSize: '12px', color: '#9E2A21', display: 'block', fontWeight: 600 }}>Penalti Kosong</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#9E2A21' }}>-{bd.freeSlotPenalty}</strong>
-                  <small style={{ fontSize: '11px', color: '#7E1E16', display: 'block' }}>Celah kosong kelas</small>
+                  <small style={{ fontSize: '12px', color: '#7E1E16', display: 'block' }}>Celah kosong kelas</small>
                 </div>
               </div>
 
@@ -707,7 +708,12 @@ export function GeneratorScreen({
                   onChoose(id);
                 }}
               >
-                {isCurrentActive ? 'Sudah Aktif di Draf' : 'Terapkan ke Draf & Buka Jadwal →'}
+                {isCurrentActive ? 'Sudah Aktif di Draf' : (
+                  <>
+                    <span>Terapkan ke Draf &amp; Buka Jadwal</span>
+                    <ArrowRight size={13} aria-hidden="true" />
+                  </>
+                )}
               </Button>
             </div>
           </MotionModalDialog>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Check, ChevronDown, Copy, Hash, RotateCcw, X } from 'lucide-react';
 import type { AppState } from '../../domain/types';
 import type {
@@ -13,7 +14,7 @@ import {
   computeNextSequentialNumber,
   normalizeDocumentNumberingConfig,
 } from '../../domain/persuratan/finalization/numberingEngine';
-import { copyTextSafe, useTransientConfirm } from '../KpiMotion';
+import { MotionModalDialog, copyTextSafe, useTransientConfirm } from '../KpiMotion';
 import { AtelierPlaqueFiligree } from './PersuratanLuxuryPrimitives';
 import './NumberingFormatModal.css';
 
@@ -66,19 +67,22 @@ function CopyNumberConfirmButton({ text }: { text: string }) {
     <button
       type="button"
       className={`s5-copy-confirm-btn is-dark-plaque ${confirmed ? 'is-copied' : ''}`}
+      aria-live="polite"
       onClick={() => {
         void copyTextSafe(text).then((ok) => {
-          if (ok) trigger();
+          if (ok) {
+            trigger();
+            toast.success('Nomor surat disalin ke papan klip.', {
+              description: text,
+            });
+          }
         });
       }}
       aria-label={confirmed ? 'Nomor surat tersalin' : 'Salin contoh nomor surat'}
       title="Salin contoh nomor surat ke papan klip"
     >
       {confirmed ? (
-        <>
-          <Check size={12} aria-hidden="true" />
-          <span>Tersalin</span>
-        </>
+        <span>✓ Tersalin</span>
       ) : (
         <>
           <Copy size={12} aria-hidden="true" />
@@ -165,8 +169,6 @@ export function NumberingFormatModal({
     [state, previewKind, draftConfig]
   );
 
-  if (!open) return null;
-
   const handleSave = async () => {
     setIsSaving(true);
     try {
@@ -199,10 +201,12 @@ export function NumberingFormatModal({
   };
 
   return (
-    <div
-      className="nfm-scrim"
-      role="presentation"
-      onMouseDown={(e) => {
+    <MotionModalDialog
+      isOpen={open}
+      scrimClassName="nfm-scrim"
+      panelClassName="nfm-dialog"
+      ariaLabelledBy="nfm-modal-title"
+      onBackdropMouseDown={(e) => {
         if (e.target === e.currentTarget && !isSaving) onClose();
       }}
       onKeyDown={(e) => {
@@ -212,12 +216,6 @@ export function NumberingFormatModal({
         }
       }}
     >
-      <div
-        className="nfm-dialog p5-modal-pop"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="nfm-modal-title"
-      >
         <header className="nfm-head">
           <div className="nfm-head-title-wrap">
             <span className="nfm-head-badge" aria-hidden="true">
@@ -454,7 +452,6 @@ export function NumberingFormatModal({
             </button>
           </div>
         </footer>
-      </div>
-    </div>
+    </MotionModalDialog>
   );
 }

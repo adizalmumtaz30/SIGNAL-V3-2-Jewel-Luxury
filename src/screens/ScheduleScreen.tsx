@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -25,25 +26,390 @@ import {
   Undo2,
   WandSparkles,
 } from 'lucide-react';
-import type { AppState, Day, ScheduleEntry } from '../domain/types';
-import { getTimelineRows, isSlotBlocked } from '../domain/time';
+import type { AppState, Day, ScheduleEntry, SchoolClass, Subject, Teacher, TimeSlot } from '../domain/types';
+import { getTimelineRows, isSlotBlocked, type TimelineRow } from '../domain/time';
 import type { validateSchedule } from '../domain/validator';
 import { getOfficialScheduleBasisStatus } from '../domain/persuratan/assignments/teacherIntegration';
 import { compactSubjectName, compactTeacherName, getPrintableCellColor } from '../utils/pdfExport';
 import { groupClassesForMasterMatrix } from '../utils/matrixGrouping';
-import { motion, useReducedMotion } from 'framer-motion';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
-import { MICRO_EASE, MotionPopover } from '../components/KpiMotion';
+import { MotionPopover } from '../components/KpiMotion';
+import {
+  JewelSegmentedBar,
+  JewelSegmentedControl,
+} from '../components/ui/JewelSegmentedControl';
 import { ScheduleClassViewport } from '../components/ScheduleClassViewport';
 import {
   Button,
   EmptyState,
-  getClass,
-  getEntry,
-  getSubject,
-  getTeacher,
+  TelemetrySpecPill,
+  ViewCounterCapsule,
   type ScreenId,
 } from '../components/ScreenPrimitives';
+
+interface DropPreviewStatus {
+  status: 'safe' | 'conflict' | 'swap' | 'blocked';
+  message: string;
+}
+
+interface WeeklyClassMatrixTableProps {
+  clsId: string;
+  clsName: string;
+  interactiveMode: 'matrix' | 'single';
+  activeDays: Day[];
+  timelineRows: TimelineRow[];
+  agendaSlotByKey: Map<string, TimeSlot>;
+  teachingSlotByKey: Map<string, TimeSlot>;
+  entryByKey: Map<string, ScheduleEntry>;
+  subjectMap: Map<string, Subject>;
+  teacherMap: Map<string, Teacher>;
+  filterTeacherId: string;
+  filterSubjectId: string;
+  colorizeCells: boolean;
+  compactLabels: boolean;
+  highlightedSlot?: { classId: string; day: Day; jpNo: number } | null;
+  dragOverTarget: { classId?: string; day: Day; jpNo: number } | null;
+  selectedUnplaced: {
+    requirementId: string;
+    subjectId: string;
+    teacherId: string;
+    subjectName: string;
+  } | null;
+  hasAnyDrag: boolean;
+  draggedSlotClassId?: string;
+  getDropPreviewStatus: (targetClassId: string, targetDay: Day, targetJpNo: number) => DropPreviewStatus;
+  onEditSlot: (classId: string, day: Day, jpNo: number) => void;
+  onAssignSlot?: (classId: string, day: Day, jpNo: number, subjectId: string, teacherId: string) => void;
+  onClearSelectedUnplaced: () => void;
+  onDropOnCell: (clsId: string, day: Day, jpNo: number) => void;
+  onDragOverCell: (clsId: string, day: Day, jpNo: number) => void;
+  onDragLeaveCell: (clsId: string, day: Day, jpNo: number) => void;
+  onDragStartSlot: (clsId: string, day: Day, jpNo: number) => void;
+  onDragEndSlot: () => void;
+  onOpenCellMenu: (payload: { classId: string; day: Day; jpNo: number; x: number; y: number }) => void;
+}
+
+const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
+  clsId,
+  clsName,
+  interactiveMode,
+  activeDays,
+  timelineRows,
+  agendaSlotByKey,
+  teachingSlotByKey,
+  entryByKey,
+  subjectMap,
+  teacherMap,
+  filterTeacherId,
+  filterSubjectId,
+  colorizeCells,
+  compactLabels,
+  highlightedSlot,
+  dragOverTarget,
+  selectedUnplaced,
+  hasAnyDrag,
+  draggedSlotClassId,
+  getDropPreviewStatus,
+  onEditSlot,
+  onAssignSlot,
+  onClearSelectedUnplaced,
+  onDropOnCell,
+  onDragOverCell,
+  onDragLeaveCell,
+  onDragStartSlot,
+  onDragEndSlot,
+  onOpenCellMenu,
+}: WeeklyClassMatrixTableProps) {
+  const [hoveredCoordinate, setHoveredCoordinate] = useState<{ day: Day; jpNo: number } | null>(null);
+
+  return (
+    <table className={`master-class-weekly-table ${interactiveMode === 'single' ? 'is-single-mode' : ''}`}>
+      <thead>
+        <tr>
+          <th scope="col" className="col-time-th">JP / WAKTU</th>
+          {activeDays.map((day) => (
+            <th
+              key={day}
+              scope="col"
+              className={hoveredCoordinate?.day === day ? 'ruler-col-active' : ''}
+            >
+              {day}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {timelineRows.map((tRow) => {
+          const timeStr = `${tRow.start}-${tRow.end}`;
+          if (!tRow.isKbm) {
+            return (
+              <tr key={`agenda-${tRow.order}`}>
+                <th scope="row" className="jp-row-header non-kbm">
+                  <strong>{tRow.defaultLabel}</strong>
+                  <small className="s5-tnum">{timeStr}</small>
+                </th>
+                {activeDays.map((day) => {
+                  const slotDef = agendaSlotByKey.get(`${day}|${tRow.order}`);
+                  const actType = (slotDef?.activityType || tRow.activityType || '').toLowerCase();
+                  const actClass = actType.includes('upacara')
+                    ? 'upacara'
+                    : actType.includes('religi') || actType.includes('sholat')
+                    ? 'religi'
+                    : actType.includes('istirahat')
+                    ? 'istirahat'
+                    : 'lainnya';
+                  const label = slotDef?.activityName || slotDef?.label || tRow.defaultLabel;
+                  return (
+                    <td key={day}>
+                      <div
+                        className={`master-non-kbm-slot ${actClass}`}
+                        title={`${label} (${day}, ${timeStr} WIB): Non-KBM / Terkunci`}
+                      >
+                        <LockKeyhole size={10} aria-hidden="true" style={{ display: 'inline-block', marginRight: 3, verticalAlign: -1 }} />
+                        {label}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          }
+
+          const jpNo = tRow.jpNo!;
+          return (
+            <tr key={jpNo}>
+              <th
+                scope="row"
+                className={`jp-row-header ${hoveredCoordinate?.jpNo === jpNo ? 'ruler-row-active' : ''}`}
+              >
+                <strong className="s5-tnum">JP {String(jpNo).padStart(2, '0')}</strong>
+                <small className="s5-tnum">{timeStr}</small>
+              </th>
+
+              {activeDays.map((day) => {
+                const slotDef = teachingSlotByKey.get(`${day}|${jpNo}`);
+                const blocked = isSlotBlocked(slotDef);
+                const isCrosshair =
+                  hoveredCoordinate?.day === day &&
+                  hoveredCoordinate?.jpNo === jpNo;
+                const isOver =
+                  (interactiveMode === 'single' || dragOverTarget?.classId === clsId) &&
+                  dragOverTarget?.day === day &&
+                  dragOverTarget?.jpNo === jpNo;
+                const preview = isOver ? getDropPreviewStatus(clsId, day, jpNo) : null;
+                const isTargetHighlighted =
+                  highlightedSlot?.classId === clsId &&
+                  highlightedSlot?.day === day &&
+                  highlightedSlot?.jpNo === jpNo;
+
+                if (blocked) {
+                  const isOutOfKbm = !slotDef;
+                  const actType = (slotDef?.activityType || '').toLowerCase();
+                  const actClass = actType.includes('upacara')
+                    ? 'upacara'
+                    : actType.includes('religi') || actType.includes('sholat')
+                    ? 'religi'
+                    : actType.includes('istirahat')
+                    ? 'istirahat'
+                    : 'lainnya';
+
+                  return (
+                    <td
+                      key={day}
+                      className={isCrosshair ? 'ruler-crosshair-active' : ''}
+                      onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
+                      onMouseLeave={() => setHoveredCoordinate(null)}
+                    >
+                      <div
+                        className={`master-non-kbm-slot ${actClass} ${isOutOfKbm ? 'out-of-kbm' : ''}`}
+                        title={
+                          isOutOfKbm
+                            ? `Di Luar Jam KBM (${day}, JP ${jpNo})`
+                            : `${slotDef?.activityName || slotDef?.activityType} (${day}, ${slotDef?.start}-${slotDef?.end} WIB)`
+                        }
+                      >
+                        {isOutOfKbm ? 'Selesai' : (slotDef?.activityName || slotDef?.activityType || 'NON-KBM')}
+                      </div>
+                    </td>
+                  );
+                }
+
+                const entry = entryByKey.get(`${clsId}|${day}|${jpNo}`);
+
+                if (!entry) {
+                  const assignReady = interactiveMode === 'single' && Boolean(selectedUnplaced);
+                  return (
+                    <td
+                      key={day}
+                      className={isCrosshair ? 'ruler-crosshair-active' : ''}
+                      style={{ position: 'relative' }}
+                      onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
+                      onMouseLeave={() => setHoveredCoordinate(null)}
+                      onDragOver={(e) => {
+                        if (draggedSlotClassId === clsId || hasAnyDrag) {
+                          e.preventDefault();
+                          onDragOverCell(clsId, day, jpNo);
+                        }
+                      }}
+                      onDragLeave={() => onDragLeaveCell(clsId, day, jpNo)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        onDropOnCell(clsId, day, jpNo);
+                      }}
+                    >
+                      {isOver && preview && (
+                        <div className={`drag-hud-overlay drag-hud-${preview.status}`}>
+                          <span className="drag-hud-badge">{preview.message}</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        data-slot-key={`${clsId}|${day}|${jpNo}`}
+                        className={`master-empty-slot ${assignReady ? 'is-assign-ready' : ''} ${
+                          isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
+                        }`}
+                        aria-label={
+                          assignReady && selectedUnplaced
+                            ? `Pasang ${selectedUnplaced.subjectName} pada Kelas ${clsName} ${day} JP ${jpNo}`
+                            : `Isi jadwal Kelas ${clsName} ${day} JP ${jpNo}`
+                        }
+                        onClick={() => {
+                          if (interactiveMode === 'single' && selectedUnplaced && onAssignSlot) {
+                            onAssignSlot(
+                              clsId,
+                              day,
+                              jpNo,
+                              selectedUnplaced.subjectId,
+                              selectedUnplaced.teacherId,
+                            );
+                            onClearSelectedUnplaced();
+                            return;
+                          }
+                          onEditSlot(clsId, day, jpNo);
+                        }}
+                        title={
+                          assignReady && selectedUnplaced
+                            ? `Klik untuk memasang ${selectedUnplaced.subjectName} pada ${day}, JP ${jpNo}`
+                            : `Klik untuk mengisi jadwal Kelas ${clsName} pada ${day}, JP ${jpNo}`
+                        }
+                      >
+                        <span>{assignReady && selectedUnplaced ? '+ Pasang' : '+ Isi'}</span>
+                      </button>
+                    </td>
+                  );
+                }
+
+                const subject = subjectMap.get(entry.subjectId);
+                const teacher = teacherMap.get(entry.teacherId);
+
+                const isHighlighted =
+                  (filterTeacherId && entry.teacherId === filterTeacherId) ||
+                  (filterSubjectId && entry.subjectId === filterSubjectId);
+
+                let cellBg = '#f5f9f6';
+                let cellBorder = '#d7e2da';
+                let cellText = '#173637';
+
+                if (colorizeCells && subject?.color) {
+                  const { bg, text } = getPrintableCellColor(subject.color);
+                  cellBg = `rgb(${bg.join(',')})`;
+                  cellBorder = `rgb(${text.map((v) => Math.min(220, v + 80)).join(',')})`;
+                  cellText = `rgb(${text.join(',')})`;
+                }
+
+                const subjLabel = compactLabels
+                  ? compactSubjectName(subject?.name || '', subject?.code)
+                  : subject?.name || 'Mapel';
+
+                const teacherLabel = compactLabels
+                  ? compactTeacherName(teacher?.name || '', teacher?.code)
+                  : teacher?.name || '—';
+
+                return (
+                  <td
+                    key={day}
+                    className={isCrosshair ? 'ruler-crosshair-active' : ''}
+                    style={{ position: 'relative' }}
+                    onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
+                    onMouseLeave={() => setHoveredCoordinate(null)}
+                    onDragOver={(e) => {
+                      if (draggedSlotClassId === clsId || hasAnyDrag) {
+                        e.preventDefault();
+                        onDragOverCell(clsId, day, jpNo);
+                      }
+                    }}
+                    onDragLeave={() => onDragLeaveCell(clsId, day, jpNo)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      onDropOnCell(clsId, day, jpNo);
+                    }}
+                  >
+                    {isOver && preview && (
+                      <div className={`drag-hud-overlay drag-hud-${preview.status}`}>
+                        <span className="drag-hud-badge">{preview.message}</span>
+                      </div>
+                    )}
+                    <div
+                      data-slot-key={`${clsId}|${day}|${jpNo}`}
+                      role="button"
+                      tabIndex={0}
+                      draggable={true}
+                      aria-label={`${subject?.name || 'Mapel'}, ${teacher?.name || 'Guru'}, Kelas ${clsName}, ${day} JP ${jpNo}`}
+                      onDragStart={() => onDragStartSlot(clsId, day, jpNo)}
+                      onDragEnd={onDragEndSlot}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onEditSlot(clsId, day, jpNo);
+                        }
+                      }}
+                      className={`master-slot-btn ${isHighlighted ? 'is-highlighted' : ''} ${
+                        isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
+                      }`}
+                      onClick={() => onEditSlot(clsId, day, jpNo)}
+                      style={{
+                        background: cellBg,
+                        borderColor: isHighlighted ? '#bc945e' : cellBorder,
+                        color: cellText,
+                        position: 'relative',
+                      }}
+                      title={`${subject?.name || 'Mapel'} (${teacher?.name || 'Guru'})\nKelas ${clsName} · ${day}, JP ${jpNo} (${timeStr})\nKlik untuk mengedit atau seret untuk memindahkan alokasi`}
+                    >
+                      <button
+                        type="button"
+                        className="quick-cell-trigger"
+                        title="Menu Cepat Slot"
+                        aria-label={`Menu cepat slot ${day} JP ${jpNo}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          onOpenCellMenu({
+                            classId: clsId,
+                            day,
+                            jpNo,
+                            x: Math.min(window.innerWidth - 220, rect.left),
+                            y: Math.min(window.innerHeight - 200, rect.bottom + 4),
+                          });
+                        }}
+                      >
+                        <MoreHorizontal size={11} aria-hidden="true" />
+                      </button>
+                      <div className="master-slot-subject">{subjLabel}</div>
+                      <div className="master-slot-teacher">
+                        {teacher?.code && <span className="teacher-code-badge s5-tnum">{teacher.code}</span>}
+                        <span className="teacher-name-text">{teacherLabel}</span>
+                      </div>
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+});
 
 export function ScheduleScreen({
   state,
@@ -97,10 +463,8 @@ export function ScheduleScreen({
     subjectName: string;
   } | null>(null);
   const [dragOverTarget, setDragOverTarget] = useState<{ classId?: string; day: Day; jpNo: number } | null>(null);
-  const [hoveredCoordinate, setHoveredCoordinate] = useState<{ day: Day; jpNo: number } | null>(null);
   const [cellMenu, setCellMenu] = useState<{ classId: string; day: Day; jpNo: number; x: number; y: number } | null>(null);
 
-  const shouldReduceMotion = useReducedMotion();
   const [viewMode, setViewMode] = useState<'all' | 'single'>('all');
 
   useEffect(() => {
@@ -133,6 +497,22 @@ export function ScheduleScreen({
   const viewOptionsRef = useRef<HTMLDivElement>(null);
   const filterPopoverRef = useRef<HTMLDivElement>(null);
 
+  const filterFloating = useFloating({
+    open: filterPopoverOpen,
+    onOpenChange: setFilterPopoverOpen,
+    placement: 'bottom-start',
+    middleware: [offset(8), flip({ padding: 10 }), shift({ padding: 10 })],
+    whileElementsMounted: autoUpdate,
+  });
+
+  const viewFloating = useFloating({
+    open: viewOptionsOpen,
+    onOpenChange: setViewOptionsOpen,
+    placement: 'bottom-end',
+    middleware: [offset(8), flip({ padding: 10 }), shift({ padding: 10 })],
+    whileElementsMounted: autoUpdate,
+  });
+
   const activeMatrixFilterCount =
     (filterLevel !== 'all' ? 1 : 0) +
     (filterRombelRow !== 'all' ? 1 : 0) +
@@ -142,46 +522,117 @@ export function ScheduleScreen({
   useEffect(() => {
     if (!viewOptionsOpen && !filterPopoverOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (viewOptionsRef.current && !viewOptionsRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inViewTrigger = viewOptionsRef.current?.contains(target) ?? false;
+      const inViewFloating = viewFloating.refs.floating.current?.contains(target) ?? false;
+      if (!inViewTrigger && !inViewFloating) {
         setViewOptionsOpen(false);
       }
-      if (filterPopoverRef.current && !filterPopoverRef.current.contains(e.target as Node)) {
+      const inFilterTrigger = filterPopoverRef.current?.contains(target) ?? false;
+      const inFilterFloating = filterFloating.refs.floating.current?.contains(target) ?? false;
+      if (!inFilterTrigger && !inFilterFloating) {
+        setFilterPopoverOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setViewOptionsOpen(false);
         setFilterPopoverOpen(false);
       }
     };
     window.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEscape);
     return () => {
       window.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEscape);
     };
-  }, [viewOptionsOpen, filterPopoverOpen]);
+  }, [viewOptionsOpen, filterPopoverOpen, filterFloating.refs.floating, viewFloating.refs.floating]);
 
   useEffect(() => {
     if (!cellMenu) return;
     const handleClose = () => setCellMenu(null);
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCellMenu(null);
+    };
     window.addEventListener('click', handleClose);
     window.addEventListener('scroll', handleClose, true);
+    window.addEventListener('keydown', handleKey);
     return () => {
       window.removeEventListener('click', handleClose);
       window.removeEventListener('scroll', handleClose, true);
+      window.removeEventListener('keydown', handleKey);
     };
   }, [cellMenu]);
+
+  const scheduleEntries = useMemo(() => state.draft ?? state.activeSchedule ?? [], [state.draft, state.activeSchedule]);
+
+  const {
+    classMap,
+    subjectMap,
+    teacherMap,
+    entryByKey,
+    entriesCountByClass,
+    reqJpByClass,
+    agendaSlotByKey,
+    teachingSlotByKey,
+    activeTeachingSlotByKey,
+  } = useMemo(() => {
+    const cMap = new Map<string, SchoolClass>();
+    for (const c of state.classes) cMap.set(c.id, c);
+
+    const sMap = new Map<string, Subject>();
+    for (const s of state.subjects) sMap.set(s.id, s);
+
+    const tMap = new Map<string, Teacher>();
+    for (const t of state.teachers) tMap.set(t.id, t);
+
+    const eMap = new Map<string, ScheduleEntry>();
+    const eCount = new Map<string, number>();
+    for (const e of scheduleEntries) {
+      eMap.set(`${e.classId}|${e.day}|${e.jpNo}`, e);
+      eCount.set(e.classId, (eCount.get(e.classId) ?? 0) + 1);
+    }
+
+    const rMap = new Map<string, number>();
+    for (const r of state.requirements) {
+      rMap.set(r.classId, (rMap.get(r.classId) ?? 0) + r.requiredJP);
+    }
+
+    const agendaMap = new Map<string, TimeSlot>();
+    const teachingMap = new Map<string, TimeSlot>();
+    const activeTeachingMap = new Map<string, TimeSlot>();
+    for (const s of state.slots) {
+      agendaMap.set(`${s.day}|${s.order}`, s);
+      if (s.kind === 'TEACHING' && s.jpNo !== undefined) {
+        teachingMap.set(`${s.day}|${s.jpNo}`, s);
+        if (s.active) activeTeachingMap.set(`${s.day}|${s.jpNo}`, s);
+      }
+    }
+
+    return {
+      classMap: cMap,
+      subjectMap: sMap,
+      teacherMap: tMap,
+      entryByKey: eMap,
+      entriesCountByClass: eCount,
+      reqJpByClass: rMap,
+      agendaSlotByKey: agendaMap,
+      teachingSlotByKey: teachingMap,
+      activeTeachingSlotByKey: activeTeachingMap,
+    };
+  }, [state.classes, state.subjects, state.teachers, state.requirements, state.slots, scheduleEntries]);
 
   const getDropPreviewStatus = useCallback((
     targetClassId: string,
     targetDay: Day,
     targetJpNo: number,
-  ): { status: 'safe' | 'conflict' | 'swap' | 'blocked'; message: string } => {
-    const currentList = state.draft ?? state.activeSchedule ?? [];
-
-    const validSlot = state.slots.find(
-      (s) => s.day === targetDay && s.kind === 'TEACHING' && s.active && s.jpNo === targetJpNo,
-    );
-    if (!validSlot) {
+  ): DropPreviewStatus => {
+    if (!activeTeachingSlotByKey.has(`${targetDay}|${targetJpNo}`)) {
       return { status: 'blocked', message: 'Bukan jam KBM aktif (Terkunci)' };
     }
 
     if (draggedUnplaced) {
-      const clash = currentList.find(
+      const clash = scheduleEntries.find(
         (e) =>
           e.day === targetDay &&
           e.jpNo === targetJpNo &&
@@ -189,17 +640,14 @@ export function ScheduleScreen({
           e.classId !== targetClassId,
       );
       if (clash) {
-        const clsName = getClass(state, clash.classId)?.name || clash.classId;
-        const tch = getTeacher(state, draggedUnplaced.teacherId)?.name || 'Guru';
-        return { status: 'conflict', message: `⚠️ Bentrok: ${tch} di Kelas ${clsName}` };
+        const clsName = classMap.get(clash.classId)?.name || clash.classId;
+        const tch = teacherMap.get(draggedUnplaced.teacherId)?.name || 'Guru';
+        return { status: 'conflict', message: `Bentrok: ${tch} di Kelas ${clsName}` };
       }
-      const targetEntry = currentList.find(
-        (e) => e.classId === targetClassId && e.day === targetDay && e.jpNo === targetJpNo,
-      );
-      if (targetEntry) {
+      if (entryByKey.has(`${targetClassId}|${targetDay}|${targetJpNo}`)) {
         return { status: 'swap', message: 'Gantikan slot terisi' };
       }
-      return { status: 'safe', message: '✓ Bebas bentrok (Siap ditempatkan)' };
+      return { status: 'safe', message: 'Bebas bentrok · Siap ditempatkan' };
     }
 
     if (!draggedSlot) return { status: 'safe', message: '' };
@@ -208,15 +656,10 @@ export function ScheduleScreen({
       return { status: 'blocked', message: 'Posisi saat ini' };
     }
 
-    const sourceEntry = currentList.find(
-      (e) =>
-        e.classId === draggedSlot.classId &&
-        e.day === draggedSlot.day &&
-        e.jpNo === draggedSlot.jpNo,
-    );
+    const sourceEntry = entryByKey.get(`${draggedSlot.classId}|${draggedSlot.day}|${draggedSlot.jpNo}`);
     if (!sourceEntry) return { status: 'blocked', message: 'Slot sumber kosong' };
 
-    const teacherClash = currentList.find(
+    const teacherClash = scheduleEntries.find(
       (e) =>
         e.day === targetDay &&
         e.jpNo === targetJpNo &&
@@ -224,16 +667,14 @@ export function ScheduleScreen({
         e.classId !== targetClassId,
     );
     if (teacherClash) {
-      const clashClass = getClass(state, teacherClash.classId)?.name || teacherClash.classId;
-      const tch = getTeacher(state, sourceEntry.teacherId)?.name || 'Guru';
-      return { status: 'conflict', message: `⚠️ Bentrok: ${tch} di Kelas ${clashClass}` };
+      const clashClass = classMap.get(teacherClash.classId)?.name || teacherClash.classId;
+      const tch = teacherMap.get(sourceEntry.teacherId)?.name || 'Guru';
+      return { status: 'conflict', message: `Bentrok: ${tch} di Kelas ${clashClass}` };
     }
 
-    const targetEntry = currentList.find(
-      (e) => e.classId === targetClassId && e.day === targetDay && e.jpNo === targetJpNo,
-    );
+    const targetEntry = entryByKey.get(`${targetClassId}|${targetDay}|${targetJpNo}`);
     if (targetEntry) {
-      const reverseClash = currentList.find(
+      const reverseClash = scheduleEntries.find(
         (e) =>
           e.day === draggedSlot.day &&
           e.jpNo === draggedSlot.jpNo &&
@@ -241,32 +682,60 @@ export function ScheduleScreen({
           e.classId !== targetClassId,
       );
       if (reverseClash) {
-        const revClass = getClass(state, reverseClash.classId)?.name || reverseClash.classId;
-        const targetTch = getTeacher(state, targetEntry.teacherId)?.name || 'Guru';
+        const revClass = classMap.get(reverseClash.classId)?.name || reverseClash.classId;
+        const targetTch = teacherMap.get(targetEntry.teacherId)?.name || 'Guru';
         return {
           status: 'conflict',
-          message: `⚠️ Bentrok: ${targetTch} di Kelas ${revClass}`,
+          message: `Bentrok: ${targetTch} di Kelas ${revClass}`,
         };
       }
-      const targetSub = getSubject(state, targetEntry.subjectId)?.code || 'Mapel';
-      return { status: 'swap', message: `⇄ Siap ditukar dengan [${targetSub}]` };
+      const targetSub = subjectMap.get(targetEntry.subjectId)?.code || 'Mapel';
+      return { status: 'swap', message: `Siap ditukar dengan [${targetSub}]` };
     }
 
-    return { status: 'safe', message: '✓ Bebas bentrok (Siap dipindahkan)' };
-  }, [state, draggedSlot, draggedUnplaced]);
+    return { status: 'safe', message: 'Bebas bentrok · Siap dipindahkan' };
+  }, [activeTeachingSlotByKey, scheduleEntries, entryByKey, classMap, teacherMap, subjectMap, draggedSlot, draggedUnplaced]);
+
+  const handleClearSelectedUnplaced = useCallback(() => setSelectedUnplaced(null), []);
+  const handleDragStartSlot = useCallback((clsId: string, day: Day, jpNo: number) => {
+    setDraggedSlot({ classId: clsId, day, jpNo });
+  }, []);
+  const handleDragEndSlot = useCallback(() => {
+    setDraggedSlot(null);
+    setDragOverTarget(null);
+  }, []);
+  const handleDragOverCell = useCallback((clsId: string, day: Day, jpNo: number) => {
+    setDragOverTarget((prev) =>
+      prev?.classId === clsId && prev?.day === day && prev?.jpNo === jpNo ? prev : { classId: clsId, day, jpNo }
+    );
+  }, []);
+  const handleDragLeaveCell = useCallback((clsId: string, day: Day, jpNo: number) => {
+    setDragOverTarget((prev) =>
+      prev?.classId === clsId && prev?.day === day && prev?.jpNo === jpNo ? null : prev
+    );
+  }, []);
+  const handleDropOnCell = useCallback((clsId: string, day: Day, jpNo: number) => {
+    setDragOverTarget(null);
+    if (draggedSlot && draggedSlot.classId === clsId) {
+      onDropSlot(draggedSlot, { day, jpNo });
+      setDraggedSlot(null);
+    } else if (draggedUnplaced && onAssignSlot) {
+      onAssignSlot(clsId, day, jpNo, draggedUnplaced.subjectId, draggedUnplaced.teacherId);
+      setDraggedUnplaced(null);
+    }
+  }, [draggedSlot, draggedUnplaced, onDropSlot, onAssignSlot]);
 
   const unplacedList = useMemo(() => {
     if (!selectedClass) return [];
-    const currentList = state.draft ?? state.activeSchedule ?? [];
     const classReqs = state.requirements.filter((r) => r.classId === selectedClass);
     return classReqs
       .map((r) => {
-        const allocatedCount = currentList.filter(
+        const allocatedCount = scheduleEntries.filter(
           (e) => e.classId === selectedClass && e.subjectId === r.subjectId,
         ).length;
         const remaining = Math.max(0, r.requiredJP - allocatedCount);
-        const subject = getSubject(state, r.subjectId);
-        const teacher = getTeacher(state, r.teacherId);
+        const subject = subjectMap.get(r.subjectId);
+        const teacher = teacherMap.get(r.teacherId);
         return {
           requirementId: r.id,
           subjectId: r.subjectId,
@@ -282,9 +751,9 @@ export function ScheduleScreen({
         };
       })
       .filter((item) => item.remaining > 0);
-  }, [state, selectedClass]);
+  }, [state.requirements, scheduleEntries, subjectMap, teacherMap, selectedClass]);
 
-  const hasEntries = !!(state.draft?.length || state.activeSchedule?.length);
+  const hasEntries = scheduleEntries.length > 0;
   const activeDays = state.settings.activeDays;
   const timelineRows = useMemo(
     () => getTimelineRows(state.slots, state.settings.teachingPeriodsPerDay),
@@ -293,8 +762,6 @@ export function ScheduleScreen({
   const published = !state.draft && !!state.activeSchedule?.length;
   const activeClasses = useMemo(() => state.classes.filter((c) => c.isActive), [state.classes]);
   const activeTeachers = useMemo(() => state.teachers.filter((t) => t.isActive), [state.teachers]);
-
-  const scheduleEntries = state.draft ?? state.activeSchedule ?? [];
   const periodMinutes = state.settings.periodMinutes ?? 40;
   const totalAllocatedJp = scheduleEntries.length;
   const totalAstroHours = ((totalAllocatedJp * periodMinutes) / 60).toFixed(1);
@@ -323,6 +790,15 @@ export function ScheduleScreen({
         kicker="MANAJEMEN JADWAL"
         title="Jadwal Pelajaran"
         subtitle="Atur jadwal mingguan tiap kelas dan guru."
+        meta={
+          <>
+            <TelemetrySpecPill>{activeClasses.length} Rombel Aktif</TelemetrySpecPill>
+            <TelemetrySpecPill showDot tone={unplacedList.length === 0 ? 'emerald' : 'amber'}>
+              {totalAllocatedJp}/{targetRequiredJp > 0 ? targetRequiredJp : totalAllocatedJp} JP Teralokasi
+            </TelemetrySpecPill>
+            <TelemetrySpecPill>{totalAstroHours} Jam Efektif</TelemetrySpecPill>
+          </>
+        }
         ruleInfo={{
           title: 'Panduan Matriks Jadwal',
           items: [
@@ -332,20 +808,20 @@ export function ScheduleScreen({
           ],
         }}
         overflowLabel="Ekspor & Aksi"
-        overflowIcon={<Download size={15} />}
+        overflowIcon={<Download size={15} strokeWidth={1.5} />}
         overflowActions={[
           {
             id: 'export-pdf',
             label: 'Cetak & Ekspor PDF',
             description: 'Jadwal Induk, Semua Kelas A4, Per Kelas & Guru',
-            icon: <FileText size={15} />,
+            icon: <FileText size={15} strokeWidth={1.5} />,
             onClick: onOpenPdfModal,
           },
           {
             id: 'export-csv',
             label: 'Unduh Data CSV',
             description: 'Format spreadsheet siap olah',
-            icon: <FileSpreadsheet size={15} />,
+            icon: <FileSpreadsheet size={15} strokeWidth={1.5} />,
             onClick: onExportCSV,
           },
           ...(lastMove
@@ -354,7 +830,7 @@ export function ScheduleScreen({
                   id: 'undo-move',
                   label: 'Urungkan Perpindahan Terakhir',
                   description: lastMove.description,
-                  icon: <Undo2 size={15} />,
+                  icon: <Undo2 size={15} strokeWidth={1.5} />,
                   onClick: onUndoMove,
                 },
               ]
@@ -367,7 +843,7 @@ export function ScheduleScreen({
                   description: skBasis.allowed
                     ? `Sumber resmi v${skBasis.selectedVersion?.version.version ?? ''}`
                     : 'Terbitkan jadwal resmi terlebih dahulu',
-                  icon: <FileCheck2 size={15} />,
+                  icon: <FileCheck2 size={15} strokeWidth={1.5} />,
                   disabled: !skBasis.allowed,
                   onClick: () => onLaunchTeachingSk(skBasis.selectedVersion?.version.id ?? null),
                 },
@@ -376,51 +852,52 @@ export function ScheduleScreen({
         ]}
         primaryAction={{
           label: isGenerating ? 'Menyusun…' : 'Susun Jadwal Otomatis',
-          icon: <WandSparkles size={15} />,
+          icon: <WandSparkles size={15} strokeWidth={1.5} />,
           onClick: onGenerate,
           disabled: isGenerating,
         }}
       />
 
+      <JewelSegmentedBar
+        rightSlot={
+          <ViewCounterCapsule className="s5-tabs-meta-strip" ariaLabel="Ringkasan rombel dan alokasi JP">
+            <strong>{activeClasses.length}</strong>
+            <span>Rombel</span>
+            <span className="s5-counter-divider" aria-hidden="true" />
+            <span>
+              {totalAllocatedJp}/{targetRequiredJp > 0 ? targetRequiredJp : totalAllocatedJp} JP ({totalAstroHours}j)
+            </span>
+          </ViewCounterCapsule>
+        }
+      >
+        <JewelSegmentedControl<'all' | 'single'>
+          ariaLabel="Mode tampilan jadwal"
+          layoutId="scheduleViewPill"
+          roleMode="radiogroup"
+          className="s5-segmented-nav schedule-view-switcher"
+          tabClassName="s5-segmented-btn view-switch-btn"
+          activeClassName="active"
+          activeId={viewMode}
+          onChange={setViewMode}
+          items={[
+            {
+              id: 'all',
+              label: 'Matriks Seluruh Kelas',
+              icon: <LayoutGrid size={15} />,
+              title: 'Tampilan matriks terpadu semua kelas dalam satu layar',
+            },
+            {
+              id: 'single',
+              label: 'Editor Per-Kelas',
+              icon: <GraduationCap size={15} />,
+              title: 'Tampilan detail per kelas dengan drag-and-drop',
+            },
+          ]}
+        />
+      </JewelSegmentedBar>
+
       <div className="toolbar-card s5-schedule-unified-toolbar">
         <div className="s5-schedule-toolbar-left">
-          <div className="schedule-view-switcher">
-            <button
-              type="button"
-              className={`view-switch-btn ${viewMode === 'all' ? 'active' : ''}`}
-              onClick={() => setViewMode('all')}
-              title="Tampilan matriks terpadu semua kelas dalam satu layar"
-            >
-              {viewMode === 'all' && (
-                <motion.span
-                  layoutId="scheduleViewPill"
-                  className="s5-sliding-tab-pill"
-                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: MICRO_EASE }}
-                  aria-hidden="true"
-                />
-              )}
-              <LayoutGrid size={15} />
-              <span>Matriks Seluruh Kelas</span>
-            </button>
-            <button
-              type="button"
-              className={`view-switch-btn ${viewMode === 'single' ? 'active' : ''}`}
-              onClick={() => setViewMode('single')}
-              title="Tampilan detail per kelas dengan drag-and-drop"
-            >
-              {viewMode === 'single' && (
-                <motion.span
-                  layoutId="scheduleViewPill"
-                  className="s5-sliding-tab-pill"
-                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: MICRO_EASE }}
-                  aria-hidden="true"
-                />
-              )}
-              <GraduationCap size={15} />
-              <span>Editor Per-Kelas</span>
-            </button>
-          </div>
-
           {viewMode === 'single' ? (
             <div className="class-selector-wrap">
               <div className="select-with-icon">
@@ -444,6 +921,7 @@ export function ScheduleScreen({
           ) : (
             <div className="s5-schedule-filter-wrap" ref={filterPopoverRef}>
               <button
+                ref={filterFloating.refs.setReference}
                 type="button"
                 className={`button button-secondary ${filterPopoverOpen || activeMatrixFilterCount > 0 ? 'is-active' : ''}`}
                 onClick={() => setFilterPopoverOpen((v) => !v)}
@@ -457,10 +935,8 @@ export function ScheduleScreen({
                 )}
                 <ChevronDown
                   size={13}
-                  style={{
-                    transform: filterPopoverOpen ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 0.15s',
-                  }}
+                  aria-hidden="true"
+                  className={`s5-chevron-toggle ${filterPopoverOpen ? 'is-open' : ''}`}
                 />
               </button>
 
@@ -481,7 +957,14 @@ export function ScheduleScreen({
                 </button>
               )}
 
-              <MotionPopover isOpen={filterPopoverOpen} className="s5-schedule-filter-popover">
+              <MotionPopover
+                isOpen={filterPopoverOpen}
+                floatingRef={filterFloating.refs.setFloating}
+                floatingStyle={{ ...filterFloating.floatingStyles, zIndex: 380, right: 'auto' }}
+                className="s5-schedule-filter-popover"
+                role="dialog"
+                ariaLabel="Filter dan sorotan matriks jadwal"
+              >
                 <div className="s5-schedule-filter-popover-head">
                   <span className="s5-schedule-filter-popover-title">Filter &amp; Sorotan Matriks</span>
                   {activeMatrixFilterCount > 0 && (
@@ -591,38 +1074,35 @@ export function ScheduleScreen({
                 : 'Belum Dibuat'}
             </span>
           </button>
-
-          {viewMode === 'all' && (
-            <span className="s5-schedule-meta-pill" aria-label="Ringkasan rombel dan alokasi JP">
-              <span>{activeClasses.length} Rombel</span>
-              <span style={{ opacity: 0.35 }}>·</span>
-              <span>
-                {totalAllocatedJp}/{targetRequiredJp > 0 ? targetRequiredJp : totalAllocatedJp} JP ({totalAstroHours}j)
-              </span>
-            </span>
-          )}
         </div>
 
         <div className="schedule-toolbar-actions">
           <div style={{ position: 'relative' }} ref={viewOptionsRef}>
             <button
+              ref={viewFloating.refs.setReference}
               type="button"
+              aria-expanded={viewOptionsOpen}
               className={`button button-secondary ${viewOptionsOpen ? 'is-active' : ''}`}
               onClick={() => setViewOptionsOpen((v) => !v)}
               title="Sesuaikan tampilan warna dan label sel jadwal"
             >
-              <SlidersHorizontal size={14} />
+              <SlidersHorizontal size={14} aria-hidden="true" />
               <span>Tampilan</span>
               <ChevronDown
                 size={13}
-                style={{
-                  transform: viewOptionsOpen ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 0.15s',
-                }}
+                aria-hidden="true"
+                className={`s5-chevron-toggle ${viewOptionsOpen ? 'is-open' : ''}`}
               />
             </button>
 
-            <MotionPopover isOpen={viewOptionsOpen} className="view-options-popover">
+            <MotionPopover
+              isOpen={viewOptionsOpen}
+              floatingRef={viewFloating.refs.setFloating}
+              floatingStyle={{ ...viewFloating.floatingStyles, zIndex: 380, right: 'auto' }}
+              className="view-options-popover"
+              role="dialog"
+              ariaLabel="Pengaturan tampilan sel jadwal"
+            >
               <div>
                 <div className="view-popover-title">Format Visual Sel</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -652,345 +1132,70 @@ export function ScheduleScreen({
           </div>
 
           <Button onClick={onPublish} disabled={!hasEntries || !report.valid}>
-            <Check size={15} /> Terbitkan Jadwal
+            <Check size={15} aria-hidden="true" /> Terbitkan Jadwal
           </Button>
         </div>
       </div>
 
       <div className="schedule-workspace">
         {(() => {
-          const renderWeeklyMatrixTable = (clsId: string, clsName: string, interactiveMode: 'matrix' | 'single') => (
-            <table className={`master-class-weekly-table ${interactiveMode === 'single' ? 'is-single-mode' : ''}`}>
-              <thead>
-                <tr>
-                  <th className="col-time-th">JP / WAKTU</th>
-                  {activeDays.map((day) => (
-                    <th
-                      key={day}
-                      className={hoveredCoordinate?.day === day ? 'ruler-col-active' : ''}
-                    >
-                      {day}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {timelineRows.map((tRow) => {
-                  const timeStr = `${tRow.start}-${tRow.end}`;
-                  if (!tRow.isKbm) {
-                    return (
-                      <tr key={`agenda-${tRow.order}`}>
-                        <th className="jp-row-header non-kbm">
-                          <strong>{tRow.defaultLabel}</strong>
-                          <small>{timeStr}</small>
-                        </th>
-                        {activeDays.map((day) => {
-                          const slotDef = state.slots.find(
-                            (s) => s.day === day && s.order === tRow.order,
-                          );
-                          const actType = (slotDef?.activityType || tRow.activityType || '').toLowerCase();
-                          const actClass = actType.includes('upacara')
-                            ? 'upacara'
-                            : actType.includes('religi') || actType.includes('sholat')
-                            ? 'religi'
-                            : actType.includes('istirahat')
-                            ? 'istirahat'
-                            : 'lainnya';
-                          const label = slotDef?.activityName || slotDef?.label || tRow.defaultLabel;
-                          return (
-                            <td key={day}>
-                              <div
-                                className={`master-non-kbm-slot ${actClass}`}
-                                title={`${label} (${day}, ${timeStr} WIB): Non-KBM / Terkunci`}
-                              >
-                                <LockKeyhole size={10} style={{ display: 'inline-block', marginRight: 3, verticalAlign: -1 }} />
-                                {label}
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  }
-
-                  const jpNo = tRow.jpNo!;
-                  return (
-                    <tr key={jpNo}>
-                      <th
-                        className={`jp-row-header ${hoveredCoordinate?.jpNo === jpNo ? 'ruler-row-active' : ''}`}
-                      >
-                        <strong>JP {String(jpNo).padStart(2, '0')}</strong>
-                        <small>{timeStr}</small>
-                      </th>
-
-                      {activeDays.map((day) => {
-                        const slotDef = state.slots.find(
-                          (s) => s.day === day && s.kind === 'TEACHING' && s.jpNo === jpNo,
-                        );
-                        const blocked = isSlotBlocked(slotDef);
-                        const isCrosshair =
-                          hoveredCoordinate?.day === day &&
-                          hoveredCoordinate?.jpNo === jpNo;
-                        const isOver =
-                          (interactiveMode === 'single' || dragOverTarget?.classId === clsId) &&
-                          dragOverTarget?.day === day &&
-                          dragOverTarget?.jpNo === jpNo;
-                        const preview = isOver ? getDropPreviewStatus(clsId, day, jpNo) : null;
-                        const isTargetHighlighted =
-                          highlightedSlot?.classId === clsId &&
-                          highlightedSlot?.day === day &&
-                          highlightedSlot?.jpNo === jpNo;
-
-                        if (blocked) {
-                          const isOutOfKbm = !slotDef;
-                          const actType = (slotDef?.activityType || '').toLowerCase();
-                          const actClass = actType.includes('upacara')
-                            ? 'upacara'
-                            : actType.includes('religi') || actType.includes('sholat')
-                            ? 'religi'
-                            : actType.includes('istirahat')
-                            ? 'istirahat'
-                            : 'lainnya';
-
-                          return (
-                            <td
-                              key={day}
-                              className={isCrosshair ? 'ruler-crosshair-active' : ''}
-                              onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
-                              onMouseLeave={() => setHoveredCoordinate(null)}
-                            >
-                              <div
-                                className={`master-non-kbm-slot ${actClass} ${isOutOfKbm ? 'out-of-kbm' : ''}`}
-                                title={
-                                  isOutOfKbm
-                                    ? `Di Luar Jam KBM (${day}, JP ${jpNo})`
-                                    : `${slotDef?.activityName || slotDef?.activityType} (${day}, ${slotDef?.start}-${slotDef?.end} WIB)`
-                                }
-                              >
-                                {isOutOfKbm ? 'Selesai' : (slotDef?.activityName || slotDef?.activityType || 'NON-KBM')}
-                              </div>
-                            </td>
-                          );
-                        }
-
-                        const entry = getEntry(state, clsId, day, jpNo);
-
-                        if (!entry) {
-                          const assignReady = interactiveMode === 'single' && Boolean(selectedUnplaced);
-                          return (
-                            <td
-                              key={day}
-                              className={isCrosshair ? 'ruler-crosshair-active' : ''}
-                              style={{ position: 'relative' }}
-                              onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
-                              onMouseLeave={() => setHoveredCoordinate(null)}
-                              onDragOver={(e) => {
-                                if (draggedSlot?.classId === clsId || draggedUnplaced) {
-                                  e.preventDefault();
-                                  setDragOverTarget({ classId: clsId, day, jpNo });
-                                }
-                              }}
-                              onDragLeave={() => {
-                                if (
-                                  dragOverTarget?.classId === clsId &&
-                                  dragOverTarget?.day === day &&
-                                  dragOverTarget?.jpNo === jpNo
-                                ) {
-                                  setDragOverTarget(null);
-                                }
-                              }}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                setDragOverTarget(null);
-                                if (draggedSlot && draggedSlot.classId === clsId) {
-                                  onDropSlot(draggedSlot, { day, jpNo });
-                                  setDraggedSlot(null);
-                                } else if (draggedUnplaced && onAssignSlot) {
-                                  onAssignSlot(clsId, day, jpNo, draggedUnplaced.subjectId, draggedUnplaced.teacherId);
-                                  setDraggedUnplaced(null);
-                                }
-                              }}
-                            >
-                              {isOver && preview && (
-                                <div className={`drag-hud-overlay drag-hud-${preview.status}`}>
-                                  <span className="drag-hud-badge">{preview.message}</span>
-                                </div>
-                              )}
-                              <button
-                                type="button"
-                                data-slot-key={`${clsId}|${day}|${jpNo}`}
-                                className={`master-empty-slot ${assignReady ? 'is-assign-ready' : ''} ${
-                                  isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
-                                }`}
-                                onClick={() => {
-                                  if (interactiveMode === 'single' && selectedUnplaced && onAssignSlot) {
-                                    onAssignSlot(
-                                      clsId,
-                                      day,
-                                      jpNo,
-                                      selectedUnplaced.subjectId,
-                                      selectedUnplaced.teacherId,
-                                    );
-                                    setSelectedUnplaced(null);
-                                    return;
-                                  }
-                                  onEditSlot(clsId, day, jpNo);
-                                }}
-                                title={
-                                  assignReady && selectedUnplaced
-                                    ? `Klik untuk memasang ${selectedUnplaced.subjectName} pada ${day}, JP ${jpNo}`
-                                    : `Klik untuk mengisi jadwal Kelas ${clsName} pada ${day}, JP ${jpNo}`
-                                }
-                              >
-                                <span>{assignReady && selectedUnplaced ? `+ Pasang` : '+ Isi'}</span>
-                              </button>
-                            </td>
-                          );
-                        }
-
-                        const subject = getSubject(state, entry.subjectId);
-                        const teacher = getTeacher(state, entry.teacherId);
-
-                        const isHighlighted =
-                          (filterTeacherId && entry.teacherId === filterTeacherId) ||
-                          (filterSubjectId && entry.subjectId === filterSubjectId);
-
-                        let cellBg = '#f5f9f6';
-                        let cellBorder = '#d7e2da';
-                        let cellText = '#173637';
-
-                        if (colorizeCells && subject?.color) {
-                          const { bg, text } = getPrintableCellColor(subject.color);
-                          cellBg = `rgb(${bg.join(',')})`;
-                          cellBorder = `rgb(${text.map((v) => Math.min(220, v + 80)).join(',')})`;
-                          cellText = `rgb(${text.join(',')})`;
-                        }
-
-                        const subjLabel = compactLabels
-                          ? compactSubjectName(subject?.name || '', subject?.code)
-                          : subject?.name || 'Mapel';
-
-                        const teacherLabel = compactLabels
-                          ? compactTeacherName(teacher?.name || '', teacher?.code)
-                          : teacher?.name || '—';
-
-                        return (
-                          <td
-                            key={day}
-                            className={isCrosshair ? 'ruler-crosshair-active' : ''}
-                            style={{ position: 'relative' }}
-                            onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
-                            onMouseLeave={() => setHoveredCoordinate(null)}
-                            onDragOver={(e) => {
-                              if (draggedSlot?.classId === clsId || draggedUnplaced) {
-                                e.preventDefault();
-                                setDragOverTarget({ classId: clsId, day, jpNo });
-                              }
-                            }}
-                            onDragLeave={() => {
-                              if (
-                                dragOverTarget?.classId === clsId &&
-                                dragOverTarget?.day === day &&
-                                dragOverTarget?.jpNo === jpNo
-                              ) {
-                                setDragOverTarget(null);
-                              }
-                            }}
-                            onDrop={(e) => {
-                              e.preventDefault();
-                              setDragOverTarget(null);
-                              if (draggedSlot && draggedSlot.classId === clsId) {
-                                onDropSlot(draggedSlot, { day, jpNo });
-                                setDraggedSlot(null);
-                              } else if (draggedUnplaced && onAssignSlot) {
-                                onAssignSlot(clsId, day, jpNo, draggedUnplaced.subjectId, draggedUnplaced.teacherId);
-                                setDraggedUnplaced(null);
-                              }
-                            }}
-                          >
-                            {isOver && preview && (
-                              <div className={`drag-hud-overlay drag-hud-${preview.status}`}>
-                                <span className="drag-hud-badge">{preview.message}</span>
-                              </div>
-                            )}
-                            <div
-                              data-slot-key={`${clsId}|${day}|${jpNo}`}
-                              role="button"
-                              tabIndex={0}
-                              draggable={true}
-                              onDragStart={() => {
-                                setDraggedSlot({ classId: clsId, day, jpNo });
-                              }}
-                              onDragEnd={() => {
-                                setDraggedSlot(null);
-                                setDragOverTarget(null);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  onEditSlot(clsId, day, jpNo);
-                                }
-                              }}
-                              className={`master-slot-btn ${isHighlighted ? 'is-highlighted' : ''} ${
-                                isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
-                              }`}
-                              onClick={() => onEditSlot(clsId, day, jpNo)}
-                              style={{
-                                background: cellBg,
-                                borderColor: isHighlighted ? '#bc945e' : cellBorder,
-                                color: cellText,
-                                position: 'relative',
-                              }}
-                              title={`${subject?.name || 'Mapel'} (${teacher?.name || 'Guru'})\nKelas ${clsName} · ${day}, JP ${jpNo} (${timeStr})\nKlik untuk mengedit atau drag untuk memindahkan alokasi`}
-                            >
-                              <button
-                                type="button"
-                                className="quick-cell-trigger"
-                                title="Menu Cepat Slot"
-                                aria-label={`Menu cepat slot ${day} JP ${jpNo}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const rect = e.currentTarget.getBoundingClientRect();
-                                  setCellMenu({
-                                    classId: clsId,
-                                    day,
-                                    jpNo,
-                                    x: Math.min(window.innerWidth - 220, rect.left),
-                                    y: Math.min(window.innerHeight - 200, rect.bottom + 4),
-                                  });
-                                }}
-                              >
-                                <MoreHorizontal size={11} />
-                              </button>
-                              <div className="master-slot-subject">{subjLabel}</div>
-                              <div className="master-slot-teacher">
-                                {teacher?.code && <span className="teacher-code-badge">{teacher.code}</span>}
-                                <span className="teacher-name-text">{teacherLabel}</span>
-                              </div>
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          const renderClassTable = (clsId: string, clsName: string, interactiveMode: 'matrix' | 'single') => (
+            <WeeklyClassMatrixTable
+              clsId={clsId}
+              clsName={clsName}
+              interactiveMode={interactiveMode}
+              activeDays={activeDays}
+              timelineRows={timelineRows}
+              agendaSlotByKey={agendaSlotByKey}
+              teachingSlotByKey={teachingSlotByKey}
+              entryByKey={entryByKey}
+              subjectMap={subjectMap}
+              teacherMap={teacherMap}
+              filterTeacherId={filterTeacherId}
+              filterSubjectId={filterSubjectId}
+              colorizeCells={colorizeCells}
+              compactLabels={compactLabels}
+              highlightedSlot={highlightedSlot}
+              dragOverTarget={dragOverTarget}
+              selectedUnplaced={selectedUnplaced}
+              hasAnyDrag={Boolean(draggedUnplaced)}
+              draggedSlotClassId={draggedSlot?.classId}
+              getDropPreviewStatus={getDropPreviewStatus}
+              onEditSlot={onEditSlot}
+              onAssignSlot={onAssignSlot}
+              onClearSelectedUnplaced={handleClearSelectedUnplaced}
+              onDropOnCell={handleDropOnCell}
+              onDragOverCell={handleDragOverCell}
+              onDragLeaveCell={handleDragLeaveCell}
+              onDragStartSlot={handleDragStartSlot}
+              onDragEndSlot={handleDragEndSlot}
+              onOpenCellMenu={setCellMenu}
+            />
           );
 
           if (viewMode === 'all') {
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div className="master-matrix-workspace">
                   {visibleRombelRows.length === 0 ? (
-                    <div className="surface-card" style={{ padding: '36px', textAlign: 'center', color: '#687a75' }}>
-                      <p style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>
+                    <div
+                      className="surface-card"
+                      style={{
+                        padding: '36px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '12px',
+                        textAlign: 'center',
+                        color: '#526861',
+                      }}
+                    >
+                      <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600 }}>
                         Tidak ada kelas yang sesuai dengan filter yang dipilih.
                       </p>
                       <button
                         type="button"
                         className="button button-quiet"
-                        style={{ marginTop: '12px' }}
                         onClick={() => {
                           setFilterLevel('all');
                           setFilterRombelRow('all');
@@ -1006,7 +1211,7 @@ export function ScheduleScreen({
                           <div className="row-title-area">
                             <span className="row-badge">PARALEL</span>
                             <h3 className="row-title">{row.label}</h3>
-                            <span className="row-count">
+                            <span className="row-count s5-tnum">
                               ({row.classes.length} Kelas Berdampingan:{' '}
                               {row.classes.map((c) => c.name).join(' | ')})
                             </span>
@@ -1018,17 +1223,15 @@ export function ScheduleScreen({
 
                         <div className="master-matrix-horizontal-track">
                           {row.classes.map((cls) => {
-                            const classEntries = scheduleEntries.filter((e) => e.classId === cls.id);
-                            const classReqJp = state.requirements
-                              .filter((r) => r.classId === cls.id)
-                              .reduce((sum, r) => sum + r.requiredJP, 0);
+                            const classFilledCount = entriesCountByClass.get(cls.id) ?? 0;
+                            const classReqJp = reqJpByClass.get(cls.id) ?? 0;
 
                             return (
                               <ScheduleClassViewport
                                 key={cls.id}
                                 classNameValue={cls.name}
                                 levelLabel={`Tingkat ${cls.level}`}
-                                filledCount={classEntries.length}
+                                filledCount={classFilledCount}
                                 requiredCount={classReqJp}
                                 variant="matrix"
                                 headerExtra={
@@ -1041,11 +1244,11 @@ export function ScheduleScreen({
                                     }}
                                     title={`Buka Kelas ${cls.name} di Editor Per-Kelas`}
                                   >
-                                    <Edit2 size={11} /> Editor
+                                    <Edit2 size={11} aria-hidden="true" /> Editor
                                   </button>
                                 }
                               >
-                                {renderWeeklyMatrixTable(cls.id, cls.name, 'matrix')}
+                                {renderClassTable(cls.id, cls.name, 'matrix')}
                               </ScheduleClassViewport>
                             );
                           })}
@@ -1055,15 +1258,16 @@ export function ScheduleScreen({
                   )}
                 </div>
 
-                <div className="schedule-legend-row" style={{ marginTop: '6px' }}>
+                <div className="schedule-legend-row">
                   <span>
-                    <i className="legend-dot dot-teal" /> KBM Terisi
+                    <i className="legend-dot dot-teal" aria-hidden="true" /> KBM Terisi
                   </span>
                   <span>
-                    <i className="legend-dot dot-ivory" /> Slot Kosong
+                    <i className="legend-dot dot-ivory" aria-hidden="true" /> Slot Kosong
                   </span>
                   <span>
                     <span
+                      aria-hidden="true"
                       style={{
                         display: 'inline-block',
                         width: '10px',
@@ -1078,8 +1282,8 @@ export function ScheduleScreen({
                     Non-KBM
                   </span>
                   <span className="legend-spacer" />
-                  <button className="text-link" onClick={onOpenValidationModal}>
-                    Laporan Validasi <ArrowRight size={13} />
+                  <button type="button" className="text-link" onClick={onOpenValidationModal}>
+                    Laporan Validasi <ArrowRight size={13} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -1097,69 +1301,50 @@ export function ScheduleScreen({
             );
           }
 
-          const selectedClsObj = getClass(state, selectedClass);
-          const singleFilledCount = (state.draft ?? state.activeSchedule ?? []).filter(
-            (e) => e.classId === selectedClass,
-          ).length;
-          const singleTargetCount = state.requirements
-            .filter((item) => item.classId === selectedClass)
-            .reduce((sum, item) => sum + item.requiredJP, 0);
+          const selectedClsObj = classMap.get(selectedClass);
+          const singleFilledCount = entriesCountByClass.get(selectedClass) ?? 0;
+          const singleTargetCount = reqJpByClass.get(selectedClass) ?? 0;
           const singleDiff = singleFilledCount - singleTargetCount;
 
           return (
-            <>
+            <div className="schedule-single-stack">
               <div className="schedule-summary-row">
                 <div className="schedule-selected-class">
-                  <div className="class-monogram">{selectedClsObj?.name.slice(0, 2)}</div>
+                  <div className="class-monogram" aria-hidden="true">{selectedClsObj?.name.slice(0, 2)}</div>
                   <div>
                     <strong>Kelas {selectedClsObj?.name}</strong>
-                    <span>{state.settings.schoolName} · T.A. {state.settings.academicYear} ({state.settings.semester})</span>
+                    <span className="s5-tnum">{state.settings.schoolName} · T.A. {state.settings.academicYear} ({state.settings.semester})</span>
                   </div>
                 </div>
                 <div className="schedule-summary-metric">
                   <span>Alokasi terisi</span>
-                  <strong>
+                  <strong className="s5-tnum">
                     {singleFilledCount} <small>JP</small>
                   </strong>
                 </div>
                 <div className="schedule-summary-metric">
                   <span>Target Kebutuhan</span>
-                  <strong>
+                  <strong className="s5-tnum">
                     {singleTargetCount} <small>JP</small>
                   </strong>
                 </div>
                 <div className="schedule-summary-metric">
                   <span>Kepatuhan JP</span>
-                  <strong className={singleDiff === 0 ? 'is-ok' : 'is-danger'}>
+                  <strong className={`s5-tnum ${singleDiff === 0 ? 'is-ok' : 'is-danger'}`}>
                     {singleDiff === 0 ? '100% Pas' : singleDiff > 0 ? `+${singleDiff} JP` : `${singleDiff} JP`}
                   </strong>
                 </div>
                 <div className="schedule-summary-metric">
                   <span>Hari Aktif</span>
-                  <strong>{activeDays.length} <small>hari</small></strong>
+                  <strong className="s5-tnum">{activeDays.length} <small>hari</small></strong>
                 </div>
               </div>
 
               {highlightedSlot && highlightedSlot.classId === selectedClass && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                    flexWrap: 'wrap',
-                    padding: '10px 14px',
-                    marginBottom: '12px',
-                    borderRadius: '10px',
-                    background: '#FFFBEB',
-                    border: '1px solid #F3D999',
-                    color: '#78350F',
-                    fontSize: '12.5px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <AlertTriangle size={15} color="#B45309" />
-                    <span>
+                <div className="s5-inline-callout is-warning" role="status">
+                  <div className="s5-inline-callout-body">
+                    <AlertTriangle size={15} className="s5-inline-callout-icon" aria-hidden="true" />
+                    <span className="s5-tnum">
                       Menyorot slot sasaran hasil validasi: <strong>Kelas {selectedClsObj?.name}</strong> ·{' '}
                       <strong>{highlightedSlot.day}</strong> · <strong>JP {String(highlightedSlot.jpNo).padStart(2, '0')}</strong>. Klik sel tersorot untuk mengedit atau menukar posisi.
                     </span>
@@ -1183,25 +1368,25 @@ export function ScheduleScreen({
                 requiredCount={singleTargetCount}
                 variant="single"
               >
-                {renderWeeklyMatrixTable(selectedClass, selectedClsObj?.name ?? '', 'single')}
+                {renderClassTable(selectedClass, selectedClsObj?.name ?? '', 'single')}
               </ScheduleClassViewport>
 
-              <div className="schedule-legend-row" style={{ marginTop: '10px' }}>
-                <span><i className="legend-dot dot-teal" /> KBM Terisi</span>
-                <span><i className="legend-dot dot-ivory" /> Slot Kosong</span>
-                <span><LockKeyhole size={12} style={{ verticalAlign: -2, color: '#16483f' }} /> Non-KBM Terkunci</span>
+              <div className="schedule-legend-row">
+                <span><i className="legend-dot dot-teal" aria-hidden="true" /> KBM Terisi</span>
+                <span><i className="legend-dot dot-ivory" aria-hidden="true" /> Slot Kosong</span>
+                <span><LockKeyhole size={12} aria-hidden="true" style={{ verticalAlign: -2, color: '#16483f' }} /> Non-KBM Terkunci</span>
                 <span className="legend-spacer" />
-                <button className="text-link" onClick={onOpenValidationModal}>
-                  Laporan Validasi <ArrowRight size={13} />
+                <button type="button" className="text-link" onClick={onOpenValidationModal}>
+                  Laporan Validasi <ArrowRight size={13} aria-hidden="true" />
                 </button>
               </div>
 
               <div className="unplaced-bank-dock">
                 <div className="unplaced-dock-header" style={{ flexWrap: 'wrap', gap: '8px' }}>
                   <div className="unplaced-dock-title">
-                    <BookOpen size={16} color="#154236" />
+                    <BookOpen size={16} color="#154236" aria-hidden="true" />
                     <strong>Bank Kebutuhan Jam Kurikulum</strong>
-                    <span>{unplacedList.length} Mapel Belum Lengkap</span>
+                    <span className="s5-tnum">{unplacedList.length} Mapel Belum Lengkap</span>
                   </div>
                   {selectedUnplaced ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -1225,7 +1410,7 @@ export function ScheduleScreen({
 
                 {unplacedList.length === 0 ? (
                   <div className="unplaced-complete-banner">
-                    <CheckCircle2 size={16} />
+                    <CheckCircle2 size={16} aria-hidden="true" />
                     <span>Seluruh alokasi kebutuhan kurikulum untuk kelas ini telah lengkap terpenuhi (100%).</span>
                   </div>
                 ) : (
@@ -1263,62 +1448,67 @@ export function ScheduleScreen({
                           <div className="unplaced-card-meta">
                             <span className="unplaced-card-sub">{item.subjectName}</span>
                             <span className="unplaced-card-tch">
-                              <span className="teacher-code-badge">{item.teacherCode}</span>
+                              <span className="teacher-code-badge s5-tnum">{item.teacherCode}</span>
                               {item.teacherName}
                             </span>
                           </div>
-                          <span className="unplaced-card-badge">Sisa {item.remaining} JP</span>
+                          <span className="unplaced-card-badge s5-tnum">Sisa {item.remaining} JP</span>
                         </button>
                       );
                     })}
                   </div>
                 )}
               </div>
-            </>
+            </div>
           );
         })()}
 
       {cellMenu && (
         <div
           className="quick-cell-popover"
+          role="menu"
+          aria-label={`Aksi cepat slot ${cellMenu.day} JP ${cellMenu.jpNo}`}
           style={{ top: cellMenu.y, left: cellMenu.x }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="quick-menu-header">
             <strong>Aksi Cepat Slot</strong>
-            <small>{cellMenu.day}, JP {cellMenu.jpNo}</small>
+            <small className="s5-tnum">{cellMenu.day}, JP {cellMenu.jpNo}</small>
           </div>
           <button
             type="button"
+            role="menuitem"
             className="quick-menu-item"
             onClick={() => {
               onEditSlot(cellMenu.classId, cellMenu.day, cellMenu.jpNo);
               setCellMenu(null);
             }}
           >
-            <Pencil size={13} /> Edit Detail Lengkap
+            <Pencil size={13} aria-hidden="true" /> Edit Detail Lengkap
           </button>
           <button
             type="button"
+            role="menuitem"
             className="quick-menu-item"
             onClick={() => {
-              const entry = getEntry(state, cellMenu.classId, cellMenu.day, cellMenu.jpNo);
+              const entry = entryByKey.get(`${cellMenu.classId}|${cellMenu.day}|${cellMenu.jpNo}`);
               if (entry) setFilterTeacherId(entry.teacherId);
               setCellMenu(null);
             }}
           >
-            <Search size={13} /> Sorot Guru Ini
+            <Search size={13} aria-hidden="true" /> Sorot Guru Ini
           </button>
           {onClearSlot && (
             <button
               type="button"
+              role="menuitem"
               className="quick-menu-item danger"
               onClick={() => {
                 onClearSlot(cellMenu.classId, cellMenu.day, cellMenu.jpNo);
                 setCellMenu(null);
               }}
             >
-              <Trash2 size={13} /> Kosongkan Jam Ini
+              <Trash2 size={13} aria-hidden="true" /> Kosongkan Jam Ini
             </button>
           )}
         </div>

@@ -236,7 +236,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   font-size: 12.5px;
   font-weight: 600;
   margin: 1.5px 0;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
 }
 
@@ -280,7 +280,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  transition: margin-left 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: margin-left 210ms cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 100vh;
 }
 
@@ -350,7 +350,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   display: grid;
   place-items: center;
   position: relative;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sakala-bell-btn:hover {
@@ -461,13 +461,17 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   border: 1px solid var(--line);
   background: #ffffff;
   color: var(--ink);
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   line-height: 1.3;
 }
 
 .btn:hover, .button:hover {
   background: #fbf9f5;
   transform: translateY(-1px);
+}
+
+.btn:active, .button:active {
+  transform: scale(0.98);
 }
 
 .btn.primary, .button-primary {
@@ -910,7 +914,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   border: 1px solid #d4ddd7;
   background: #f7faf8;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 44px;
 }
 
@@ -965,7 +969,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .master-empty-slot span {
@@ -985,67 +989,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   opacity: 1;
 }
 
-/* Segmented view controls */
-.schedule-view-switcher {
-  display: flex;
-  background: #efeee8;
-  border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
-}
-
-.view-switch-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  transition: all 0.15s ease;
-}
-
-.view-switch-btn.active {
-  background: #ffffff;
-  color: var(--green);
-  font-weight: 700;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-}
-
-/* ========================================================================= */
-/* TABS (Plates 09-11 Master, Plates 12-16 Attendance, Plates 20-22 Settings)*/
-/* ========================================================================= */
-.tabs, .subnav-tabs {
-  display: flex;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 16px;
-  overflow-x: auto;
-}
-
-.tab, .subnav-tab {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  padding: 9px 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  border-bottom: 2.5px solid transparent;
-  transition: all 0.15s ease;
-  cursor: pointer;
-}
-
-.tab:hover, .subnav-tab:hover {
-  color: var(--ink);
-}
-
-.tab.active, .subnav-tab.active {
-  color: var(--green);
-  font-weight: 700;
-  border-color: var(--gold);
-}
+/* Segmented view controls and tabs governed by canonical PorcelainTabs in sakala-design-system.css */
 
 /* ========================================================================= */
 /* MODALS & DIALOGS (Plate 18 Export, Plate 04 Slot Edit)                    */
@@ -1105,7 +1049,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  animation: toastIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: toastIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes toastIn {
@@ -1150,6 +1094,20 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .hero:after {
     font-size: 130px;
     top: -20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sakala-nav-item,
+  .main-shell,
+  .sakala-bell-btn,
+  .btn,
+  .button,
+  .master-slot-btn,
+  .master-empty-slot,
+  .toast {
+    animation: none;
+    transition: none;
   }
 }
 }

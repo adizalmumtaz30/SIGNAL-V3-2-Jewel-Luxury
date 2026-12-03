@@ -733,7 +733,7 @@ export function deleteDraftFromState(
   );
 
   if (!matchedDraft && !matchedDoc) {
-    throw new Error('Draft dokumen tidak ditemukan di penyimpanan lokal.');
+    throw new Error('Draft dokumen tidak ditemukan di workspace.');
   }
 
   if (matchedDoc && (matchedDoc.status !== 'DRAFT' || Boolean(matchedDoc.documentNumber))) {
