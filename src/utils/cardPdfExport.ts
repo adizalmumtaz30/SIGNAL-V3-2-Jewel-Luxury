@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import {
   CARD_DIMENSIONS_MM,
   getCanvasDimensionsPx,
+  getPaletteById,
   getPresetElementsForTemplate,
   getTemplateById,
 } from '../domain/cards/templates';
@@ -14,12 +15,20 @@ import {
   type CardElementStyle,
   type CardRecipient,
   type CustomRosterMember,
+  type GlobalCardIdentity,
   type InstitutionProfile,
   type PreflightIssue,
   type StudentRecord,
 } from '../domain/cards/types';
 import type { AppSettings, Teacher } from '../domain/types';
 import { resolveElementBoundText } from '../components/cards/CardStudioCanvas';
+import { resolveElementWithPalette } from './cardBarcode';
+import {
+  drawBarcode2d,
+  drawBiodataList2d,
+  drawMadrasahDecor2d,
+  drawRulesList2d,
+} from './cardCanvasDecorDraw';
 import { getDefaultMadrasahLogo } from './madrasahLogo';
 
 export function recipientFromStudent(student: StudentRecord): CardRecipient {
@@ -33,6 +42,7 @@ export function recipientFromStudent(student: StudentRecord): CardRecipient {
   ].filter(Boolean);
   return {
     id: student.id,
+    cardKind: 'student',
     fullName: student.fullName,
     primaryIdLabel: student.nisn ? 'NISN' : 'NIS',
     primaryIdValue: student.nisn || student.nis || '—',
@@ -45,7 +55,14 @@ export function recipientFromStudent(student: StudentRecord): CardRecipient {
     metaLine: metaParts.join(' · '),
     className: student.className || '',
     birthLine,
+    birthPlace: student.birthPlace || '',
+    birthDate: student.birthDate || '',
+    addressShort: student.addressShort || '',
+    nis: student.nis || '',
+    nisn: student.nisn || '',
     guardianLine: student.guardianName,
+    guardianPhone: student.guardianPhone || '',
+    roleOrPosition: 'Siswa Aktif',
     photoDataUrl: student.photoDataUrl || '',
     photoCrop: student.photoCrop ?? DEFAULT_PHOTO_CROP,
     gender: student.gender,
@@ -58,6 +75,7 @@ export function recipientFromStudent(student: StudentRecord): CardRecipient {
 export function recipientFromTeacher(teacher: Teacher): CardRecipient {
   return {
     id: teacher.id,
+    cardKind: 'teacher',
     fullName: teacher.name,
     primaryIdLabel: teacher.nip ? 'NIP/NPK' : 'Kode Guru',
     primaryIdValue: teacher.nip || teacher.code || '—',
@@ -66,6 +84,7 @@ export function recipientFromTeacher(teacher: Teacher): CardRecipient {
     badgeText: teacher.roleTitle || 'Dewan Guru',
     metaLine: teacher.isActive ? 'Pendidik Aktif Madrasah' : 'Nonaktif',
     className: teacher.code || 'GURU',
+    roleOrPosition: teacher.roleTitle || 'Dewan Guru',
     photoDataUrl: '',
     photoCrop: DEFAULT_PHOTO_CROP,
     gender: teacher.gender === 'female' ? 'P' : 'L',
@@ -79,6 +98,7 @@ export function recipientFromCustomMember(
 ): CardRecipient {
   return {
     id: member.id,
+    cardKind: 'committee',
     fullName: member.fullName,
     primaryIdLabel: 'No. Kartu',
     primaryIdValue: member.codeOrNumber || '—',
@@ -87,12 +107,62 @@ export function recipientFromCustomMember(
     badgeText: member.roleOrPosition || 'Panitia',
     metaLine: [member.unitOrClass, member.roomOrDetail].filter(Boolean).join(' · '),
     className: member.unitOrClass || member.roleOrPosition || '',
+    examRoomOrPost: member.roomOrDetail || '',
+    roleOrPosition: member.roleOrPosition || 'Panitia',
     photoDataUrl: member.photoDataUrl || '',
     photoCrop: member.photoCrop ?? DEFAULT_PHOTO_CROP,
     gender: member.gender,
     qrPayload: `SAKALA-EVENT|${member.codeOrNumber || member.id}|${member.fullName}|${
       member.roleOrPosition
     }|${schoolName}`,
+  };
+}
+
+export function recipientFromGlobalIdentity(
+  identity: GlobalCardIdentity,
+  schoolName = 'Madrasah'
+): CardRecipient {
+  const birthLine =
+    identity.birthPlace || identity.birthDate
+      ? [identity.birthPlace, identity.birthDate].filter(Boolean).join(', ')
+      : undefined;
+  const metaParts = [
+    identity.addressShort,
+    identity.examRoomOrPost,
+    identity.guardianName ? `Wali: ${identity.guardianName}` : '',
+  ].filter(Boolean);
+
+  return {
+    id: identity.id,
+    cardKind: identity.cardKind,
+    fullName: identity.fullName,
+    primaryIdLabel: identity.primaryIdLabel || 'ID',
+    primaryIdValue: identity.primaryIdValue || '—',
+    secondaryLabel: identity.secondaryIdLabel || 'Kelas / Unit',
+    secondaryValue:
+      identity.secondaryIdValue || identity.unitOrClass || identity.roleOrPosition || '—',
+    badgeText: identity.roleOrPosition || identity.unitOrClass || 'Pemegang Kartu',
+    metaLine: metaParts.join(' · '),
+    className: identity.unitOrClass || '',
+    birthLine,
+    birthPlace: identity.birthPlace || '',
+    birthDate: identity.birthDate || '',
+    addressShort: identity.addressShort || '',
+    nis: identity.secondaryIdLabel === 'NIS' ? identity.secondaryIdValue : '',
+    nisn: identity.primaryIdLabel === 'NISN' ? identity.primaryIdValue : '',
+    guardianLine: identity.guardianName || '',
+    guardianPhone: identity.guardianPhone || '',
+    bloodType: identity.bloodType || '',
+    examRoomOrPost: identity.examRoomOrPost || '',
+    sessionOrShift: identity.sessionOrShift || '',
+    roleOrPosition: identity.roleOrPosition || '',
+    validUntilOverride: identity.validUntilOverride || '',
+    photoDataUrl: identity.photoDataUrl || '',
+    photoCrop: identity.photoCrop ?? DEFAULT_PHOTO_CROP,
+    gender: identity.gender,
+    qrPayload: `SAKALA-${identity.cardKind.toUpperCase()}|${
+      identity.primaryIdValue || identity.id
+    }|${identity.fullName}|${identity.unitOrClass || identity.roleOrPosition}|${schoolName}`,
   };
 }
 
@@ -333,9 +403,10 @@ function resolveNumericRadius(
 }
 
 function canvasFontString(style: CardElementStyle, sizePx: number): string {
+  const fStyle = style.fontStyle === 'italic' ? 'italic ' : '';
   const weight = style.fontWeight ?? 600;
   const family = style.fontFamily ?? 'Plus Jakarta Sans';
-  return `${weight} ${sizePx}px "${family}", "Plus Jakarta Sans", sans-serif`;
+  return `${fStyle}${weight} ${sizePx}px "${family}", "Plus Jakarta Sans", sans-serif`;
 }
 
 function wrapWordsIntoLines(
@@ -384,10 +455,12 @@ function drawFittedTextElement(
 
   if (!displayText.trim()) return;
 
-  const maxLines = style.maxLines ?? 2;
+  const isWrapEnabled = style.wrapText === true;
+  const isSingleLine = style.wrapText === false;
+  const maxLines = isSingleLine ? 1 : isWrapEnabled ? Math.max(10, style.maxLines ?? 14) : style.maxLines ?? 2;
   const maxFont = style.fontSize ?? 24;
   const minFont = Math.min(style.minFontSize ?? 11, maxFont);
-  const lineHeightRatio = style.lineHeight ?? 1.24;
+  const lineHeightRatio = style.lineHeight ?? (maxLines > 2 ? 1.4 : 1.24);
 
   // Binary search best fitting font size without truncating with ellipsis
   let lo = Math.max(8, minFont - 2);
@@ -398,7 +471,9 @@ function drawFittedTextElement(
   for (let iter = 0; iter < 12 && lo <= hi; iter += 1) {
     const mid = Math.floor((lo + hi) / 2);
     ctx.font = canvasFontString(style, mid);
-    const lines = wrapWordsIntoLines(ctx, displayText, Math.max(20, width - 4));
+    const lines = isSingleLine
+      ? [displayText]
+      : wrapWordsIntoLines(ctx, displayText, Math.max(20, width - 4));
     const totalHeight = lines.length * mid * lineHeightRatio;
     const anyWordOverflow = lines.some((l) => ctx.measureText(l).width > width + 2);
 
@@ -413,7 +488,11 @@ function drawFittedTextElement(
 
   // Final measure pass
   ctx.font = canvasFontString(style, chosenSize);
-  chosenLines = wrapWordsIntoLines(ctx, displayText, Math.max(20, width - 4)).slice(0, maxLines);
+  chosenLines = isSingleLine
+    ? [displayText]
+    : wrapWordsIntoLines(ctx, displayText, Math.max(20, width - 4)).slice(0, maxLines);
+  ctx.save();
+  ctx.globalAlpha = (ctx.globalAlpha ?? 1) * (style.opacity ?? 1);
   ctx.fillStyle = style.color ?? '#0F2922';
   ctx.textBaseline = 'top';
 
@@ -424,12 +503,31 @@ function drawFittedTextElement(
 
   const stepY = chosenSize * lineHeightRatio;
   const blockH = chosenLines.length * stepY;
-  let drawY = y + Math.max(0, (height - blockH) / 2);
+  let drawY =
+    style.verticalAlign === 'top'
+      ? y
+      : style.verticalAlign === 'bottom'
+      ? y + Math.max(0, height - blockH)
+      : y + Math.max(0, (height - blockH) / 2);
 
   for (const line of chosenLines) {
     ctx.fillText(line, drawX, drawY);
+    if (style.textDecoration === 'underline' || style.textDecoration === 'line-through') {
+      const lw = ctx.measureText(line).width;
+      const lineStartX =
+        align === 'center' ? drawX - lw / 2 : align === 'right' ? drawX - lw : drawX;
+      const decY =
+        style.textDecoration === 'underline' ? drawY + chosenSize * 1.05 : drawY + chosenSize * 0.56;
+      ctx.strokeStyle = style.color ?? '#0F2922';
+      ctx.lineWidth = Math.max(1, chosenSize * 0.065);
+      ctx.beginPath();
+      ctx.moveTo(lineStartX, decY);
+      ctx.lineTo(lineStartX + lw, decY);
+      ctx.stroke();
+    }
     drawY += stepY;
   }
+  ctx.restore();
 }
 
 function drawCanvasSvgDecor(
@@ -440,6 +538,10 @@ function drawCanvasSvgDecor(
   h: number,
   style: CardElementStyle
 ) {
+  if (drawMadrasahDecor2d(ctx, w, h, style)) {
+    return;
+  }
+
   const variant = style.decorVariant ?? 'guilloche_wave';
   const accent = style.accentColor || '#064E3B';
   const secondary = style.secondaryColor || '#D4AF37';
@@ -644,13 +746,19 @@ export async function renderElementsToCanvasDataUrl(params: {
   if (!ctx) return null;
 
   const template = getTemplateById(params.customization.templateId);
+  const activePalette = getPaletteById(
+    params.customization.paletteId || template.defaultPaletteId,
+    params.customization.customPrimaryHex
+  );
+  const isUploadedTemplate = params.customization.templateId.startsWith('uploaded-');
   const isDarkFront = params.side === 'front' && Boolean(template.isDark);
-  const surfaceBg =
-    params.side === 'back'
-      ? '#FFFFFF'
-      : params.customization.customPrimaryHex && template.isDark
-      ? params.customization.customPrimaryHex
-      : template.surfaceBackground;
+  const surfaceBg = isUploadedTemplate
+    ? activePalette.surface || '#FCF7EE'
+    : params.side === 'back'
+    ? '#FFFFFF'
+    : params.customization.customPrimaryHex && template.isDark
+    ? params.customization.customPrimaryHex
+    : template.surfaceBackground;
 
   ctx.save();
   ctx.scale(scale, scale);
@@ -698,6 +806,7 @@ export async function renderElementsToCanvasDataUrl(params: {
       if (el.type === 'signature' && !params.customization.showSignature) return false;
       return true;
     })
+    .map((el) => resolveElementWithPalette(el, activePalette, params.customization.templateId))
     .sort((a, b) => a.zIndex - b.zIndex);
 
   for (const el of ordered) {
@@ -711,7 +820,47 @@ export async function renderElementsToCanvasDataUrl(params: {
     }
 
     if (el.type === 'svg_decor') {
-      drawCanvasSvgDecor(ctx, el.x, el.y, el.width, el.height, el.style);
+      drawCanvasSvgDecor(ctx, el.x, el.y, el.width, el.height, {
+        ...el.style,
+        showLanyardSlot: params.customization.showLanyardSlot !== false,
+      });
+      ctx.restore();
+      continue;
+    }
+
+    if (el.type === 'barcode') {
+      const code = resolveElementBoundText(el, bindingCtx);
+      drawBarcode2d(ctx, code, el.x, el.y, el.width, el.height, el.style);
+      ctx.restore();
+      continue;
+    }
+
+    if (el.type === 'biodata_list') {
+      drawBiodataList2d(
+        ctx,
+        el.x,
+        el.y,
+        el.width,
+        el.style,
+        params.recipient,
+        params.customization,
+        params.academicYear,
+        activePalette
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if (el.type === 'rules_list') {
+      drawRulesList2d(
+        ctx,
+        el.x,
+        el.y,
+        el.width,
+        el.style,
+        params.customization,
+        activePalette
+      );
       ctx.restore();
       continue;
     }
@@ -897,14 +1046,31 @@ export async function renderElementsToCanvasDataUrl(params: {
 
     if (el.type === 'badge') {
       const label = resolveElementBoundText(el, bindingCtx);
-      const radius = resolveNumericRadius(el.style.borderRadius, el.width, el.height);
-      drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, radius);
-      ctx.fillStyle = el.style.backgroundColor ?? '#064E3B';
-      ctx.fill();
-      if (el.style.borderWidth && el.style.borderColor) {
-        ctx.lineWidth = el.style.borderWidth;
-        ctx.strokeStyle = el.style.borderColor;
+      if (el.style.shapeVariant === 'hexagon_banner') {
+        const tip = 24;
+        ctx.beginPath();
+        ctx.moveTo(el.x + tip, el.y + 2);
+        ctx.lineTo(el.x + el.width - tip, el.y + 2);
+        ctx.lineTo(el.x + el.width - 2, el.y + el.height / 2);
+        ctx.lineTo(el.x + el.width - tip, el.y + el.height - 2);
+        ctx.lineTo(el.x + tip, el.y + el.height - 2);
+        ctx.lineTo(el.x + 2, el.y + el.height / 2);
+        ctx.closePath();
+        ctx.fillStyle = el.style.backgroundColor ?? activePalette.primary;
+        ctx.fill();
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = el.style.borderColor ?? activePalette.accent ?? '#D4AF37';
         ctx.stroke();
+      } else {
+        const radius = resolveNumericRadius(el.style.borderRadius, el.width, el.height);
+        drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, radius);
+        ctx.fillStyle = el.style.backgroundColor ?? '#064E3B';
+        ctx.fill();
+        if (el.style.borderWidth && el.style.borderColor) {
+          ctx.lineWidth = el.style.borderWidth;
+          ctx.strokeStyle = el.style.borderColor;
+          ctx.stroke();
+        }
       }
       const padX = el.style.paddingX ?? 12;
       const padY = el.style.paddingY ?? 4;
@@ -915,7 +1081,7 @@ export async function renderElementsToCanvasDataUrl(params: {
         el.y + padY,
         Math.max(30, el.width - padX * 2),
         Math.max(16, el.height - padY * 2),
-        { ...el.style, textAlign: 'center', maxLines: 1 }
+        { ...el.style, textAlign: 'center', maxLines: el.style.maxLines ?? 1 }
       );
       ctx.restore();
       continue;

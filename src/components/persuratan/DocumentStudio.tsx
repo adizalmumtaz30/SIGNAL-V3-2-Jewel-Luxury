@@ -144,13 +144,16 @@ import {
   buildKonsideransSkNodes,
   buildLetterNumberAssistantPreview,
   buildSmartVariableCatalog,
+  buildSmartVariableValueMap,
   buildTeacherWorkloadTableNodes,
   buildTembusanYthNodes,
   cleanPastedOfficialHtml,
   containsRecipientVariables,
   deleteRevisionCheckpoint,
   exportOfficialLetterToDocxBytes,
+  formatHumanTokenName,
   generateVerificationQrSvg,
+  getSmartVariableDisplayLabel,
   hydrateMentionNodesInContent,
   importDocxArrayBufferToCleanHtml,
   listRevisionCheckpoints,
@@ -158,6 +161,7 @@ import {
   normalizeStudioContentForPersistence,
   resolveSmartVariablesInContent,
   saveRevisionCheckpoint,
+  splitTextWithHumanTokens,
   upsertTableAutoTotalRow,
   type SmartVariableCatalogItem,
   type StudioRevisionCheckpoint,
@@ -252,14 +256,61 @@ export interface DocumentStudioProps {
   onNotify?: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
-function renderStaticInlineNodes(nodes: TipTapJSONNode[] | undefined) {
+interface StudioStaticRenderOpts {
+  state?: AppState;
+  recipientTeacher?: AppState['teachers'][number] | null;
+  suggestedDocumentNumber?: string;
+}
+
+function renderStaticInlineNodes(
+  nodes: TipTapJSONNode[] | undefined,
+  opts?: StudioStaticRenderOpts
+) {
   if (!nodes || nodes.length === 0) return null;
+  const valueMap = opts?.state
+    ? buildSmartVariableValueMap(opts.state, opts.recipientTeacher)
+    : null;
+
   return nodes.map((child, idx) => {
     if (child.type === 'hardBreak') return <br key={idx} />;
+    if (child.type === 'mention') {
+      const key = String(child.attrs?.id ?? '').trim().toLowerCase();
+      const isResolved = Boolean(valueMap && key && key in valueMap);
+      const textValue = isResolved
+        ? valueMap![key]
+        : key
+          ? getSmartVariableDisplayLabel(key)
+          : String(child.attrs?.label ?? '').replace(/^\{\{|\}\}$/g, '') || 'Isian Surat';
+      return (
+        <span key={idx} className={isResolved ? undefined : 's04-paper-token-slot'}>
+          {textValue}
+        </span>
+      );
+    }
     if (child.type !== 'text') return null;
     const text = child.text ?? '';
+    const segments = splitTextWithHumanTokens(text, {
+      state: opts?.state,
+      recipientTeacher: opts?.recipientTeacher,
+      suggestedDocumentNumber: opts?.suggestedDocumentNumber,
+    });
+    const renderedContent: React.ReactNode =
+      segments.length <= 1 && (!segments[0] || segments[0].kind === 'text')
+        ? text
+        : segments.map((seg, sIdx) =>
+            seg.kind === 'slot' || seg.kind === 'number' ? (
+              <span
+                key={sIdx}
+                className={`s04-paper-token-slot ${seg.kind === 'number' ? 'is-auto-number' : ''}`}
+              >
+                {seg.text}
+              </span>
+            ) : (
+              <span key={sIdx}>{seg.text}</span>
+            )
+          );
     const marks = new Set((child.marks ?? []).map((m) => m.type));
-    let el: React.ReactNode = text;
+    let el: React.ReactNode = renderedContent;
     if (marks.has('underline')) el = <u>{el}</u>;
     if (marks.has('italic')) el = <em>{el}</em>;
     if (marks.has('bold')) el = <strong>{el}</strong>;
@@ -286,15 +337,21 @@ function getStaticStudioTableColWidth(layout: string, colIdx: number): string | 
   return undefined;
 }
 
-function renderStaticPreviewNodes(nodes: TipTapJSONNode[]) {
+function renderStaticPreviewNodes(
+  nodes: TipTapJSONNode[],
+  opts?: StudioStaticRenderOpts
+) {
   return nodes.map((node, idx) => {
     const align =
       node.attrs?.textAlign && typeof node.attrs.textAlign === 'string'
         ? (node.attrs.textAlign as 'left' | 'center' | 'right' | 'justify')
         : undefined;
-    const text = (node.content ?? [])
-      .map((c) => (typeof c.text === 'string' ? c.text : ''))
-      .join('');
+    const hasInlineContent = (node.content ?? []).some(
+      (c) =>
+        (typeof c.text === 'string' && c.text.length > 0) ||
+        c.type === 'mention' ||
+        c.type === 'hardBreak'
+    );
 
     if (node.type === 'pageBreak') {
       return (
@@ -324,20 +381,20 @@ function renderStaticPreviewNodes(nodes: TipTapJSONNode[]) {
       if (lvl === 1) {
         return (
           <h1 key={idx} style={{ textAlign: align }}>
-            {renderStaticInlineNodes(node.content)}
+            {renderStaticInlineNodes(node.content, opts)}
           </h1>
         );
       }
       if (lvl === 3) {
         return (
           <h3 key={idx} style={{ textAlign: align }}>
-            {renderStaticInlineNodes(node.content)}
+            {renderStaticInlineNodes(node.content, opts)}
           </h3>
         );
       }
       return (
         <h2 key={idx} style={{ textAlign: align }}>
-          {renderStaticInlineNodes(node.content)}
+          {renderStaticInlineNodes(node.content, opts)}
         </h2>
       );
     }
@@ -351,7 +408,7 @@ function renderStaticPreviewNodes(nodes: TipTapJSONNode[]) {
           {(node.content ?? []).map((li, liIdx) => (
             <li key={liIdx}>
               {(li.content ?? []).map((p, pIdx) => (
-                <span key={pIdx}>{renderStaticInlineNodes(p.content)}</span>
+                <span key={pIdx}>{renderStaticInlineNodes(p.content, opts)}</span>
               ))}
             </li>
           ))}
@@ -428,7 +485,7 @@ function renderStaticPreviewNodes(nodes: TipTapJSONNode[]) {
                               key={pIdx}
                               style={isEmpty ? { minHeight: '1.15em', margin: 0 } : { margin: 0 }}
                             >
-                              {isEmpty ? '\u00A0' : renderStaticInlineNodes(p.content)}
+                              {isEmpty ? '\u00A0' : renderStaticInlineNodes(p.content, opts)}
                             </p>
                           );
                         })}
@@ -442,10 +499,10 @@ function renderStaticPreviewNodes(nodes: TipTapJSONNode[]) {
         </table>
       );
     }
-      const isEmptyPara = !text;
+      const isEmptyPara = !hasInlineContent;
       return (
         <p key={idx} style={{ textAlign: align, ...(isEmptyPara ? { minHeight: '1.1em' } : {}) }}>
-          {isEmptyPara ? '\u00A0' : renderStaticInlineNodes(node.content)}
+          {isEmptyPara ? '\u00A0' : renderStaticInlineNodes(node.content, opts)}
         </p>
       );
     });
@@ -1146,7 +1203,7 @@ export function DocumentStudio({
               type: 'mention',
               attrs: {
                 id: item.key,
-                label: `{{${item.key}}}`,
+                label: item.displayName || getSmartVariableDisplayLabel(item.key),
               },
             },
             { type: 'text', text: ' ' },
@@ -1636,14 +1693,22 @@ export function DocumentStudio({
 
   const handleFocusPlaceholderToken = (tokenKey: string) => {
     const needle = `{{${tokenKey}}}`;
+    const friendlyLabel = formatHumanTokenName(tokenKey);
     if (!editor) {
-      onNotify?.(`Token ${needle} dapat disunting langsung pada naskah Editor Naskah.`, 'info');
+      onNotify?.(`Isian ${friendlyLabel} dapat disunting langsung pada naskah Editor Naskah.`, 'info');
       return;
     }
 
     let matchRange: { from: number; to: number } | null = null;
     editor.state.doc.descendants((node, pos) => {
       if (matchRange) return false;
+      if (
+        node.type.name === 'mention' &&
+        String(node.attrs?.id ?? '').toLowerCase() === tokenKey.toLowerCase()
+      ) {
+        matchRange = { from: pos, to: pos + node.nodeSize };
+        return false;
+      }
       if (node.isText && typeof node.text === 'string') {
         const idx = node.text.indexOf(needle);
         if (idx !== -1) {
@@ -1657,9 +1722,9 @@ export function DocumentStudio({
     if (matchRange) {
       const range = matchRange as { from: number; to: number };
       editor.chain().focus().setTextSelection(range).scrollIntoView().run();
-      onNotify?.(`Placeholder ${needle} disorot pada naskah untuk segera diisi.`, 'info');
+      onNotify?.(`Isian ${friendlyLabel} disorot pada naskah untuk segera dilengkapi.`, 'info');
     } else {
-      onNotify?.(`Placeholder ${needle} tidak ditemukan lagi pada posisi aktif.`, 'info');
+      onNotify?.(`Isian ${friendlyLabel} tidak ditemukan lagi pada posisi aktif.`, 'info');
     }
   };
 
@@ -1857,7 +1922,6 @@ export function DocumentStudio({
             )}
             <div className="s04-meta-line s5-tnum">
               <span className="s5-telemetry-pill is-tone-neutral">
-                <span className="s04-meta-code">{draft.templateSnapshot.code}</span>
                 <span>{draft.templateSnapshot.name}</span>
               </span>
               <span className={`s5-telemetry-pill ${copyableDocumentNumber.isOfficial ? 'is-tone-emerald' : 'is-tone-neutral'}`}>
@@ -2195,10 +2259,18 @@ export function DocumentStudio({
                         onMouseDown={preserveFocusMouseDown}
                         onClick={() => handleInsertSmartVariable(item)}
                       >
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', fontWeight: 700, color: '#064e3b' }}>
-                          {item.label}
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#064e3b' }}>
+                          {item.displayName ?? getSmartVariableDisplayLabel(item.key)}
                         </span>
-                        <kbd>{item.category === 'penerima' ? 'Merge' : item.category}</kbd>
+                        <kbd>
+                          {item.category === 'penerima'
+                            ? 'Massal'
+                            : item.category === 'institusi'
+                              ? 'Madrasah'
+                              : item.category === 'guru'
+                                ? 'Guru'
+                                : 'Kelas'}
+                        </kbd>
                       </button>
                     ))}
                   </div>
@@ -2774,7 +2846,7 @@ export function DocumentStudio({
                 <strong>{docOutline.listCount}</strong>
               </div>
               <div>
-                <span>Token</span>
+                <span>Isian</span>
                 <strong>{textStats.unresolvedTokens.length}</strong>
               </div>
             </div>
@@ -2925,7 +2997,12 @@ export function DocumentStudio({
                 onCloseMention={() => setMentionState(null)}
                 activeLintIssue={activeLintIssue}
                 onCloseLintPopover={() => setActiveLintIssue(null)}
-                ssrFallback={renderStaticPreviewNodes(canonicalDocJson.content)}
+                ssrFallback={renderStaticPreviewNodes(canonicalDocJson.content, {
+                  state,
+                  suggestedDocumentNumber: copyableDocumentNumber.isOfficial
+                    ? copyableDocumentNumber.value
+                    : undefined,
+                })}
               />
 
               {/* Optional Verification QR Seal & Digital Madrasah Stamp Preview */}
@@ -3116,7 +3193,7 @@ export function DocumentStudio({
                   },
                   {
                     id: 'placeholders',
-                    label: 'Token',
+                    label: 'Isian Surat',
                     icon: <Tag size={13} aria-hidden="true" />,
                     count: textStats.unresolvedTokens.length,
                   },
@@ -3205,10 +3282,7 @@ export function DocumentStudio({
                     </div>
                     <div className="s04-dl-item">
                       <dt>Template Sumber</dt>
-                      <dd>
-                        {draft.templateSnapshot.code} — {draft.templateSnapshot.name} (v
-                        {draft.templateSnapshot.version})
-                      </dd>
+                      <dd>{draft.templateSnapshot.name}</dd>
                     </div>
                     <div className="s04-dl-item">
                       <dt>Tanggal Dokumen</dt>
@@ -3238,136 +3312,158 @@ export function DocumentStudio({
                     </div>
                   </dl>
 
-                  {/* Asisten Nomor Surat & Bulan Romawi Otomatis */}
-                  <div className="s04-assistant-box" role="region" aria-label="Asisten Nomor Surat dan Bulan Romawi">
-                    <div className="s04-assistant-head">
-                      <strong>Asisten Nomor Surat &amp; Romawi</strong>
-                      <span className="s5-tnum">Bulan {letterNumberAssistant.romanMonth}</span>
-                    </div>
-                    <div className="s04-field">
-                      <label htmlFor="s04-class-code-select">Kode Klasifikasi Madrasah</label>
-                      <select
-                        id="s04-class-code-select"
-                        value={letterNumberAssistant.classificationCode}
-                        onChange={(e) => setAssistantClassCode(e.target.value)}
-                      >
-                        {MADRASAH_CLASSIFICATION_CODES.map((opt) => (
-                          <option key={opt.code} value={opt.code}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="s04-assistant-preview s5-tnum">
-                      <span>{letterNumberAssistant.suggestedNumber}</span>
-                      <button
-                        type="button"
-                        className="s5-copy-confirm-btn"
-                        onClick={() => {
-                          void copyTextSafe(letterNumberAssistant.suggestedNumber);
-                          onNotify?.(`Nomor ${letterNumberAssistant.suggestedNumber} disalin.`, 'success');
-                        }}
-                      >
-                        <Copy size={11} aria-hidden="true" />
-                        <span>Salin</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Segel Verifikasi QR & Stempel / TTD Digital */}
-                  <div className="s04-assistant-box" role="region" aria-label="Segel QR Verifikasi dan Stempel">
-                    <div className="s04-assistant-head">
-                      <strong>Keabsahan &amp; Segel Dokumen</strong>
-                    </div>
-                    <div className="s04-checkbox-stack">
-                      <label className="s04-checkbox-row">
-                        <input
-                          type="checkbox"
-                          checked={includeQrSeal}
-                          onChange={(e) => setIncludeQrSeal(e.target.checked)}
-                        />
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                          <QrCode size={13} aria-hidden="true" />
-                          <span>Sertakan QR Verifikasi</span>
-                        </span>
-                      </label>
-                      <label className="s04-checkbox-row">
-                        <input
-                          type="checkbox"
-                          checked={showStampPreview}
-                          onChange={(e) => setShowStampPreview(e.target.checked)}
-                        />
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                          <Stamp size={13} aria-hidden="true" />
-                          <span>Pratinjau Stempel / TTD Digital</span>
-                        </span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Inline Draft Attachment Dropzone inside Studio Inspector */}
-                  {onPersistState && (
-                    <div className="s04-drawer-attach-box">
-                      <div className="s04-drawer-attach-head">
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                          <Paperclip size={13} aria-hidden="true" />
-                          <strong className="s5-tnum">Lampiran Draft ({draftAttachments.length})</strong>
-                        </span>
-                        <input
-                          ref={studioAttachmentInputRef}
-                          type="file"
-                          multiple
-                          accept=".pdf,.png,.jpg,.jpeg,.webp"
-                          style={{ display: 'none' }}
-                          aria-label="Tambah lampiran di Editor Naskah"
-                          onChange={(e) => {
-                            if (e.target.files?.length) {
-                              void handleAttachFilesInStudio(e.target.files);
-                              e.target.value = '';
-                            }
-                          }}
-                        />
+                  {/* Asisten Nomor Surat & Bulan Romawi Otomatis (Collapsible) */}
+                  <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                    <summary>
+                      <span>Asisten Nomor Surat &amp; Romawi</span>
+                      <span className="s04-drawer-badge s5-tnum">
+                        {letterNumberAssistant.romanMonth}
+                      </span>
+                    </summary>
+                    <div className="s04-drawer-disclosure-body" role="region" aria-label="Asisten Nomor Surat dan Bulan Romawi">
+                      <div className="s04-field">
+                        <label htmlFor="s04-class-code-select">Kode Klasifikasi Madrasah</label>
+                        <select
+                          id="s04-class-code-select"
+                          value={letterNumberAssistant.classificationCode}
+                          onChange={(e) => setAssistantClassCode(e.target.value)}
+                        >
+                          {MADRASAH_CLASSIFICATION_CODES.map((opt) => (
+                            <option key={opt.code} value={opt.code}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="s04-assistant-preview s5-tnum">
+                        <span>{letterNumberAssistant.suggestedNumber}</span>
                         <button
                           type="button"
-                          className="s04-tool-btn"
-                          style={{ height: '26px', fontSize: '12px' }}
-                          disabled={isStudioAttUploading}
-                          onClick={() => studioAttachmentInputRef.current?.click()}
+                          className="s5-copy-confirm-btn"
+                          onClick={() => {
+                            void copyTextSafe(letterNumberAssistant.suggestedNumber);
+                            onNotify?.(`Nomor ${letterNumberAssistant.suggestedNumber} disalin.`, 'success');
+                          }}
                         >
-                          <Upload size={12} aria-hidden="true" />
-                          <span>{isStudioAttUploading ? 'Mengunggah…' : 'Tambah'}</span>
+                          <Copy size={11} aria-hidden="true" />
+                          <span>Salin</span>
                         </button>
                       </div>
-                      {draftAttachments.length === 0 ? (
-                        <div style={{ fontSize: '12px', color: '#526861' }}>
-                          Belum ada lampiran pendukung (PDF/gambar).
-                        </div>
-                      ) : (
-                        <ul className="s04-drawer-attach-list">
-                          {draftAttachments.map((att) => (
-                            <li key={att.id}>
-                              <span title={att.fileName}>{att.fileName}</span>
-                              {!att.isLocked && (
-                                <button
-                                  type="button"
-                                  className="s04-tool-btn is-danger"
-                                  style={{ width: '24px', height: '24px', padding: 0 }}
-                                  aria-label={`Hapus lampiran ${att.fileName}`}
-                                  onClick={() => void handleRemoveStudioAttachment(att.id)}
-                                >
-                                  <X size={12} aria-hidden="true" />
-                                </button>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
                     </div>
+                  </details>
+
+                  {/* Segel Verifikasi QR & Stempel / TTD Digital (Collapsible) */}
+                  <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                    <summary>
+                      <span>Keabsahan &amp; Segel Dokumen</span>
+                      <span className="s04-drawer-badge s5-tnum">
+                        {[includeQrSeal && 'QR', showStampPreview && 'Stempel']
+                          .filter(Boolean)
+                          .join(' · ') || 'Opsional'}
+                      </span>
+                    </summary>
+                    <div className="s04-drawer-disclosure-body" role="region" aria-label="Segel QR Verifikasi dan Stempel">
+                      <div className="s04-checkbox-stack">
+                        <label className="s04-checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={includeQrSeal}
+                            onChange={(e) => setIncludeQrSeal(e.target.checked)}
+                          />
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                            <QrCode size={13} aria-hidden="true" />
+                            <span>Sertakan QR Verifikasi</span>
+                          </span>
+                        </label>
+                        <label className="s04-checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={showStampPreview}
+                            onChange={(e) => setShowStampPreview(e.target.checked)}
+                          />
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                            <Stamp size={13} aria-hidden="true" />
+                            <span>Pratinjau Stempel / TTD Digital</span>
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                  </details>
+
+                  {/* Inline Draft Attachment Dropzone inside Studio Inspector (Collapsible) */}
+                  {onPersistState && (
+                    <details
+                      className="p5-luxury-disclosure s04-drawer-disclosure"
+                      open={draftAttachments.length > 0}
+                    >
+                      <summary>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Paperclip size={13} aria-hidden="true" />
+                          <span>Lampiran Draft</span>
+                        </span>
+                        <span className="s04-drawer-badge s5-tnum">{draftAttachments.length}</span>
+                      </summary>
+                      <div className="s04-drawer-disclosure-body s04-drawer-attach-box">
+                        <div className="s04-drawer-attach-head">
+                          <span style={{ fontSize: '12px', color: '#526861' }}>
+                            Berkas PDF atau gambar pendukung
+                          </span>
+                          <input
+                            ref={studioAttachmentInputRef}
+                            type="file"
+                            multiple
+                            accept=".pdf,.png,.jpg,.jpeg,.webp"
+                            style={{ display: 'none' }}
+                            aria-label="Tambah lampiran di Editor Naskah"
+                            onChange={(e) => {
+                              if (e.target.files?.length) {
+                                void handleAttachFilesInStudio(e.target.files);
+                                e.target.value = '';
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="s04-tool-btn"
+                            style={{ height: '26px', fontSize: '12px' }}
+                            disabled={isStudioAttUploading}
+                            onClick={() => studioAttachmentInputRef.current?.click()}
+                          >
+                            <Upload size={12} aria-hidden="true" />
+                            <span>{isStudioAttUploading ? 'Mengunggah…' : 'Tambah'}</span>
+                          </button>
+                        </div>
+                        {draftAttachments.length === 0 ? (
+                          <div style={{ fontSize: '12px', color: '#526861' }}>
+                            Belum ada lampiran pendukung (PDF/gambar).
+                          </div>
+                        ) : (
+                          <ul className="s04-drawer-attach-list">
+                            {draftAttachments.map((att) => (
+                              <li key={att.id}>
+                                <span title={att.fileName}>{att.fileName}</span>
+                                {!att.isLocked && (
+                                  <button
+                                    type="button"
+                                    className="s04-tool-btn is-danger"
+                                    style={{ width: '24px', height: '24px', padding: 0 }}
+                                    aria-label={`Hapus lampiran ${att.fileName}`}
+                                    onClick={() => void handleRemoveStudioAttachment(att.id)}
+                                  >
+                                    <X size={12} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </details>
                   )}
 
-                  {/* Audit Autentisitas Tata Naskah Dinas (Deterministik) */}
-                  <section className="s04-audit-box" aria-label="Audit Tata Naskah Dinas">
-                    <div className="s04-audit-head">
+                  {/* Audit Autentisitas Tata Naskah Dinas (Collapsible) */}
+                  <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                    <summary>
                       <span className="s04-audit-title">
                         <ShieldCheck size={14} aria-hidden="true" />
                         <span>Audit Tata Naskah Dinas</span>
@@ -3381,41 +3477,43 @@ export function DocumentStudio({
                       >
                         {authenticityReport.passedCount}/{authenticityReport.totalCount} lolos
                       </span>
-                    </div>
-                    <ul className="s04-audit-list">
-                      {authenticityReport.items.map((item) => (
-                        <li
-                          key={item.id}
-                          className={`s04-audit-item ${item.passed ? 'is-ok' : 'is-warn'}`}
-                        >
-                          <span className="s04-audit-icon" aria-hidden="true">
-                            {item.passed ? (
-                              <CheckCircle2 size={13} />
-                            ) : (
-                              <AlertTriangle size={13} />
-                            )}
-                          </span>
-                          <div className="s04-audit-body">
-                            <strong>{item.label}</strong>
-                            <span>{item.detail}</span>
-                            {!item.passed && item.fixSnippet && (
-                              <button
-                                type="button"
-                                className="s04-audit-fix-btn"
-                                onClick={() =>
-                                  handleInsertTataNaskahSnippet(item.fixSnippet!, {
-                                    appendAtEnd: true,
-                                  })
-                                }
-                              >
-                                Sisipkan Blok TTD
-                              </button>
-                            )}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                    </summary>
+                    <section className="s04-drawer-disclosure-body s04-audit-box" aria-label="Audit Tata Naskah Dinas">
+                      <ul className="s04-audit-list">
+                        {authenticityReport.items.map((item) => (
+                          <li
+                            key={item.id}
+                            className={`s04-audit-item ${item.passed ? 'is-ok' : 'is-warn'}`}
+                          >
+                            <span className="s04-audit-icon" aria-hidden="true">
+                              {item.passed ? (
+                                <CheckCircle2 size={13} />
+                              ) : (
+                                <AlertTriangle size={13} />
+                              )}
+                            </span>
+                            <div className="s04-audit-body">
+                              <strong>{item.label}</strong>
+                              <span>{item.detail}</span>
+                              {!item.passed && item.fixSnippet && (
+                                <button
+                                  type="button"
+                                  className="s04-audit-fix-btn"
+                                  onClick={() =>
+                                    handleInsertTataNaskahSnippet(item.fixSnippet!, {
+                                      appendAtEnd: true,
+                                    })
+                                  }
+                                >
+                                  Sisipkan Blok TTD
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  </details>
 
                   <div className="s04-drawer-reset-box">
                     <button
@@ -3462,15 +3560,9 @@ export function DocumentStudio({
                       <div className="s5-tnum" style={{ fontSize: '12px', color: '#5d756d' }}>
                         Diambil: {snap.capturedAt ? snap.capturedAt.replace('T', ' ').slice(0, 19) : '—'}
                       </div>
-                      {snap.sourceIdentity && (
-                        <div
-                          style={{
-                            fontSize: '12px',
-                            fontFamily: 'var(--font-mono)',
-                            color: '#34524a',
-                          }}
-                        >
-                          Ref: {snap.sourceIdentity}
+                      {snap.sourceIdentity && !snap.sourceIdentity.startsWith('DRAFT-') && (
+                        <div style={{ fontSize: '12px', color: '#34524a' }}>
+                          Sumber terhubung ke sistem
                         </div>
                       )}
                     </div>
@@ -3482,25 +3574,30 @@ export function DocumentStudio({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {textStats.unresolvedTokens.length === 0 ? (
                     <div style={{ color: '#0e5a44', fontWeight: 600 }}>
-                      Tidak ada placeholder token tersisa pada naskah saat ini.
+                      Semua isian surat sudah terisi lengkap.
                     </div>
                   ) : (
                     <>
                       <p style={{ margin: 0, color: '#4f6b63', fontSize: '12px' }}>
-                        Klik token di bawah untuk menyorot lokasinya di naskah, kecuali placeholder nomor resmi yang akan diisi otomatis saat pengesahan dokumen.
+                        Klik bagian isian di bawah untuk menyorot lokasinya di naskah, kecuali nomor resmi yang diisi otomatis saat pengesahan.
                       </p>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                        {textStats.unresolvedTokens.map((tok) => (
-                          <button
-                            key={tok}
-                            type="button"
-                            className="s04-token-chip s04-token-btn"
-                            onClick={() => handleFocusPlaceholderToken(tok)}
-                            title={`Sorot placeholder {{${tok}}} di naskah`}
-                          >
-                            {`{{${tok}}}`}
-                          </button>
-                        ))}
+                        {textStats.unresolvedTokens.map((tok) => {
+                          const humanName = tok.toUpperCase().startsWith('NOMOR_')
+                            ? 'Nomor Surat (Otomatis)'
+                            : formatHumanTokenName(tok);
+                          return (
+                            <button
+                              key={tok}
+                              type="button"
+                              className="s04-token-chip s04-token-btn"
+                              onClick={() => handleFocusPlaceholderToken(tok)}
+                              title={`Sorot isian ${humanName} di naskah`}
+                            >
+                              {humanName}
+                            </button>
+                          );
+                        })}
                       </div>
                     </>
                   )}
@@ -3698,7 +3795,7 @@ export function DocumentStudio({
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <Info size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
                       <span>
-                        Estimasi <code>~{estimatedPages} hal</code> · eksak di PDF
+                        Estimasi <strong className="s5-tnum">~{estimatedPages} hal</strong> · eksak di PDF
                       </span>
                       <span className="sr-only">estimasi jumlah halaman</span>
                     </span>
@@ -3847,7 +3944,7 @@ export function DocumentStudio({
             </div>
             <div className="s01-modal-body">
               <p style={{ margin: 0 }}>
-                Draft <strong>{draft.title}</strong> (<code>{draft.documentId}</code>) akan dihapus permanen
+                Draft <strong>{draft.title}</strong> akan dihapus permanen
                 dari database Neon. Data Master dan jadwal resmi tetap utuh.
               </p>
             </div>
@@ -4402,7 +4499,13 @@ export function DocumentStudio({
                           </button>
                         </div>
                         <div className="s04-merge-preview-paper">
-                          {renderStaticPreviewNodes(resolvedDoc.content)}
+                          {renderStaticPreviewNodes(resolvedDoc.content, {
+                            state,
+                            recipientTeacher: teacher,
+                            suggestedDocumentNumber: copyableDocumentNumber.isOfficial
+                              ? copyableDocumentNumber.value
+                              : undefined,
+                          })}
                         </div>
                       </article>
                     );

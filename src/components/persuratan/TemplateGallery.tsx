@@ -23,8 +23,10 @@ import {
 } from 'lucide-react';
 import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { ExpandableSearchBar } from '../ExpandableSearchBar';
-import { TelemetrySpecPill, ViewCounterCapsule } from '../ScreenPrimitives';
+import { ViewCounterCapsule } from '../ScreenPrimitives';
 import type { AppState } from '../../domain/types';
+import type { DocumentKind } from '../../domain/persuratan/types';
+import { computeNextSequentialNumber } from '../../domain/persuratan/finalization/numberingEngine';
 import { getOfficialScheduleBasisStatus } from '../../domain/persuratan/assignments/teacherIntegration';
 import { TEMPLATE_CATEGORIES, getCategoryLabel } from '../../domain/persuratan/templates/registry';
 import {
@@ -51,6 +53,11 @@ import type {
 import { getEffectivePaperDimensionsMm } from '../../domain/persuratan/studio/contentValidation';
 import { LivePreviewViewport } from '../LivePreviewViewport';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
+import {
+  formatHumanTokenName,
+  splitTextWithHumanTokens,
+  type SmartVariableResolveOptions,
+} from './persuratanStudioTools';
 import './TemplateGallery.css';
 
 export interface TemplateGalleryProps {
@@ -80,55 +87,37 @@ function getPopularCategoryIcon(category: TemplateCategory) {
   }
 }
 
-const UPPERCASE_SLOT_ACRONYMS = new Set([
-  'SK',
-  'NIP',
-  'NIK',
-  'NISN',
-  'NSM',
-  'NPSN',
-  'JP',
-  'TA',
-  'RTL',
-  'MA',
-  'MTs',
-  'MI',
-  'RA',
-  'PPDB',
-  'KUA',
-  'PMA',
-  'RDM',
-  'EMIS',
-]);
-
 export function formatTokenSlotLabel(rawToken: string): string {
-  const inner = rawToken.replace(/^\{\{/, '').replace(/\}\}$/, '').trim();
-  if (!inner) return rawToken;
-  const words = inner
-    .split('_')
-    .filter(Boolean)
-    .map((word) => {
-      if (UPPERCASE_SLOT_ACRONYMS.has(word)) return word;
-      if (/^\d+$/.test(word)) return word;
-      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-    });
-  return `[${words.join(' ')}]`;
+  return formatHumanTokenName(rawToken);
 }
 
-export function renderTextWithTokens(text: string) {
-  const parts = text.split(/(\{\{[A-Z0-9_]+\}\})/g);
-  return parts.map((part, idx) =>
-    part.startsWith('{{') && part.endsWith('}}') ? (
-      <span key={idx} className="s02-paper-slot">
-        {formatTokenSlotLabel(part)}
-      </span>
-    ) : (
-      <span key={idx}>{part}</span>
-    )
-  );
+export function renderTextWithTokens(
+  text: string,
+  state?: AppState,
+  suggestedDocumentNumber?: string | SmartVariableResolveOptions,
+) {
+  const resolveOpts: SmartVariableResolveOptions | undefined =
+    typeof suggestedDocumentNumber === 'string'
+      ? { suggestedDocumentNumber }
+      : suggestedDocumentNumber;
+  const segments = splitTextWithHumanTokens(text, {
+    state,
+    documentDate: resolveOpts?.documentDate,
+    fieldValues: resolveOpts?.fieldValues,
+    templateKind: resolveOpts?.templateKind,
+    suggestedDocumentNumber: resolveOpts?.suggestedDocumentNumber,
+    includePreviewSamples: resolveOpts?.includePreviewSamples,
+    title: resolveOpts?.title,
+    counterpartName: resolveOpts?.counterpartName,
+  });
+  return segments.map((seg, idx) => <span key={idx}>{seg.text}</span>);
 }
 
-export function renderPaperDocumentHeader(documentHeader: DocumentTemplate['documentHeader']) {
+export function renderPaperDocumentHeader(
+  documentHeader: DocumentTemplate['documentHeader'],
+  state?: AppState,
+  resolveOpts?: SmartVariableResolveOptions,
+) {
   const rawNum = documentHeader.numberPlaceholder ?? '';
   const hasCorrespondenceMeta = /\b(Sifat|Lampiran|Hal|Perihal)\s*:/i.test(rawNum);
   if (hasCorrespondenceMeta) {
@@ -139,7 +128,7 @@ export function renderPaperDocumentHeader(documentHeader: DocumentTemplate['docu
     return (
       <>
         {documentHeader.title.trim() && !/^(SURAT|UNDANGAN|EDARAN|PEMBERITAHUAN)/i.test(documentHeader.title.trim()) && (
-          <div className="s02-paper-doc-title">{renderTextWithTokens(documentHeader.title)}</div>
+          <div className="s02-paper-doc-title">{renderTextWithTokens(documentHeader.title, state, resolveOpts)}</div>
         )}
         <div className="s02-paper-letter-head">
           {lines.map((line, idx) => {
@@ -151,13 +140,13 @@ export function renderPaperDocumentHeader(documentHeader: DocumentTemplate['docu
                 <div key={idx} style={{ display: 'contents' }}>
                   <span style={{ fontWeight: 600 }}>{label}</span>
                   <span>:</span>
-                  <span>{renderTextWithTokens(value)}</span>
+                  <span>{renderTextWithTokens(value, state, resolveOpts)}</span>
                 </div>
               );
             }
             return (
               <div key={idx} style={{ gridColumn: '1 / -1' }}>
-                {renderTextWithTokens(line)}
+                {renderTextWithTokens(line, state, resolveOpts)}
               </div>
             );
           })}
@@ -167,13 +156,18 @@ export function renderPaperDocumentHeader(documentHeader: DocumentTemplate['docu
   }
   return (
     <>
-      <div className="s02-paper-doc-title">{renderTextWithTokens(documentHeader.title)}</div>
-      <div className="s02-paper-doc-num">{renderTextWithTokens(documentHeader.numberPlaceholder)}</div>
+      <div className="s02-paper-doc-title">{renderTextWithTokens(documentHeader.title, state, resolveOpts)}</div>
+      <div className="s02-paper-doc-num">{renderTextWithTokens(documentHeader.numberPlaceholder, state, resolveOpts)}</div>
     </>
   );
 }
 
-export function renderPreviewBlock(block: TemplatePreviewBlock, idx: number) {
+export function renderPreviewBlock(
+  block: TemplatePreviewBlock,
+  idx: number,
+  state?: AppState,
+  resolveOpts?: SmartVariableResolveOptions,
+) {
   if (block.type === 'heading') {
     return (
       <div
@@ -185,14 +179,14 @@ export function renderPreviewBlock(block: TemplatePreviewBlock, idx: number) {
           marginTop: '4px',
         }}
       >
-        {renderTextWithTokens(block.text)}
+        {renderTextWithTokens(block.text, state, resolveOpts)}
       </div>
     );
   }
   if (block.type === 'paragraph') {
     return (
       <p key={idx} style={{ margin: 0 }}>
-        {renderTextWithTokens(block.text)}
+        {renderTextWithTokens(block.text, state, resolveOpts)}
       </p>
     );
   }
@@ -202,7 +196,7 @@ export function renderPreviewBlock(block: TemplatePreviewBlock, idx: number) {
         {block.rows.map((row, rIdx) => (
           <div key={rIdx} style={{ display: 'contents' }}>
             <span style={{ color: '#4c625c', fontWeight: 600 }}>{row.label}</span>
-            <span>: {renderTextWithTokens(row.value)}</span>
+            <span>: {renderTextWithTokens(row.value, state, resolveOpts)}</span>
           </div>
         ))}
       </div>
@@ -214,7 +208,7 @@ export function renderPreviewBlock(block: TemplatePreviewBlock, idx: number) {
       <ListTag key={idx} style={{ margin: '0 0 0 16px', padding: 0 }}>
         {block.items.map((item, iIdx) => (
           <li key={iIdx} style={{ marginBottom: '2px' }}>
-            {renderTextWithTokens(item)}
+            {renderTextWithTokens(item, state, resolveOpts)}
           </li>
         ))}
       </ListTag>
@@ -234,7 +228,7 @@ export function renderPreviewBlock(block: TemplatePreviewBlock, idx: number) {
           {block.sampleRows.map((row, rIdx) => (
             <tr key={rIdx}>
               {row.map((cell, cIdx) => (
-                <td key={cIdx}>{renderTextWithTokens(cell)}</td>
+                <td key={cIdx}>{renderTextWithTokens(cell, state, resolveOpts)}</td>
               ))}
             </tr>
           ))}
@@ -246,16 +240,16 @@ export function renderPreviewBlock(block: TemplatePreviewBlock, idx: number) {
     <div key={idx} className="s02-paper-sig-row">
       {block.leftTitle && (
         <div className="s02-paper-sig-box">
-          <div>{renderTextWithTokens(block.leftTitle)}</div>
+          <div>{renderTextWithTokens(block.leftTitle, state, resolveOpts)}</div>
           <div style={{ height: '24px' }} />
-          <div style={{ fontWeight: 700 }}>{renderTextWithTokens(block.leftName ?? '')}</div>
+          <div style={{ fontWeight: 700 }}>{renderTextWithTokens(block.leftName ?? '', state, resolveOpts)}</div>
         </div>
       )}
       <div className={`s02-paper-sig-box ${!block.leftTitle ? 'is-right' : ''}`}>
-        <div>{renderTextWithTokens(block.rightTitle)}</div>
+        <div>{renderTextWithTokens(block.rightTitle, state, resolveOpts)}</div>
         <div style={{ height: '24px' }} />
-        <div style={{ fontWeight: 700 }}>{renderTextWithTokens(block.rightName)}</div>
-        {block.rightIdLabel && <div>{renderTextWithTokens(block.rightIdLabel)}</div>}
+        <div style={{ fontWeight: 700 }}>{renderTextWithTokens(block.rightName, state, resolveOpts)}</div>
+        {block.rightIdLabel && <div>{renderTextWithTokens(block.rightIdLabel, state, resolveOpts)}</div>}
       </div>
     </div>
   );
@@ -483,20 +477,12 @@ export function TemplateGallery({
         <div className="s5-editorial-header-copy">
           <div className="s5-page-kicker">KATALOG NASKAH DINAS</div>
           <h1 className="s5-page-title">Galeri Template Persuratan</h1>
-          <p className="s5-page-subtitle">
-            Pilih dari {allTemplates.length} katalog naskah dinas siap pakai.
-          </p>
-          <div className="s5-editorial-meta s5-telemetry-pills">
-            <TelemetrySpecPill tone="neutral">
-              {allTemplates.length} Katalog Resmi
-            </TelemetrySpecPill>
-            <TelemetrySpecPill showDot tone="emerald">
-              {collectionCounts.SYSTEM} Bawaan · {collectionCounts.MADRASAH} Madrasah
-            </TelemetrySpecPill>
-            <TelemetrySpecPill showDot tone={skBasis.allowed ? 'emerald' : 'amber'}>
+          <p className="s5-page-subtitle s5-tnum">
+            {allTemplates.length} Katalog Resmi ({collectionCounts.SYSTEM} Bawaan · {collectionCounts.MADRASAH} Madrasah) ·{' '}
+            <span style={{ color: skBasis.allowed ? '#1b5e43' : '#855318', fontWeight: 600 }}>
               {skBasis.allowed ? 'Basis SK Tugas Siap' : 'Basis SK Tugas Belum Siap'}
-            </TelemetrySpecPill>
-          </div>
+            </span>
+          </p>
         </div>
         {(onOpenTemplateManager || onBackToCenter) && (
           <div className="s02-header-actions">
@@ -904,6 +890,19 @@ export function TemplateGallery({
                   previewTemplate.initialPageSettings.orientation
                 );
                 const margins = previewTemplate.initialPageSettings.marginsMm;
+                const todayIso = new Date().toISOString().slice(0, 10);
+                const sampleNumber = computeNextSequentialNumber({
+                  state,
+                  kind: previewTemplate.documentKind,
+                  documentDate: todayIso,
+                }).suggestedNumber;
+                const previewResolveOpts: SmartVariableResolveOptions = {
+                  templateKind: previewTemplate.documentKind,
+                  documentDate: todayIso,
+                  suggestedDocumentNumber: sampleNumber,
+                  includePreviewSamples: true,
+                  title: previewTemplate.name,
+                };
                 return (
                   <LivePreviewViewport
                     title="Pratinjau Tata Letak Template"
@@ -926,8 +925,10 @@ export function TemplateGallery({
                           <OfficialKopSuratPreview settings={state.settings} variant="full" />
                         </div>
                       )}
-                      {renderPaperDocumentHeader(previewTemplate.documentHeader)}
-                      {previewTemplate.previewBlocks.map((block, idx) => renderPreviewBlock(block, idx))}
+                      {renderPaperDocumentHeader(previewTemplate.documentHeader, state, previewResolveOpts)}
+                      {previewTemplate.previewBlocks.map((block, idx) =>
+                        renderPreviewBlock(block, idx, state, previewResolveOpts)
+                      )}
                     </div>
                   </LivePreviewViewport>
                 );

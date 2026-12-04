@@ -24,13 +24,16 @@ export function SmartAutoText({
 }: SmartAutoTextProps) {
   const baseFont = Math.max(10, style.fontSize ?? 24);
   const minFont = Math.max(9, Math.min(baseFont, style.minFontSize ?? Math.round(baseFont * 0.52)));
-  const maxLines = Math.max(1, style.maxLines ?? 2);
+  const isWrapEnabled = style.wrapText === true;
+  const isSingleLine = style.wrapText === false;
+  const maxLines = isSingleLine ? 1 : isWrapEnabled ? Math.max(10, style.maxLines ?? 14) : Math.max(1, style.maxLines ?? 2);
   const padX = style.paddingX ?? 0;
   const padY = style.paddingY ?? 0;
 
   // Deterministic SSR initial heuristic before client Binary Search refines
   const initialHeuristic = (() => {
     if (!text) return baseFont;
+    if (isWrapEnabled) return baseFont;
     if (text.length > 42 && maxLines <= 2) return Math.max(minFont, Math.round(baseFont * 0.66));
     if (text.length > 28 && maxLines <= 2) return Math.max(minFont, Math.round(baseFont * 0.8));
     return baseFont;
@@ -57,7 +60,7 @@ export function SmartAutoText({
     if (!el || typeof document === 'undefined') return;
     const availW = Math.max(24, width - padX * 2);
     const availH = Math.max(14, height - padY * 2);
-    const lineHeightRatio = style.lineHeight ?? (maxLines > 2 ? 1.48 : 1.18);
+    const lineHeightRatio = style.lineHeight ?? (maxLines > 2 ? 1.42 : 1.18);
 
     // Build hidden off-screen clone for exact DOM Binary Search measurement without layout jitter
     const probe = document.createElement('div');
@@ -69,12 +72,15 @@ export function SmartAutoText({
     probe.style.width = `${availW}px`;
     probe.style.fontFamily = style.fontFamily ? `"${style.fontFamily}", sans-serif` : '"Plus Jakarta Sans", sans-serif';
     probe.style.fontWeight = String(style.fontWeight ?? 700);
+    probe.style.fontStyle = style.fontStyle ?? 'normal';
     probe.style.letterSpacing = style.letterSpacing ?? 'normal';
     probe.style.textTransform = style.textTransform ?? 'none';
     probe.style.lineHeight = String(lineHeightRatio);
-    probe.style.whiteSpace = maxLines === 1 ? 'nowrap' : 'pre-line';
+    probe.style.whiteSpace = maxLines === 1 ? 'nowrap' : isWrapEnabled ? 'pre-wrap' : 'pre-line';
     probe.style.wordBreak = 'break-word';
-    probe.style.setProperty('text-wrap', 'balance');
+    if (!isWrapEnabled) {
+      probe.style.setProperty('text-wrap', 'balance');
+    }
     probe.textContent = text;
     document.body.appendChild(probe);
 
@@ -89,7 +95,9 @@ export function SmartAutoText({
         const measuredW = probe.scrollWidth;
         const measuredH = probe.scrollHeight;
         const maxAllowedLinesH =
-          maxLines >= 4 ? availH + 2 : Math.min(availH + 2, mid * lineHeightRatio * maxLines + 4);
+          maxLines >= 4 || isWrapEnabled
+            ? availH + 2
+            : Math.min(availH + 2, mid * lineHeightRatio * maxLines + 4);
 
         const fits = measuredW <= availW + 1 && measuredH <= maxAllowedLinesH;
         if (fits) {
@@ -113,19 +121,32 @@ export function SmartAutoText({
     baseFont,
     minFont,
     maxLines,
+    isWrapEnabled,
     style.fontFamily,
     style.fontWeight,
+    style.fontStyle,
     style.letterSpacing,
     style.textTransform,
     style.lineHeight,
     fontsTick,
   ]);
 
+  const verticalAlignCss =
+    style.verticalAlign === 'top'
+      ? 'flex-start'
+      : style.verticalAlign === 'bottom'
+      ? 'flex-end'
+      : style.verticalAlign === 'middle'
+      ? 'center'
+      : maxLines <= 2
+      ? 'center'
+      : 'flex-start';
+
   const inlineStyle: CSSProperties = {
     width: '100%',
     height: '100%',
     display: 'flex',
-    alignItems: maxLines <= 2 ? 'center' : 'flex-start',
+    alignItems: verticalAlignCss,
     justifyContent:
       style.textAlign === 'center'
         ? 'center'
@@ -143,6 +164,7 @@ export function SmartAutoText({
         ? `${style.borderRadius}px`
         : style.borderRadius ?? undefined,
     boxShadow: style.boxShadow,
+    opacity: style.opacity ?? 1,
     overflow: 'visible',
   };
 
@@ -152,17 +174,19 @@ export function SmartAutoText({
       : '"Plus Jakarta Sans", sans-serif',
     fontSize: `${computedSize}px`,
     fontWeight: style.fontWeight ?? 700,
+    fontStyle: style.fontStyle ?? 'normal',
+    textDecoration: style.textDecoration && style.textDecoration !== 'none' ? style.textDecoration : undefined,
     color: style.color ?? '#0F2922',
     textAlign: style.textAlign ?? 'left',
     letterSpacing: style.letterSpacing ?? 'normal',
     textTransform: style.textTransform ?? 'none',
-    lineHeight: style.lineHeight ?? (maxLines > 2 ? 1.48 : 1.18),
+    lineHeight: style.lineHeight ?? (maxLines > 2 ? 1.42 : 1.18),
     margin: 0,
     width: '100%',
-    whiteSpace: maxLines > 2 ? 'pre-line' : 'normal',
+    whiteSpace: isSingleLine ? 'nowrap' : isWrapEnabled ? 'pre-wrap' : maxLines > 2 ? 'pre-line' : 'normal',
     wordBreak: 'break-word',
     // Anti-widow balanced wrapping, never ellipsis-truncated
-    textWrap: 'balance',
+    textWrap: isWrapEnabled ? 'pretty' : 'balance',
   };
 
   return (

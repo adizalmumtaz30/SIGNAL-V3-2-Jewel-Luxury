@@ -8,6 +8,9 @@ import type {
   CardTemplateId,
   RoleCategory,
 } from './types';
+import { UPLOADED_MADRASAH_TEMPLATES } from './uploadedMadrasahTemplates';
+
+export { UPLOADED_MADRASAH_TEMPLATES };
 
 // Standard CR80 at 300 DPI
 export const CR80_PORTRAIT_PX = { width: 638, height: 1011 } as const;
@@ -94,10 +97,10 @@ export const CARD_COLOR_PALETTES: CardColorPalette[] = [
   {
     id: 'heritage-burgundy',
     name: 'Academic Crimson',
-    primary: '#7F1D1D',
-    secondary: '#991B1B',
-    accent: '#C99B3B',
-    surface: '#FCFBF7',
+    primary: '#7B0E20',
+    secondary: '#9E1328',
+    accent: '#D4AF37',
+    surface: '#FCF7EE',
     ink: '#291515',
   },
 ];
@@ -5458,6 +5461,11 @@ export const CARD_TEMPLATES: CardTemplateDefinition[] = [
   },
 ];
 
+export const ALL_CARD_TEMPLATES: CardTemplateDefinition[] = [
+  ...UPLOADED_MADRASAH_TEMPLATES,
+  ...CARD_TEMPLATES,
+];
+
 export function cloneElements(elements: CardElementSchema[]): CardElementSchema[] {
   return elements.map((el) => ({
     ...el,
@@ -5466,7 +5474,7 @@ export function cloneElements(elements: CardElementSchema[]): CardElementSchema[
 }
 
 export function getTemplateById(id: CardTemplateId | string): CardTemplateDefinition {
-  return CARD_TEMPLATES.find((t) => t.id === id) ?? CARD_TEMPLATES[0];
+  return ALL_CARD_TEMPLATES.find((t) => t.id === id) ?? CARD_TEMPLATES[0];
 }
 
 export function getPresetElementsForTemplate(

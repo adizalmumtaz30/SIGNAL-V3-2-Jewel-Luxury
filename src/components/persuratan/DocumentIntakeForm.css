@@ -60,10 +60,10 @@
 }
 
 .s03-meta-code {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 700;
-  color: var(--s5-emerald-primary, #124037);
+  font-weight: 600;
+  color: var(--s5-ink-tertiary, #526861);
 }
 
 .s03-meta-system {

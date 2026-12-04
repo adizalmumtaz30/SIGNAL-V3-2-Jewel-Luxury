@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Database,
-  Eye,
   FileCheck2,
   FileStack,
   FileText,
@@ -55,13 +54,19 @@ import {
   attachFileToDocumentInState,
   removeAttachmentFromDocumentInState,
 } from '../../domain/persuratan/archive/archiveEngine';
+import { computeNextSequentialNumber } from '../../domain/persuratan/finalization/numberingEngine';
 import { getEffectivePaperDimensionsMm } from '../../domain/persuratan/studio/contentValidation';
 import { LivePreviewViewport } from '../LivePreviewViewport';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
-import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { FinalizationSlideDrawer } from './FinalizationSlideDrawer';
 import { BatchIssueModal } from './BatchIssueModal';
 import { renderTextWithTokens } from './TemplateGallery';
+import {
+  buildSmartVariableValueMap,
+  getSmartVariableDisplayLabel,
+  resolveSmartVariablesInContent,
+  type SmartVariableResolveOptions,
+} from './persuratanStudioTools';
 import './DocumentIntakeForm.css';
 
 export interface DocumentIntakeFormProps {
@@ -92,14 +97,33 @@ export interface DocumentIntakeFormProps {
   onNotify?: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
-function renderMiniInline(nodes: TipTapJSONNode[] | undefined) {
+function renderMiniInline(
+  nodes: TipTapJSONNode[] | undefined,
+  state?: AppState,
+  resolveOpts?: SmartVariableResolveOptions,
+) {
   if (!nodes || nodes.length === 0) return null;
+  const valueMap = state ? buildSmartVariableValueMap(state, resolveOpts) : null;
   return nodes.map((child, idx) => {
     if (child.type === 'hardBreak') return <br key={idx} />;
+    if (child.type === 'mention') {
+      const id = String(child.attrs?.id ?? '').trim();
+      const lowerId = id.toLowerCase();
+      const rawLabel = String(child.attrs?.label ?? '').trim();
+      const display =
+        valueMap && lowerId && lowerId in valueMap
+          ? valueMap[lowerId]
+          : rawLabel && !rawLabel.startsWith('{{')
+            ? rawLabel
+            : getSmartVariableDisplayLabel(id || rawLabel);
+      return <span key={idx}>{display}</span>;
+    }
     if (child.type !== 'text') return null;
     const text = child.text ?? '';
     const marks = new Set((child.marks ?? []).map((m) => m.type));
-    let el: React.ReactNode = text.includes('{{') ? renderTextWithTokens(text) : text;
+    let el: React.ReactNode = text.includes('{{')
+      ? renderTextWithTokens(text, state, resolveOpts)
+      : text;
     if (marks.has('underline')) el = <u>{el}</u>;
     if (marks.has('italic')) el = <em>{el}</em>;
     if (marks.has('bold')) el = <strong>{el}</strong>;
@@ -107,7 +131,11 @@ function renderMiniInline(nodes: TipTapJSONNode[] | undefined) {
   });
 }
 
-function renderMiniPreviewNodes(nodes: TipTapJSONNode[]) {
+function renderMiniPreviewNodes(
+  nodes: TipTapJSONNode[],
+  state?: AppState,
+  resolveOpts?: SmartVariableResolveOptions,
+) {
   return nodes.map((node, idx) => {
     const align =
       node.attrs?.textAlign && typeof node.attrs.textAlign === 'string'
@@ -138,7 +166,7 @@ function renderMiniPreviewNodes(nodes: TipTapJSONNode[]) {
       const Tag = node.attrs?.level === 1 ? 'h1' : node.attrs?.level === 3 ? 'h3' : 'h2';
       return (
         <Tag key={idx} style={{ textAlign: align }}>
-          {renderMiniInline(node.content)}
+          {renderMiniInline(node.content, state, resolveOpts)}
         </Tag>
       );
     }
@@ -149,7 +177,7 @@ function renderMiniPreviewNodes(nodes: TipTapJSONNode[]) {
           {(node.content ?? []).map((li, liIdx) => (
             <li key={liIdx}>
               {(li.content ?? []).map((p, pIdx) => (
-                <span key={pIdx}>{renderMiniInline(p.content)}</span>
+                <span key={pIdx}>{renderMiniInline(p.content, state, resolveOpts)}</span>
               ))}
             </li>
           ))}
@@ -172,7 +200,7 @@ function renderMiniPreviewNodes(nodes: TipTapJSONNode[]) {
                       {(cell.content ?? []).map((p, pIdx) => {
                         const isEmpty = !p.content || p.content.length === 0;
                         return (
-                          <div key={pIdx}>{isEmpty ? '\u00A0' : renderMiniInline(p.content)}</div>
+                          <div key={pIdx}>{isEmpty ? '\u00A0' : renderMiniInline(p.content, state, resolveOpts)}</div>
                         );
                       })}
                     </CellTag>
@@ -187,7 +215,7 @@ function renderMiniPreviewNodes(nodes: TipTapJSONNode[]) {
     const isEmptyPara = !node.content || node.content.length === 0;
     return (
       <p key={idx} style={{ textAlign: align }}>
-        {isEmptyPara ? '\u00A0' : renderMiniInline(node.content)}
+        {isEmptyPara ? '\u00A0' : renderMiniInline(node.content, state, resolveOpts)}
       </p>
     );
   });
@@ -248,7 +276,6 @@ export function DocumentIntakeForm({
   );
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
-  const [sideTab, setSideTab] = useState<'preview' | 'sources'>('preview');
   const [showOptionalFields, setShowOptionalFields] = useState<boolean>(false);
   const [expressFinalizeSession, setExpressFinalizeSession] = useState<{
     state: AppState;
@@ -1789,134 +1816,123 @@ export function DocumentIntakeForm({
               </div>
             )}
 
-            {/* Real Drag & Drop Lampiran Dropzone (Terhubung ke Blob Store Lokal) */}
-            <div className="s03-dropzone-section">
-              <div className="s03-label">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Paperclip size={13} aria-hidden="true" />
+            {/* Real Drag & Drop Lampiran Dropzone (Collapsible when empty to keep form calm) */}
+            <details
+              className="p5-luxury-disclosure s03-legal-disclosure s03-dropzone-section"
+              open={attachedFiles.length > 0 || pendingAttachments.length > 0}
+            >
+              <summary>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                  <Paperclip size={14} aria-hidden="true" />
                   <span>Lampiran Berkas Pendukung</span>
+                  <span className="s03-opt-tag s5-tnum">
+                    {attachedFiles.length + pendingAttachments.length > 0
+                      ? `${attachedFiles.length + pendingAttachments.length} berkas`
+                      : 'Opsional · PDF / Gambar'}
+                  </span>
                 </span>
-                <span className="s03-opt-tag">Opsional · PDF / Gambar</span>
-              </div>
+                <ChevronDown size={15} className="p5-disclosure-caret" aria-hidden="true" />
+              </summary>
 
-              <div
-                className={`s03-attachment-dropzone ${isDragOverDropzone ? 'is-drag-over' : ''}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragOverDropzone(true);
-                }}
-                onDragLeave={() => setIsDragOverDropzone(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragOverDropzone(false);
-                  if (e.dataTransfer.files?.length) {
-                    void handleFilesSelectedForDropzone(e.dataTransfer.files);
-                  }
-                }}
-              >
-                <input
-                  ref={attachmentInputRef}
-                  type="file"
-                  multiple
-                  accept=".pdf,.png,.jpg,.jpeg,.webp"
-                  style={{ display: 'none' }}
-                  aria-label="Unggah berkas lampiran pendukung"
-                  onChange={(e) => {
-                    if (e.target.files?.length) {
-                      void handleFilesSelectedForDropzone(e.target.files);
-                      e.target.value = '';
+              <div className="p5-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div
+                  className={`s03-attachment-dropzone ${isDragOverDropzone ? 'is-drag-over' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragOverDropzone(true);
+                  }}
+                  onDragLeave={() => setIsDragOverDropzone(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragOverDropzone(false);
+                    if (e.dataTransfer.files?.length) {
+                      void handleFilesSelectedForDropzone(e.dataTransfer.files);
                     }
                   }}
-                />
-                <div className="s03-dropzone-content">
-                  <Upload size={16} aria-hidden="true" />
-                  <div>
-                    <strong>Tarik &amp; lepaskan berkas ke sini</strong> atau{' '}
-                    <button
-                      type="button"
-                      className="s03-dropzone-browse"
-                      disabled={isUploadingAttachment}
-                      onClick={() => attachmentInputRef.current?.click()}
-                    >
-                      pilih dari perangkat
-                    </button>
-                  </div>
-                  <div className="s03-helper">
-                    {schema.attachmentNoticeText ??
-                      'Lampirkan undangan rujukan, surat permohonan, atau bukti pendukung (PDF/PNG/JPG maks. 10 MB).'}
+                >
+                  <input
+                    ref={attachmentInputRef}
+                    type="file"
+                    multiple
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    style={{ display: 'none' }}
+                    aria-label="Unggah berkas lampiran pendukung"
+                    onChange={(e) => {
+                      if (e.target.files?.length) {
+                        void handleFilesSelectedForDropzone(e.target.files);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                  <div className="s03-dropzone-content">
+                    <Upload size={16} aria-hidden="true" />
+                    <div>
+                      <strong>Tarik &amp; lepaskan berkas ke sini</strong> atau{' '}
+                      <button
+                        type="button"
+                        className="s03-dropzone-browse"
+                        disabled={isUploadingAttachment}
+                        onClick={() => attachmentInputRef.current?.click()}
+                      >
+                        pilih dari perangkat
+                      </button>
+                    </div>
+                    <div className="s03-helper">
+                      {schema.attachmentNoticeText ??
+                        'Lampirkan undangan rujukan, surat permohonan, atau bukti pendukung (PDF/PNG/JPG maks. 10 MB).'}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {(attachedFiles.length > 0 || pendingAttachments.length > 0) && (
-                <ul className="s03-attachment-list" aria-label="Daftar berkas lampiran">
-                  {attachedFiles.map((att) => (
-                    <li key={att.id} className="s03-attachment-item">
-                      <span className="s03-attachment-name">
-                        <Paperclip size={12} aria-hidden="true" />
-                        <span>{att.fileName}</span>
-                        <small className="s5-tnum">({Math.max(1, Math.round(att.sizeBytes / 1024))} KB · Tersimpan)</small>
-                      </span>
-                      {!att.isLocked && onPersistState && (
+                {(attachedFiles.length > 0 || pendingAttachments.length > 0) && (
+                  <ul className="s03-attachment-list" aria-label="Daftar berkas lampiran">
+                    {attachedFiles.map((att) => (
+                      <li key={att.id} className="s03-attachment-item">
+                        <span className="s03-attachment-name">
+                          <Paperclip size={12} aria-hidden="true" />
+                          <span>{att.fileName}</span>
+                          <small className="s5-tnum">({Math.max(1, Math.round(att.sizeBytes / 1024))} KB · Tersimpan)</small>
+                        </span>
+                        {!att.isLocked && onPersistState && (
+                          <button
+                            type="button"
+                            className="s03-chip-remove"
+                            aria-label={`Hapus lampiran ${att.fileName}`}
+                            onClick={() => void handleRemoveSavedAttachment(att.id)}
+                          >
+                            <X size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                    {pendingAttachments.map((file, idx) => (
+                      <li key={`${file.name}-${idx}`} className="s03-attachment-item is-pending">
+                        <span className="s03-attachment-name">
+                          <Paperclip size={12} aria-hidden="true" />
+                          <span>{file.name}</span>
+                          <small className="s5-tnum">({Math.max(1, Math.round(file.size / 1024))} KB · Siap diunggah)</small>
+                        </span>
                         <button
                           type="button"
                           className="s03-chip-remove"
-                          aria-label={`Hapus lampiran ${att.fileName}`}
-                          onClick={() => void handleRemoveSavedAttachment(att.id)}
+                          aria-label={`Batalkan lampiran ${file.name}`}
+                          onClick={() =>
+                            setPendingAttachments((prev) => prev.filter((_, i) => i !== idx))
+                          }
                         >
                           <X size={13} aria-hidden="true" />
                         </button>
-                      )}
-                    </li>
-                  ))}
-                  {pendingAttachments.map((file, idx) => (
-                    <li key={`${file.name}-${idx}`} className="s03-attachment-item is-pending">
-                      <span className="s03-attachment-name">
-                        <Paperclip size={12} aria-hidden="true" />
-                        <span>{file.name}</span>
-                        <small className="s5-tnum">({Math.max(1, Math.round(file.size / 1024))} KB · Siap diunggah)</small>
-                      </span>
-                      <button
-                        type="button"
-                        className="s03-chip-remove"
-                        aria-label={`Batalkan lampiran ${file.name}`}
-                        onClick={() =>
-                          setPendingAttachments((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                      >
-                        <X size={13} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </details>
           </div>
 
-          {/* RIGHT: Tabbed Live Miniature Official Letter Preview & Sumber Data */}
+          {/* RIGHT: Always-Visible Live Miniature Official Letter Preview + Collapsible Sumber Data */}
           <aside className="s03-panel-col" aria-label="Panel Pratinjau Live dan Sumber Data">
-            <JewelSegmentedControl<'preview' | 'sources'>
-              ariaLabel="Tampilan panel kanan"
-              layoutId="s03SidePanelPill"
-              size="sm"
-              fullWidth
-              activeId={sideTab}
-              onChange={setSideTab}
-              items={[
-                {
-                  id: 'preview',
-                  label: 'Pratinjau Surat Live',
-                  icon: <Eye size={14} aria-hidden="true" />,
-                },
-                {
-                  id: 'sources',
-                  label: 'Sumber Data',
-                  icon: <Database size={14} aria-hidden="true" />,
-                },
-              ]}
-            />
-
-            {sideTab === 'preview' && (() => {
+            {(() => {
               const paperDims = getEffectivePaperDimensionsMm(
                 template.initialPageSettings.paperSize,
                 template.initialPageSettings.orientation
@@ -1925,13 +1941,33 @@ export function DocumentIntakeForm({
               const showLiveKop =
                 template.documentHeader?.includeKopSurat !== false &&
                 !(schema.baseTemplateId === 'SYS-TPL-30' && values.tampilkan_kop === 'Tidak');
-              const miniNodes = liveMiniaturePreview
+              const draftDocDate = String(values.documentDate || '').trim() || existingDraft?.documentDate || new Date().toISOString().slice(0, 10);
+              const existingRecord = (state.documents ?? []).find((d) => d.id === activeDocumentId);
+              const liveDocNumber =
+                existingRecord?.documentNumber?.trim() ||
+                computeNextSequentialNumber({
+                  state,
+                  kind: template.documentKind,
+                  documentDate: draftDocDate,
+                  excludeDocumentId: activeDocumentId,
+                }).suggestedNumber;
+              const livePreviewOpts: SmartVariableResolveOptions = {
+                documentDate: draftDocDate,
+                fieldValues: values as Record<string, unknown>,
+                templateKind: template.documentKind,
+                suggestedDocumentNumber: liveDocNumber,
+                title: String(values.title || values.perihal || template.name),
+              };
+              const resolvedMiniContent = liveMiniaturePreview
+                ? resolveSmartVariablesInContent(liveMiniaturePreview.content, state, livePreviewOpts)
+                : null;
+              const miniNodes = resolvedMiniContent
                 ? showLiveKop
                   ? stripAutoGeneratedKopNodes(
-                      liveMiniaturePreview.content.content,
+                      resolvedMiniContent.content,
                       autoData.kop.schoolName
                     )
-                  : liveMiniaturePreview.content.content
+                  : resolvedMiniContent.content
                 : null;
               return (
                 <div className="s03-live-preview-card" role="region" aria-label="Pratinjau surat resmi langsung">
@@ -1981,7 +2017,7 @@ export function DocumentIntakeForm({
                         </div>
                       )}
                       {miniNodes ? (
-                        <div>{renderMiniPreviewNodes(miniNodes)}</div>
+                        <div>{renderMiniPreviewNodes(miniNodes, state, livePreviewOpts)}</div>
                       ) : (
                         <p style={{ color: '#526861' }}>
                           Isi formulir di sebelah kiri untuk melihat pratinjau langsung naskah surat.
@@ -1993,22 +2029,30 @@ export function DocumentIntakeForm({
               );
             })()}
 
-            <div
-              className="s03-side-card"
-              style={sideTab === 'preview' ? { display: 'none' } : undefined}
-            >
-              <div className="s03-side-head-row">
-                <h2 className="s03-side-heading">
+            <details className="p5-luxury-disclosure s03-legal-disclosure">
+              <summary>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <Database size={14} aria-hidden="true" />
-                  <span>Sumber Data Sistem</span>
-                </h2>
-                {autoData.isDemoData && (
-                  <span className="s03-status-pill is-demo" role="note">
-                    <Info size={12} aria-hidden="true" />
-                    <span>Dataset Demo Aktif</span>
-                  </span>
-                )}
-              </div>
+                  <span>Sumber Data &amp; Konteks Rujukan</span>
+                </span>
+                <span className="s03-inline-status s5-tnum is-ready">
+                  {autoData.activeTeachersCount} guru
+                </span>
+              </summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '10px' }}>
+                <div className="s03-side-card">
+                  <div className="s03-side-head-row">
+                    <h2 className="s03-side-heading">
+                      <Database size={14} aria-hidden="true" />
+                      <span>Sumber Data Sistem</span>
+                    </h2>
+                    {autoData.isDemoData && (
+                      <span className="s03-status-pill is-demo" role="note">
+                        <Info size={12} aria-hidden="true" />
+                        <span>Dataset Demo Aktif</span>
+                      </span>
+                    )}
+                  </div>
 
               {/* Progress Kelengkapan Isian Wajib */}
               <div className="s03-completeness-box">
@@ -2144,88 +2188,87 @@ export function DocumentIntakeForm({
               </dl>
             </div>
 
-            <div
-              className="s03-side-card"
-              style={sideTab === 'preview' ? { display: 'none' } : undefined}
-            >
-              <h2 className="s03-side-heading">
-                <Users size={14} aria-hidden="true" />
-                <span>Konteks &amp; Peserta Terpilih</span>
-              </h2>
+              <div className="s03-side-card">
+                <h2 className="s03-side-heading">
+                  <Users size={14} aria-hidden="true" />
+                  <span>Konteks &amp; Peserta Terpilih</span>
+                </h2>
 
-              <dl className="s03-dl">
-                <div className="s03-dl-item">
-                  <dt>Data Master Guru</dt>
-                  <dd className="s5-tnum">
-                    {autoData.activeTeachersCount} guru aktif
-                    {autoData.inactiveTeachersCount > 0
-                      ? ` · ${autoData.inactiveTeachersCount} nonaktif`
-                      : ''}
-                  </dd>
-                </div>
-
-                <div className="s03-dl-item">
-                  <dt>Peserta / Pendidik Terpilih</dt>
-                  {selectedParticipants.length === 0 ? (
-                    <dd style={{ fontWeight: 400, color: '#5b716b' }}>
-                      Belum ada guru dipilih pada form.
-                    </dd>
-                  ) : (
-                    <dd>
-                      <span className="s5-tnum">{selectedParticipants.length} peserta dipilih:</span>
-                      <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontWeight: 500, fontSize: '12px' }}>
-                        {selectedParticipants.slice(0, 8).map((t) => (
-                          <li key={t.id}>
-                            {t.name}
-                            {t.roleTitle ? ` (${t.roleTitle})` : ''}
-                          </li>
-                        ))}
-                        {selectedParticipants.length > 8 && (
-                          <li>… dan {selectedParticipants.length - 8} guru lainnya</li>
-                        )}
-                      </ul>
-                    </dd>
-                  )}
-                </div>
-
-                <div className="s03-dl-item">
-                  <dt>Catatan Penugasan Aktif</dt>
-                  <dd className="s5-tnum" style={{ fontWeight: 500 }}>
-                    {autoData.activeAssignmentsCount} catatan penugasan aktif di workspace
-                  </dd>
-                </div>
-
-                {selectedScheduleVersion && (
+                <dl className="s03-dl">
                   <div className="s03-dl-item">
-                    <dt>Jadwal Resmi Terpilih</dt>
-                    <dd style={{ fontSize: '12px' }}>
-                      v{selectedScheduleVersion.versionNumber} · {selectedScheduleVersion.academicYearText} (
-                      {selectedScheduleVersion.semesterText})
+                    <dt>Data Master Guru</dt>
+                    <dd className="s5-tnum">
+                      {autoData.activeTeachersCount} guru aktif
+                      {autoData.inactiveTeachersCount > 0
+                        ? ` · ${autoData.inactiveTeachersCount} nonaktif`
+                        : ''}
                     </dd>
                   </div>
-                )}
-              </dl>
 
-              <div
-                className="s03-snapshot-note"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                  <LockKeyhole size={12} aria-hidden="true" />
-                  <span>Rujukan terkunci di draf</span>
-                </span>
-                <span
-                  className="p5-info-icon-trigger"
-                  tabIndex={0}
-                  role="img"
-                  aria-label="Informasi snapshot data rujukan"
-                  data-tooltip="Data rujukan disimpan utuh pada draf agar isi surat tetap konsisten meski Data Master berubah."
-                  data-tooltip-pos="left"
+                  <div className="s03-dl-item">
+                    <dt>Peserta / Pendidik Terpilih</dt>
+                    {selectedParticipants.length === 0 ? (
+                      <dd style={{ fontWeight: 400, color: '#5b716b' }}>
+                        Belum ada guru dipilih pada form.
+                      </dd>
+                    ) : (
+                      <dd>
+                        <span className="s5-tnum">{selectedParticipants.length} peserta dipilih:</span>
+                        <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontWeight: 500, fontSize: '12px' }}>
+                          {selectedParticipants.slice(0, 8).map((t) => (
+                            <li key={t.id}>
+                              {t.name}
+                              {t.roleTitle ? ` (${t.roleTitle})` : ''}
+                            </li>
+                          ))}
+                          {selectedParticipants.length > 8 && (
+                            <li>… dan {selectedParticipants.length - 8} guru lainnya</li>
+                          )}
+                        </ul>
+                      </dd>
+                    )}
+                  </div>
+
+                  <div className="s03-dl-item">
+                    <dt>Catatan Penugasan Aktif</dt>
+                    <dd className="s5-tnum" style={{ fontWeight: 500 }}>
+                      {autoData.activeAssignmentsCount} catatan penugasan aktif di workspace
+                    </dd>
+                  </div>
+
+                  {selectedScheduleVersion && (
+                    <div className="s03-dl-item">
+                      <dt>Jadwal Resmi Terpilih</dt>
+                      <dd style={{ fontSize: '12px' }}>
+                        v{selectedScheduleVersion.versionNumber} · {selectedScheduleVersion.academicYearText} (
+                        {selectedScheduleVersion.semesterText})
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+
+                <div
+                  className="s03-snapshot-note"
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
                 >
-                  <HelpCircle size={12} aria-hidden="true" />
-                </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <LockKeyhole size={12} aria-hidden="true" />
+                    <span>Rujukan terkunci di draf</span>
+                  </span>
+                  <span
+                    className="p5-info-icon-trigger"
+                    tabIndex={0}
+                    role="img"
+                    aria-label="Informasi snapshot data rujukan"
+                    data-tooltip="Data rujukan disimpan utuh pada draf agar isi surat tetap konsisten meski Data Master berubah."
+                    data-tooltip-pos="left"
+                  >
+                    <HelpCircle size={12} aria-hidden="true" />
+                  </span>
+                </div>
               </div>
-            </div>
+              </div>
+            </details>
           </aside>
         </div>
 

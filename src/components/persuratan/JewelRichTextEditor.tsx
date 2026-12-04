@@ -56,6 +56,7 @@ import {
 import {
   cleanPastedOfficialHtml,
   computePageFitTelemetry,
+  getSmartVariableDisplayLabel,
   type SmartVariableCatalogItem,
 } from './persuratanStudioTools';
 import './JewelRichTextEditor.css';
@@ -71,6 +72,7 @@ export interface MentionPopupState {
 export interface CreateJewelExtensionsOptions {
   extraExtensions?: AnyExtension[];
   getVariableItems?: () => SmartVariableCatalogItem[];
+  resolveVariableDisplay?: (id: string, fallbackLabel: string) => string;
   onMentionStateChange?: (state: MentionPopupState | null) => void;
   onSelectLintIssue?: (issue: IndonesianLintIssue, anchorEl?: HTMLElement | null) => void;
 }
@@ -113,14 +115,23 @@ export function createJewelRichTextExtensions(
           },
           renderHTML({ node, options: mentionOpts }) {
             const id = String(node.attrs?.id ?? '').trim();
-            const label = String(node.attrs?.label ?? (id ? `{{${id}}}` : 'variabel'));
+            const rawLabel = String(node.attrs?.label ?? '').trim();
+            const fallbackLabel =
+              rawLabel && !rawLabel.startsWith('{{')
+                ? rawLabel
+                : id
+                  ? getSmartVariableDisplayLabel(id)
+                  : '........................';
+            const display = options.resolveVariableDisplay
+              ? options.resolveVariableDisplay(id, fallbackLabel)
+              : fallbackLabel;
             return [
               'span',
               mergeAttributes(mentionOpts.HTMLAttributes, {
                 'data-type': 'mention',
                 'data-id': id,
               }),
-              label,
+              display,
             ];
           },
           suggestion: {
@@ -133,6 +144,7 @@ export function createJewelRichTextExtensions(
               return all
                 .filter(
                   (item) =>
+                    (item.displayName ?? item.label).toLowerCase().includes(q) ||
                     item.label.toLowerCase().includes(q) ||
                     item.description.toLowerCase().includes(q) ||
                     item.key.toLowerCase().includes(q),
@@ -157,7 +169,7 @@ export function createJewelRichTextExtensions(
                     type: 'mention',
                     attrs: {
                       id: item.key,
-                      label: `{{${item.key}}}`,
+                      label: item.displayName || getSmartVariableDisplayLabel(item.key),
                     },
                   },
                   {
@@ -704,7 +716,7 @@ export function JewelMentionSuggestionPopover({
               }
             >
               <div className="jewel-mention-item-main">
-                <span className="jewel-mention-pill-preview">{item.label}</span>
+                <span className="jewel-mention-pill-preview">{item.displayName ?? item.label}</span>
                 <small>{item.description}</small>
               </div>
               <span className="jewel-mention-cat">

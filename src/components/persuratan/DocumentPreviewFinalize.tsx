@@ -58,7 +58,13 @@ import { evaluateTataNaskahAuthenticity } from '../../domain/persuratan/studio/t
 import { getEffectivePaperDimensionsMm } from '../../domain/persuratan/studio/contentValidation';
 import { DOCUMENT_KIND_LABELS, DOCUMENT_STATUS_LABELS, formatIndonesianDate } from '../../domain/persuratan/selectors';
 import { LivePreviewViewport } from '../LivePreviewViewport';
-import { resolveSmartVariablesInContent } from './persuratanStudioTools';
+import {
+  buildSmartVariableValueMap,
+  formatChecklistDetailForUser,
+  getSmartVariableDisplayLabel,
+  resolveSmartVariablesInContent,
+  splitTextWithHumanTokens,
+} from './persuratanStudioTools';
 import './DocumentPreviewFinalize.css';
 
 export interface DocumentPreviewFinalizeProps {
@@ -77,14 +83,58 @@ export interface DocumentPreviewFinalizeProps {
   onNotify?: (message: string, kind?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
-function renderInlineSegments(nodes: TipTapJSONNode[] | undefined) {
+interface PaperPreviewOpts {
+  state?: AppState;
+  suggestedDocumentNumber?: string;
+}
+
+function renderInlineSegments(
+  nodes: TipTapJSONNode[] | undefined,
+  opts?: PaperPreviewOpts
+) {
   if (!nodes || nodes.length === 0) return null;
+  const valueMap = opts?.state ? buildSmartVariableValueMap(opts.state) : null;
+
   return nodes.map((child, idx) => {
     if (child.type === 'hardBreak') return <br key={idx} />;
+    if (child.type === 'mention') {
+      const key = String(child.attrs?.id ?? '').trim().toLowerCase();
+      const resolved =
+        valueMap && key && key in valueMap
+          ? valueMap[key]
+          : key
+            ? getSmartVariableDisplayLabel(key)
+            : String(child.attrs?.label ?? '').replace(/^\{\{|\}\}$/g, '') || 'Isian Surat';
+      return <span key={idx}>{resolved}</span>;
+    }
     if (child.type !== 'text') return null;
     const text = child.text ?? '';
+    const segments = splitTextWithHumanTokens(text, {
+      state: opts?.state,
+      suggestedDocumentNumber: opts?.suggestedDocumentNumber,
+    });
+    const content: React.ReactNode =
+      segments.length <= 1 && (!segments[0] || segments[0].kind === 'text')
+        ? text
+        : segments.map((seg, sIdx) =>
+            seg.kind === 'slot' || seg.kind === 'number' ? (
+              <span
+                key={sIdx}
+                style={{
+                  fontStyle: 'italic',
+                  color: seg.kind === 'number' ? '#3e5951' : '#164e3f',
+                  borderBottom: '1px dashed rgba(18, 64, 55, 0.4)',
+                  padding: '0 2px',
+                }}
+              >
+                {seg.text}
+              </span>
+            ) : (
+              <span key={sIdx}>{seg.text}</span>
+            )
+          );
     const marks = new Set((child.marks ?? []).map((m) => m.type));
-    let el: React.ReactNode = text;
+    let el: React.ReactNode = content;
     if (marks.has('underline')) el = <u>{el}</u>;
     if (marks.has('italic')) el = <em>{el}</em>;
     if (marks.has('bold')) el = <strong>{el}</strong>;
@@ -111,7 +161,7 @@ function getTableColumnWidth(layout: string, colIdx: number): string | undefined
   return undefined;
 }
 
-function renderPaperNodes(nodes: TipTapJSONNode[]) {
+function renderPaperNodes(nodes: TipTapJSONNode[], opts?: PaperPreviewOpts) {
   return nodes.map((node, idx) => {
     const align =
       node.attrs?.textAlign && typeof node.attrs.textAlign === 'string'
@@ -168,7 +218,7 @@ function renderPaperNodes(nodes: TipTapJSONNode[]) {
             fontSize: Tag === 'h1' ? '13.5pt' : Tag === 'h2' ? '12pt' : '11.5pt',
           }}
         >
-          {renderInlineSegments(node.content)}
+          {renderInlineSegments(node.content, opts)}
         </Tag>
       );
     }
@@ -179,7 +229,7 @@ function renderPaperNodes(nodes: TipTapJSONNode[]) {
           {(node.content ?? []).map((li, liIdx) => (
             <li key={liIdx} style={{ marginBottom: '2px' }}>
               {(li.content ?? []).map((p, pIdx) => (
-                <span key={pIdx}>{renderInlineSegments(p.content)}</span>
+                <span key={pIdx}>{renderInlineSegments(p.content, opts)}</span>
               ))}
             </li>
           ))}
@@ -285,7 +335,7 @@ function renderPaperNodes(nodes: TipTapJSONNode[]) {
                                 minHeight: isEmpty ? '1.2em' : undefined,
                               }}
                             >
-                              {isEmpty ? '\u00A0' : renderInlineSegments(p.content)}
+                              {isEmpty ? '\u00A0' : renderInlineSegments(p.content, opts)}
                             </div>
                           );
                         })}
@@ -300,7 +350,15 @@ function renderPaperNodes(nodes: TipTapJSONNode[]) {
       );
     }
 
-    const isEmptyPara = !node.content || node.content.length === 0;
+    const isEmptyPara =
+      !node.content ||
+      node.content.length === 0 ||
+      !node.content.some(
+        (c) =>
+          (typeof c.text === 'string' && c.text.length > 0) ||
+          c.type === 'mention' ||
+          c.type === 'hardBreak'
+      );
     return (
       <p
         key={idx}
@@ -311,7 +369,7 @@ function renderPaperNodes(nodes: TipTapJSONNode[]) {
           minHeight: isEmptyPara ? '1.1em' : undefined,
         }}
       >
-        {isEmptyPara ? '\u00A0' : renderInlineSegments(node.content)}
+        {isEmptyPara ? '\u00A0' : renderInlineSegments(node.content, opts)}
       </p>
     );
   });
@@ -1011,7 +1069,11 @@ export function DocumentPreviewFinalize({
                       return snapIdentity.includeKop
                         ? stripAutoGeneratedKopNodes(resolvedNodes, snapIdentity.schoolName)
                         : resolvedNodes;
-                    })()
+                    })(),
+                    {
+                      state,
+                      suggestedDocumentNumber: activeDocumentNumber || undefined,
+                    }
                   )}
                 </div>
 
@@ -1168,7 +1230,7 @@ export function DocumentPreviewFinalize({
                     </div>
                     <div className="s05-check-copy">
                       <strong>{item.label}</strong>
-                      <span>{item.detail}</span>
+                      <span>{formatChecklistDetailForUser(item.detail)}</span>
                       {!item.passed && item.fixTarget === 's04' && effectiveDraft && onBackToStudio && (
                         <button
                           type="button"

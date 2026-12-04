@@ -47,6 +47,14 @@ export type CardOrientation = 'portrait' | 'landscape';
 
 export type CardSizePreset = 'cr80' | 'lanyard_90x125' | 'a6';
 
+export type UploadedMadrasahTemplateId =
+  | 'uploaded-portrait-crest'
+  | 'uploaded-landscape-sweep'
+  | 'uploaded-landscape-minimal'
+  | 'uploaded-landscape-split'
+  | 'uploaded-portrait-chevron'
+  | 'uploaded-landscape-spine';
+
 export type CardTemplateId =
   | 'guilloche-security'
   | 'bento-modular'
@@ -55,7 +63,8 @@ export type CardTemplateId =
   | 'architectural-vector'
   | 'executive-gold'
   | 'academic-heritage'
-  | 'swiss-grid';
+  | 'swiss-grid'
+  | UploadedMadrasahTemplateId;
 
 export type CardElementType =
   | 'text'
@@ -64,7 +73,10 @@ export type CardElementType =
   | 'qrcode'
   | 'shape'
   | 'svg_decor'
-  | 'signature';
+  | 'signature'
+  | 'biodata_list'
+  | 'rules_list'
+  | 'barcode';
 
 export type CardBindingKey =
   | 'fullName'
@@ -94,13 +106,70 @@ export type CardBindingKey =
   | 'photoDataUrl'
   | 'logoUrl'
   | 'signatureUrl'
-  | 'stampUrl';
+  | 'stampUrl'
+  | 'mottoText'
+  | 'secondaryMotto'
+  | 'websiteUrl'
+  | 'barcodeCode'
+  | 'institutionAddress'
+  | 'guardianPhone'
+  | 'bloodType'
+  | 'examRoomOrPost'
+  | 'sessionOrShift'
+  | 'roleOrPosition';
+
+export type CardDecorVariant =
+  | 'guilloche_wave'
+  | 'rosette_seal'
+  | 'mesh_aura_grain'
+  | 'architectural_planes'
+  | 'gold_corners'
+  | 'heritage_crest'
+  | 'swiss_grid_hairlines'
+  | 'brutalist_stripes'
+  | 'madrasah_portrait_crest_front'
+  | 'madrasah_portrait_crest_back'
+  | 'madrasah_landscape_sweep_front'
+  | 'madrasah_landscape_sweep_back'
+  | 'madrasah_landscape_minimal_front'
+  | 'madrasah_landscape_minimal_back'
+  | 'madrasah_landscape_split_front'
+  | 'madrasah_landscape_split_back'
+  | 'madrasah_portrait_chevron_front'
+  | 'madrasah_portrait_chevron_back'
+  | 'madrasah_landscape_spine_front'
+  | 'madrasah_landscape_spine_back';
+
+export const CARD_FONT_OPTIONS = [
+  { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans · Modern Bersih', category: 'Sans' },
+  { value: 'Outfit', label: 'Outfit · Geometris Tegas', category: 'Sans' },
+  { value: 'Manrope', label: 'Manrope · Korporat Rapi', category: 'Sans' },
+  { value: 'DM Sans', label: 'DM Sans · Minimalis Ringan', category: 'Sans' },
+  { value: 'Poppins', label: 'Poppins · Bulat Ramah', category: 'Sans' },
+  { value: 'Montserrat', label: 'Montserrat · Kartu ID Resmi', category: 'Sans' },
+  { value: 'Space Grotesk', label: 'Space Grotesk · Editorial Modern', category: 'Display' },
+  { value: 'Bebas Neue', label: 'Bebas Neue · Judul Poster Tinggi', category: 'Display' },
+  { value: 'Oswald', label: 'Oswald · Kartu Ujian & Panitia', category: 'Display' },
+  { value: 'Playfair Display', label: 'Playfair Display · Serif Mewah', category: 'Serif' },
+  { value: 'Cormorant Garamond', label: 'Cormorant Garamond · Serif Klasik', category: 'Serif' },
+  { value: 'Lora', label: 'Lora · Serif Akademik', category: 'Serif' },
+  { value: 'Fraunces', label: 'Fraunces · Editorial Klasik', category: 'Serif' },
+  { value: 'Caveat', label: 'Caveat · Tulisan Tangan Natural', category: 'Skrip' },
+  { value: 'Dancing Script', label: 'Dancing Script · Kaligrafi Elegan', category: 'Skrip' },
+  { value: 'JetBrains Mono', label: 'JetBrains Mono · Kode & Nomor ID', category: 'Mono' },
+] as const;
+
+export type CardFontFamily = (typeof CARD_FONT_OPTIONS)[number]['value'] | string;
 
 export interface CardElementStyle {
-  fontFamily?: 'Plus Jakarta Sans' | 'Space Grotesk' | 'Playfair Display' | 'JetBrains Mono';
+  fontFamily?: CardFontFamily;
   fontSize?: number;
   minFontSize?: number;
   fontWeight?: number | string;
+  fontStyle?: 'normal' | 'italic';
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  wrapText?: boolean;
+  verticalAlign?: 'top' | 'middle' | 'bottom';
   color?: string;
   backgroundColor?: string;
   borderColor?: string;
@@ -117,19 +186,28 @@ export interface CardElementStyle {
   paddingX?: number;
   paddingY?: number;
   maxLines?: number;
-  decorVariant?:
-    | 'guilloche_wave'
-    | 'rosette_seal'
-    | 'mesh_aura_grain'
-    | 'architectural_planes'
-    | 'gold_corners'
-    | 'heritage_crest'
-    | 'swiss_grid_hairlines'
-    | 'brutalist_stripes';
+  decorVariant?: CardDecorVariant;
   accentColor?: string;
   secondaryColor?: string;
+  surfaceColor?: string;
+  themeRole?: 'primary' | 'secondary' | 'accent' | 'surface' | 'ink';
+  biodataVariant?:
+    | 'auto'
+    | 'full6'
+    | 'full7'
+    | 'exam5'
+    | 'committee4'
+    | 'teacher5'
+    | 'compact4'
+    | 'compact3'
+    | 'combined5';
+  showIcons?: boolean;
+  labelWidth?: number;
+  rowGap?: number;
+  showBarcodeText?: boolean;
+  showLanyardSlot?: boolean;
   isDark?: boolean;
-  shapeVariant?: 'rect' | 'pill' | 'line' | 'circle';
+  shapeVariant?: 'rect' | 'pill' | 'line' | 'circle' | 'hexagon_banner';
   qrForeground?: string;
   qrBackground?: string;
   objectFit?: 'cover' | 'contain';
@@ -217,6 +295,7 @@ export interface InstitutionProfile {
 
 export interface CardRecipient {
   id: string;
+  cardKind?: CardKind;
   fullName: string;
   primaryIdLabel: string;
   primaryIdValue: string;
@@ -226,11 +305,46 @@ export interface CardRecipient {
   metaLine: string;
   className?: string;
   birthLine?: string;
+  birthPlace?: string;
+  birthDate?: string;
+  addressShort?: string;
+  nis?: string;
+  nisn?: string;
   guardianLine?: string;
+  guardianPhone?: string;
+  bloodType?: string;
+  examRoomOrPost?: string;
+  sessionOrShift?: string;
+  roleOrPosition?: string;
+  validUntilOverride?: string;
   photoDataUrl?: string;
   photoCrop?: PhotoCrop;
   gender?: 'L' | 'P';
   qrPayload: string;
+}
+
+export interface GlobalCardIdentity {
+  id: string;
+  cardKind: CardKind;
+  fullName: string;
+  gender: 'L' | 'P';
+  primaryIdLabel: string;
+  primaryIdValue: string;
+  secondaryIdLabel: string;
+  secondaryIdValue: string;
+  unitOrClass: string;
+  roleOrPosition: string;
+  birthPlace: string;
+  birthDate: string;
+  addressShort: string;
+  guardianName: string;
+  guardianPhone: string;
+  bloodType: string;
+  examRoomOrPost: string;
+  sessionOrShift: string;
+  validUntilOverride: string;
+  photoDataUrl: string;
+  photoCrop?: PhotoCrop;
 }
 
 export interface CardCustomization {
@@ -251,6 +365,10 @@ export interface CardCustomization {
   backHeading: string;
   backRules: string[];
   returnNote: string;
+  mottoText?: string;
+  secondaryMotto?: string;
+  websiteUrl?: string;
+  showLanyardSlot?: boolean;
   frontBackgroundUrl?: string;
   backBackgroundUrl?: string;
 }

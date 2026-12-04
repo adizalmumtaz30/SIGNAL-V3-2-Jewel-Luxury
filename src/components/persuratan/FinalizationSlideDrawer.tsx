@@ -41,6 +41,7 @@ import { DOCUMENT_KIND_LABELS, formatIndonesianDate } from '../../domain/persura
 import { NumberingFormatModal } from './NumberingFormatModal';
 import { DEFAULT_MADRASAH_IDENTITY } from '../../domain/kopIdentity';
 import { MotionSlideDrawer } from '../KpiMotion';
+import { formatChecklistDetailForUser } from './persuratanStudioTools';
 import './FinalizationSlideDrawer.css';
 
 export interface FinalizationSlideDrawerProps {
@@ -483,7 +484,7 @@ export function FinalizationSlideDrawer({
                     </span>
                     <div className="fsd-check-body">
                       <strong>{item.label}</strong>
-                      <span>{item.detail}</span>
+                      <span>{formatChecklistDetailForUser(item.detail)}</span>
                       {!item.passed && item.fixTarget === 's04' && onJumpToStudio && (
                         <div>
                           <button

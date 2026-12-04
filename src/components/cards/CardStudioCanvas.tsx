@@ -5,16 +5,28 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { getCanvasDimensionsPx, getTemplateById } from '../../domain/cards/templates';
+import {
+  getCanvasDimensionsPx,
+  getPaletteById,
+  getTemplateById,
+} from '../../domain/cards/templates';
 import type {
   CardCustomization,
   CardElementSchema,
   CardRecipient,
   InstitutionProfile,
 } from '../../domain/cards/types';
+import {
+  buildStructuredBiodataRows,
+  generateBarcodeBars,
+  resolveElementWithPalette,
+  resolveWebsiteDisplay,
+  type BiodataIconKind,
+} from '../../utils/cardBarcode';
 import { CardSvgDecor } from './CardSvgDecor';
 import { SmartAutoText } from './SmartAutoText';
 import { SmartPhotoFrame } from './SmartPhotoFrame';
@@ -52,6 +64,16 @@ export function resolveElementBoundText(
       return recipient.birthLine || recipient.metaLine || '—';
     case 'guardianLine':
       return recipient.guardianLine || '';
+    case 'guardianPhone':
+      return recipient.guardianPhone || '—';
+    case 'bloodType':
+      return recipient.bloodType || '—';
+    case 'examRoomOrPost':
+      return recipient.examRoomOrPost || recipient.secondaryValue || '—';
+    case 'sessionOrShift':
+      return recipient.sessionOrShift || '—';
+    case 'roleOrPosition':
+      return recipient.roleOrPosition || recipient.badgeText || '—';
     case 'className':
       return (
         recipient.className ||
@@ -64,12 +86,14 @@ export function resolveElementBoundText(
       return customization.cardTitle || el.content;
     case 'eventSubtitle':
       return customization.eventSubtitle || institutionProfile.subHeader || el.content;
-    case 'validUntil':
-      return customization.validUntil
-        ? customization.validUntil.toLowerCase().includes('berlaku')
-          ? customization.validUntil
-          : `Berlaku s.d. ${customization.validUntil}`
+    case 'validUntil': {
+      const rawValid = recipient.validUntilOverride?.trim() || customization.validUntil;
+      return rawValid
+        ? rawValid.toLowerCase().includes('berlaku')
+          ? rawValid
+          : `Berlaku s.d. ${rawValid}`
         : el.content;
+    }
     case 'issuePlaceDate':
       return customization.issuePlaceDate || el.content;
     case 'institutionName':
@@ -92,6 +116,27 @@ export function resolveElementBoundText(
       return customization.returnNote || el.content;
     case 'qrPayload':
       return recipient.qrPayload || recipient.primaryIdValue || recipient.fullName || 'SAKALA';
+    case 'mottoText':
+      return customization.mottoText?.trim() || el.content || 'Berilmu\nBerakhlak\nBerprestasi';
+    case 'secondaryMotto':
+      return (
+        customization.secondaryMotto?.trim() ||
+        el.content ||
+        'Menuntut Ilmu\nMeraih Masa Depan'
+      );
+    case 'websiteUrl':
+      return resolveWebsiteDisplay(customization, institutionProfile);
+    case 'barcodeCode': {
+      const idVal = (recipient.nisn || recipient.primaryIdValue || '0123456789')
+        .replace(/[^A-Z0-9-]/gi, '')
+        .slice(0, 14);
+      const prefix = institutionProfile.institutionName.toLowerCase().includes('darut')
+        ? 'MTSDTAH'
+        : 'SAKALA';
+      return `${prefix}-${idVal || '2026'}`;
+    }
+    case 'institutionAddress':
+      return `${institutionProfile.institutionName}\n${institutionProfile.subHeader || 'Depok - Jawa Barat'}`;
     default:
       return el.content;
   }
@@ -115,9 +160,62 @@ function resolveElementImageSrc(
   }
 }
 
+function renderBiodataIconSvg(kind: BiodataIconKind, color: string) {
+  switch (kind) {
+    case 'user':
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6v1H4v-1z" />
+        </svg>
+      );
+    case 'pin':
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
+          <path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z" />
+        </svg>
+      );
+    case 'calendar':
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke={color} strokeWidth="2.2" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="17" rx="2" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      );
+    case 'card':
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke={color} strokeWidth="2.2" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <circle cx="8" cy="12" r="2" fill={color} stroke="none" />
+          <line x1="13" y1="10" x2="19" y2="10" />
+          <line x1="13" y1="14" x2="18" y2="14" />
+        </svg>
+      );
+    case 'grad':
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
+          <path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3zm-6.5 9.2v4.3c0 1.9 2.9 3.5 6.5 3.5s6.5-1.6 6.5-3.5v-4.3L12 15.7l-6.5-3.5z" />
+        </svg>
+      );
+    case 'home':
+      return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
+          <path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5L12 3z" />
+        </svg>
+      );
+  }
+}
+
+type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+
 interface SnapGuideLine {
   axis: 'x' | 'y';
   pos: number;
+  start: number;
+  end: number;
+  isCenter?: boolean;
 }
 
 type DragSession =
@@ -133,7 +231,7 @@ type DragSession =
     }
   | {
       mode: 'resize';
-      corner: 'nw' | 'ne' | 'sw' | 'se';
+      handle: ResizeHandle;
       elementId: string;
       startClientX: number;
       startClientY: number;
@@ -141,6 +239,16 @@ type DragSession =
       origY: number;
       origW: number;
       origH: number;
+      origElements: CardElementSchema[];
+      moved: boolean;
+    }
+  | {
+      mode: 'rotate';
+      elementId: string;
+      centerClientX: number;
+      centerClientY: number;
+      startAngleRad: number;
+      origRotation: number;
       origElements: CardElementSchema[];
       moved: boolean;
     };
@@ -153,15 +261,18 @@ export interface CardStudioCanvasProps {
   interactive?: boolean;
   selectedElementId?: string | null;
   fixedScale?: number;
+  zoomScaleMultiplier?: number;
   maxStageHeightPx?: number;
   exportDomId?: string;
   hidePlaceholdersForExport?: boolean;
   onSelectElement?: (elementId: string | null) => void;
   onLiveElementsChange?: (elements: CardElementSchema[]) => void;
   onCommitElementsBeforeChange?: (previousElements: CardElementSchema[]) => void;
+  onInlineTextCommit?: (element: CardElementSchema, nextText: string) => void;
 }
 
 const SNAP_THRESHOLD = 7;
+const ROTATION_SNAP_TARGETS = [-180, -135, -90, -45, 0, 45, 90, 135, 180];
 
 export function CardStudioCanvas({
   elements,
@@ -171,18 +282,29 @@ export function CardStudioCanvas({
   interactive = true,
   selectedElementId = null,
   fixedScale,
+  zoomScaleMultiplier = 1,
   maxStageHeightPx,
   exportDomId,
   hidePlaceholdersForExport = false,
   onSelectElement,
   onLiveElementsChange,
   onCommitElementsBeforeChange,
+  onInlineTextCommit,
 }: CardStudioCanvasProps) {
   const orientation = context.customization.orientation;
   const dims = getCanvasDimensionsPx(orientation);
   const template = getTemplateById(context.customization.templateId);
+  const activePalette = useMemo(
+    () =>
+      getPaletteById(
+        context.customization.paletteId || template.defaultPaletteId,
+        context.customization.customPrimaryHex
+      ),
+    [context.customization.paletteId, context.customization.customPrimaryHex, template.defaultPaletteId]
+  );
 
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragSession | null>(null);
   const latestElementsRef = useRef<CardElementSchema[]>(elements);
   latestElementsRef.current = elements;
@@ -191,6 +313,26 @@ export function CardStudioCanvas({
     fixedScale ?? (orientation === 'portrait' ? 0.44 : 0.44)
   );
   const [snapGuides, setSnapGuides] = useState<SnapGuideLine[]>([]);
+  const [activeInteractionHud, setActiveInteractionHud] = useState<{
+    elementId: string;
+    label: string;
+  } | null>(null);
+  const [editingElementId, setEditingElementId] = useState<string | null>(null);
+  const [inlineDraft, setInlineDraft] = useState('');
+  const inlineInputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (editingElementId && selectedElementId !== editingElementId) {
+      setEditingElementId(null);
+    }
+  }, [editingElementId, selectedElementId]);
+
+  useEffect(() => {
+    if (editingElementId && inlineInputRef.current) {
+      inlineInputRef.current.focus();
+      inlineInputRef.current.select();
+    }
+  }, [editingElementId]);
 
   useEffect(() => {
     if (fixedScale !== undefined) {
@@ -215,9 +357,17 @@ export function CardStudioCanvas({
     return () => ro.disconnect();
   }, [dims.width, dims.height, fixedScale, maxStageHeightPx]);
 
-  const effectiveScale = fixedScale ?? autoScale;
+  const effectiveScale = useMemo(() => {
+    const base = fixedScale ?? autoScale;
+    if (fixedScale !== undefined) return base;
+    return Math.max(0.18, Math.min(1.4, base * zoomScaleMultiplier));
+  }, [fixedScale, autoScale, zoomScaleMultiplier]);
+
+  const isUploadedTemplate = context.customization.templateId.startsWith('uploaded-');
   const surfaceBg =
-    side === 'back'
+    isUploadedTemplate
+      ? activePalette.surface || '#FCF7EE'
+      : side === 'back'
       ? '#FFFFFF'
       : context.customization.customPrimaryHex && template.isDark
       ? context.customization.customPrimaryHex
@@ -233,8 +383,15 @@ export function CardStudioCanvas({
           if (el.type === 'signature' && !context.customization.showSignature) return false;
           return true;
         })
+        .map((el) => resolveElementWithPalette(el, activePalette, context.customization.templateId))
         .sort((a, b) => a.zIndex - b.zIndex),
-    [elements, context.customization.showQrCode, context.customization.showSignature]
+    [
+      elements,
+      context.customization.showQrCode,
+      context.customization.showSignature,
+      context.customization.templateId,
+      activePalette,
+    ]
   );
 
   const computeSnapPosition = useCallback(
@@ -247,13 +404,50 @@ export function CardStudioCanvas({
       let snappedX = candidateX;
       let snappedY = candidateY;
 
-      const xTargets: number[] = [0, 24, dims.width / 2, dims.width - 24, dims.width];
-      const yTargets: number[] = [0, 24, dims.height / 2, dims.height - 24, dims.height];
+      interface TargetCandidate {
+        pos: number;
+        spanStart: number;
+        spanEnd: number;
+        isCenter?: boolean;
+      }
+
+      const xTargets: TargetCandidate[] = [
+        { pos: 0, spanStart: 0, spanEnd: dims.height },
+        { pos: 28, spanStart: 0, spanEnd: dims.height },
+        { pos: dims.width / 2, spanStart: 0, spanEnd: dims.height, isCenter: true },
+        { pos: dims.width - 28, spanStart: 0, spanEnd: dims.height },
+        { pos: dims.width, spanStart: 0, spanEnd: dims.height },
+      ];
+      const yTargets: TargetCandidate[] = [
+        { pos: 0, spanStart: 0, spanEnd: dims.width },
+        { pos: 28, spanStart: 0, spanEnd: dims.width },
+        { pos: dims.height / 2, spanStart: 0, spanEnd: dims.width, isCenter: true },
+        { pos: dims.height - 28, spanStart: 0, spanEnd: dims.width },
+        { pos: dims.height, spanStart: 0, spanEnd: dims.width },
+      ];
 
       for (const other of latestElementsRef.current) {
-        if (other.id === movingEl.id || other.hidden || other.locked) continue;
-        xTargets.push(other.x, other.x + other.width / 2, other.x + other.width);
-        yTargets.push(other.y, other.y + other.height / 2, other.y + other.height);
+        if (other.id === movingEl.id || other.hidden || other.type === 'svg_decor') continue;
+        xTargets.push(
+          { pos: other.x, spanStart: other.y, spanEnd: other.y + other.height },
+          {
+            pos: other.x + other.width / 2,
+            spanStart: other.y,
+            spanEnd: other.y + other.height,
+            isCenter: true,
+          },
+          { pos: other.x + other.width, spanStart: other.y, spanEnd: other.y + other.height }
+        );
+        yTargets.push(
+          { pos: other.y, spanStart: other.x, spanEnd: other.x + other.width },
+          {
+            pos: other.y + other.height / 2,
+            spanStart: other.x,
+            spanEnd: other.x + other.width,
+            isCenter: true,
+          },
+          { pos: other.y + other.height, spanStart: other.x, spanEnd: other.x + other.width }
+        );
       }
 
       const anchorsX = [
@@ -262,19 +456,16 @@ export function CardStudioCanvas({
         { offset: movingEl.width, val: candidateX + movingEl.width },
       ];
       let bestDx = SNAP_THRESHOLD + 1;
-      let snapGuideX: number | null = null;
+      let matchedX: TargetCandidate | null = null;
       for (const anchor of anchorsX) {
         for (const t of xTargets) {
-          const diff = Math.abs(anchor.val - t);
+          const diff = Math.abs(anchor.val - t.pos);
           if (diff < bestDx) {
             bestDx = diff;
-            snappedX = Math.round(t - anchor.offset);
-            snapGuideX = t;
+            snappedX = Math.round(t.pos - anchor.offset);
+            matchedX = t;
           }
         }
-      }
-      if (snapGuideX !== null && bestDx <= SNAP_THRESHOLD) {
-        guides.push({ axis: 'x', pos: snapGuideX });
       }
 
       const anchorsY = [
@@ -283,19 +474,40 @@ export function CardStudioCanvas({
         { offset: movingEl.height, val: candidateY + movingEl.height },
       ];
       let bestDy = SNAP_THRESHOLD + 1;
-      let snapGuideY: number | null = null;
+      let matchedY: TargetCandidate | null = null;
       for (const anchor of anchorsY) {
         for (const t of yTargets) {
-          const diff = Math.abs(anchor.val - t);
+          const diff = Math.abs(anchor.val - t.pos);
           if (diff < bestDy) {
             bestDy = diff;
-            snappedY = Math.round(t - anchor.offset);
-            snapGuideY = t;
+            snappedY = Math.round(t.pos - anchor.offset);
+            matchedY = t;
           }
         }
       }
-      if (snapGuideY !== null && bestDy <= SNAP_THRESHOLD) {
-        guides.push({ axis: 'y', pos: snapGuideY });
+
+      if (matchedX && bestDx <= SNAP_THRESHOLD) {
+        const start = Math.max(0, Math.min(snappedY, matchedX.spanStart) - 8);
+        const end = Math.min(dims.height, Math.max(snappedY + movingEl.height, matchedX.spanEnd) + 8);
+        guides.push({
+          axis: 'x',
+          pos: matchedX.pos,
+          start: matchedX.isCenter && matchedX.pos === dims.width / 2 ? 0 : start,
+          end: matchedX.isCenter && matchedX.pos === dims.width / 2 ? dims.height : end,
+          isCenter: matchedX.isCenter,
+        });
+      }
+
+      if (matchedY && bestDy <= SNAP_THRESHOLD) {
+        const start = Math.max(0, Math.min(snappedX, matchedY.spanStart) - 8);
+        const end = Math.min(dims.width, Math.max(snappedX + movingEl.width, matchedY.spanEnd) + 8);
+        guides.push({
+          axis: 'y',
+          pos: matchedY.pos,
+          start: matchedY.isCenter && matchedY.pos === dims.height / 2 ? 0 : start,
+          end: matchedY.isCenter && matchedY.pos === dims.height / 2 ? dims.width : end,
+          isCenter: matchedY.isCenter,
+        });
       }
 
       return { x: Math.round(snappedX), y: Math.round(snappedY), guides };
@@ -309,6 +521,41 @@ export function CardStudioCanvas({
     const handlePointerMove = (e: globalThis.PointerEvent) => {
       const session = dragRef.current;
       if (!session) return;
+
+      if (session.mode === 'rotate') {
+        const currentRad = Math.atan2(
+          e.clientY - session.centerClientY,
+          e.clientX - session.centerClientX
+        );
+        const deltaDeg = ((currentRad - session.startAngleRad) * 180) / Math.PI;
+        if (Math.abs(deltaDeg) > 0.8) {
+          session.moved = true;
+        }
+        let nextAngle = Math.round(session.origRotation + deltaDeg);
+        while (nextAngle > 180) nextAngle -= 360;
+        while (nextAngle < -180) nextAngle += 360;
+
+        if (e.shiftKey) {
+          nextAngle = Math.round(nextAngle / 15) * 15;
+        } else {
+          for (const target of ROTATION_SNAP_TARGETS) {
+            if (Math.abs(nextAngle - target) <= 4) {
+              nextAngle = target;
+              break;
+            }
+          }
+        }
+
+        setActiveInteractionHud({
+          elementId: session.elementId,
+          label: `${nextAngle}°`,
+        });
+        const nextElements = session.origElements.map((item) =>
+          item.id === session.elementId ? { ...item, rotation: nextAngle } : item
+        );
+        onLiveElementsChange?.(nextElements);
+        return;
+      }
 
       const dx = (e.clientX - session.startClientX) / effectiveScale;
       const dy = (e.clientY - session.startClientY) / effectiveScale;
@@ -328,6 +575,10 @@ export function CardStudioCanvas({
         const clampedY = Math.max(-targetEl.height + 20, Math.min(dims.height - 20, snapY));
 
         setSnapGuides(guides);
+        setActiveInteractionHud({
+          elementId: session.elementId,
+          label: `X:${clampedX} Y:${clampedY}`,
+        });
         const nextElements = session.origElements.map((item) =>
           item.id === session.elementId ? { ...item, x: clampedX, y: clampedY } : item
         );
@@ -336,44 +587,64 @@ export function CardStudioCanvas({
         const targetEl = session.origElements.find((item) => item.id === session.elementId);
         if (!targetEl) return;
 
-        const minSize = targetEl.type === 'qrcode' ? 90 : 28;
+        const isLine = targetEl.type === 'shape' && targetEl.style.shapeVariant === 'line';
+        const minW = targetEl.type === 'qrcode' ? 90 : isLine ? 24 : 28;
+        const minH = targetEl.type === 'qrcode' ? 90 : isLine ? 4 : 20;
         let nextX = session.origX;
         let nextY = session.origY;
         let nextW = session.origW;
         let nextH = session.origH;
 
-        if (session.corner.includes('e')) {
-          nextW = Math.max(minSize, Math.round(session.origW + dx));
+        if (session.handle.includes('e')) {
+          nextW = Math.max(minW, Math.round(session.origW + dx));
         }
-        if (session.corner.includes('w')) {
-          const proposedW = Math.max(minSize, Math.round(session.origW - dx));
+        if (session.handle.includes('w')) {
+          const proposedW = Math.max(minW, Math.round(session.origW - dx));
           nextX = Math.round(session.origX + (session.origW - proposedW));
           nextW = proposedW;
         }
-        if (session.corner.includes('s')) {
-          nextH = Math.max(minSize, Math.round(session.origH + dy));
+        if (session.handle.includes('s')) {
+          nextH = Math.max(minH, Math.round(session.origH + dy));
         }
-        if (session.corner.includes('n')) {
-          const proposedH = Math.max(minSize, Math.round(session.origH - dy));
+        if (session.handle.includes('n')) {
+          const proposedH = Math.max(minH, Math.round(session.origH - dy));
           nextY = Math.round(session.origY + (session.origH - proposedH));
           nextH = proposedH;
         }
 
         if (targetEl.type === 'qrcode' || targetEl.style.lockedAspect) {
-          const square = Math.max(minSize, Math.max(nextW, nextH));
-          if (session.corner.includes('w')) {
+          const square = Math.max(minW, Math.max(nextW, nextH));
+          if (session.handle.includes('w')) {
             nextX = Math.round(session.origX + (session.origW - square));
           }
-          if (session.corner.includes('n')) {
+          if (session.handle.includes('n')) {
             nextY = Math.round(session.origY + (session.origH - square));
           }
           nextW = square;
           nextH = square;
         }
 
+        const isSideTextWidthResize =
+          targetEl.type === 'text' &&
+          (session.handle === 'e' || session.handle === 'w') &&
+          targetEl.style.wrapText === undefined;
+
+        setActiveInteractionHud({
+          elementId: session.elementId,
+          label: `${nextW} × ${nextH}`,
+        });
         const nextElements = session.origElements.map((item) =>
           item.id === session.elementId
-            ? { ...item, x: nextX, y: nextY, width: nextW, height: nextH }
+            ? {
+                ...item,
+                x: nextX,
+                y: nextY,
+                width: nextW,
+                height: nextH,
+                style: isSideTextWidthResize
+                  ? { ...item.style, wrapText: true }
+                  : item.style,
+              }
             : item
         );
         onLiveElementsChange?.(nextElements);
@@ -385,6 +656,7 @@ export function CardStudioCanvas({
       if (!session) return;
       dragRef.current = null;
       setSnapGuides([]);
+      setActiveInteractionHud(null);
       if (session.moved) {
         onCommitElementsBeforeChange?.(session.origElements);
       }
@@ -409,7 +681,7 @@ export function CardStudioCanvas({
   ]);
 
   const startMove = (e: ReactPointerEvent<HTMLDivElement>, el: CardElementSchema) => {
-    if (!interactive) return;
+    if (!interactive || editingElementId === el.id) return;
     e.stopPropagation();
     onSelectElement?.(el.id);
     if (el.locked) return;
@@ -429,14 +701,14 @@ export function CardStudioCanvas({
   const startResize = (
     e: ReactPointerEvent<HTMLDivElement>,
     el: CardElementSchema,
-    corner: 'nw' | 'ne' | 'sw' | 'se'
+    handle: ResizeHandle
   ) => {
     if (!interactive || el.locked) return;
     e.stopPropagation();
     e.preventDefault();
     dragRef.current = {
       mode: 'resize',
-      corner,
+      handle,
       elementId: el.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -447,6 +719,58 @@ export function CardStudioCanvas({
       origElements: latestElementsRef.current,
       moved: false,
     };
+  };
+
+  const startRotate = (e: ReactPointerEvent<HTMLDivElement>, el: CardElementSchema) => {
+    if (!interactive || el.locked || !surfaceRef.current) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const surfaceRect = surfaceRef.current.getBoundingClientRect();
+    const centerClientX = surfaceRect.left + (el.x + el.width / 2) * effectiveScale;
+    const centerClientY = surfaceRect.top + (el.y + el.height / 2) * effectiveScale;
+    const startAngleRad = Math.atan2(e.clientY - centerClientY, e.clientX - centerClientX);
+
+    dragRef.current = {
+      mode: 'rotate',
+      elementId: el.id,
+      centerClientX,
+      centerClientY,
+      startAngleRad,
+      origRotation: el.rotation ?? 0,
+      origElements: latestElementsRef.current,
+      moved: false,
+    };
+  };
+
+  const beginInlineEdit = (el: CardElementSchema) => {
+    if (!interactive || el.locked) return;
+    if (el.type !== 'text' && el.type !== 'badge') return;
+    const currentText = resolveElementBoundText(el, context);
+    setInlineDraft(currentText);
+    setEditingElementId(el.id);
+    onSelectElement?.(el.id);
+  };
+
+  const commitInlineEdit = (el: CardElementSchema) => {
+    const nextText = inlineDraft;
+    setEditingElementId(null);
+    onInlineTextCommit?.(el, nextText);
+  };
+
+  const handleInlineKeyDown = (
+    e: ReactKeyboardEvent<HTMLTextAreaElement>,
+    el: CardElementSchema
+  ) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setEditingElementId(null);
+      return;
+    }
+    if ((e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || (e.key === 'Enter' && el.type === 'badge')) {
+      e.preventDefault();
+      commitInlineEdit(el);
+    }
   };
 
   const surfaceStyle: CSSProperties = {
@@ -468,10 +792,45 @@ export function CardStudioCanvas({
 
   const renderElementInner = (el: CardElementSchema) => {
     if (el.type === 'svg_decor') {
-      return <CardSvgDecor width={el.width} height={el.height} style={el.style} />;
+      return (
+        <CardSvgDecor
+          width={el.width}
+          height={el.height}
+          style={{
+            ...el.style,
+            showLanyardSlot: context.customization.showLanyardSlot !== false,
+          }}
+        />
+      );
     }
 
     if (el.type === 'shape') {
+      if (el.style.shapeVariant === 'line') {
+        const strokeThickness = Math.max(2, Math.min(el.height, el.style.borderWidth ?? 4));
+        const strokeColor =
+          el.style.backgroundColor || el.style.borderColor || activePalette.accent || '#064E3B';
+        return (
+          <div
+            style={{
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              opacity: el.style.opacity ?? 1,
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                height: `${strokeThickness}px`,
+                backgroundColor: strokeColor,
+                borderRadius: '999px',
+              }}
+            />
+          </div>
+        );
+      }
+
       const shapeRadius =
         el.style.shapeVariant === 'circle' || el.style.shapeVariant === 'pill'
           ? '999px'
@@ -517,6 +876,7 @@ export function CardStudioCanvas({
                 ? `${el.style.borderRadius}px`
                 : el.style.borderRadius ?? '10px',
             boxShadow: el.style.boxShadow,
+            opacity: el.style.opacity ?? 1,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -530,6 +890,213 @@ export function CardStudioCanvas({
             level="M"
             style={{ width: '100%', height: '100%', display: 'block' }}
           />
+        </div>
+      );
+    }
+
+    if (el.type === 'barcode') {
+      const code = resolveElementBoundText(el, context);
+      const showText = el.style.showBarcodeText !== false;
+      const barRes = generateBarcodeBars(code);
+      const barH = showText ? Math.max(24, el.height - 26) : el.height;
+      return (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: el.style.backgroundColor ?? 'transparent',
+            borderRadius:
+              typeof el.style.borderRadius === 'number'
+                ? `${el.style.borderRadius}px`
+                : el.style.borderRadius ?? '8px',
+            padding: `${el.style.paddingY ?? 4}px ${el.style.paddingX ?? 6}px`,
+            boxSizing: 'border-box',
+            opacity: el.style.opacity ?? 1,
+          }}
+        >
+          <svg
+            width="100%"
+            height={barH}
+            viewBox={`0 0 ${barRes.totalUnits} 100`}
+            preserveAspectRatio="none"
+            style={{ display: 'block', flexShrink: 0 }}
+            aria-label={`Barcode ${code}`}
+          >
+            {barRes.bars.map((bar, idx) => (
+              <rect
+                key={idx}
+                x={bar.x}
+                y={0}
+                width={bar.width}
+                height={100}
+                fill={el.style.color ?? '#0F172A'}
+              />
+            ))}
+          </svg>
+          {showText && (
+            <span
+              style={{
+                fontFamily: '"JetBrains Mono", monospace',
+                fontSize: `${el.style.fontSize ?? 16}px`,
+                fontWeight: 600,
+                color: el.style.color ?? '#1F2937',
+                letterSpacing: '0.08em',
+                marginTop: '4px',
+                lineHeight: 1.1,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {code}
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    if (el.type === 'biodata_list') {
+      const variant = el.style.biodataVariant ?? 'full6';
+      const rows = buildStructuredBiodataRows({
+        variant,
+        recipient: context.recipient,
+        customization: context.customization,
+        academicYear: context.academicYear,
+      });
+      const showIcons = el.style.showIcons !== false;
+      const accent = el.style.accentColor || activePalette.primary;
+      const ink = el.style.color || activePalette.ink || '#291515';
+      const fontSize = el.style.fontSize ?? 19;
+      const labelWidth = el.style.labelWidth ?? 155;
+      const rowGap = el.style.rowGap ?? 10;
+      const isPillCircle = variant !== 'compact3' && variant !== 'compact4';
+
+      return (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-start',
+            gap: `${rowGap}px`,
+            fontFamily: `"${el.style.fontFamily || 'Plus Jakarta Sans'}", "Plus Jakarta Sans", sans-serif`,
+            fontSize: `${fontSize}px`,
+            color: ink,
+            lineHeight: 1.28,
+            opacity: el.style.opacity ?? 1,
+          }}
+        >
+          {rows.map((row, idx) => (
+            <div
+              key={idx}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: showIcons
+                  ? `30px ${labelWidth}px 14px minmax(0, 1fr)`
+                  : `${labelWidth}px 14px minmax(0, 1fr)`,
+                alignItems: 'start',
+                columnGap: '8px',
+              }}
+            >
+              {showIcons && (
+                <div
+                  style={{
+                    width: '26px',
+                    height: '26px',
+                    borderRadius: isPillCircle ? '999px' : '6px',
+                    backgroundColor: isPillCircle ? accent : 'transparent',
+                    display: 'grid',
+                    placeItems: 'center',
+                    marginTop: '-1px',
+                  }}
+                >
+                  {renderBiodataIconSvg(row.icon, isPillCircle ? '#FFFFFF' : ink)}
+                </div>
+              )}
+              <span style={{ fontWeight: 600, color: ink }}>{row.label}</span>
+              <span style={{ fontWeight: 700, textAlign: 'center', color: ink }}>:</span>
+              <span
+                style={{
+                  fontWeight: 600,
+                  color: ink,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {row.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (el.type === 'rules_list') {
+      const rules = context.customization.backRules
+        .filter((r) => r.trim().length > 0)
+        .slice(0, 4);
+      const showCircle = el.style.showIcons !== false;
+      const accent = el.style.accentColor || activePalette.primary;
+      const ink = el.style.color || activePalette.ink || '#291515';
+      const fontSize = el.style.fontSize ?? 18;
+      const rowGap = el.style.rowGap ?? 14;
+
+      return (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: `${rowGap}px`,
+            fontFamily: `"${el.style.fontFamily || 'Plus Jakarta Sans'}", "Plus Jakarta Sans", sans-serif`,
+            fontSize: `${fontSize}px`,
+            color: ink,
+            lineHeight: 1.36,
+            fontWeight: 500,
+            opacity: el.style.opacity ?? 1,
+          }}
+        >
+          {rules.map((rule, idx) => (
+            <div
+              key={idx}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: showCircle ? '28px minmax(0, 1fr)' : '20px minmax(0, 1fr)',
+                alignItems: 'start',
+                columnGap: '10px',
+              }}
+            >
+              {showCircle ? (
+                <div
+                  style={{
+                    width: '26px',
+                    height: '26px',
+                    borderRadius: '999px',
+                    backgroundColor: accent,
+                    color: '#FFFFFF',
+                    fontSize: `${Math.max(12, fontSize - 4)}px`,
+                    fontWeight: 800,
+                    display: 'grid',
+                    placeItems: 'center',
+                    marginTop: '1px',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {idx + 1}
+                </div>
+              ) : (
+                <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                  {idx + 1}.
+                </span>
+              )}
+              <span style={{ wordBreak: 'break-word' }}>{rule}</span>
+            </div>
+          ))}
         </div>
       );
     }
@@ -557,6 +1124,88 @@ export function CardStudioCanvas({
 
     if (el.type === 'badge') {
       const label = resolveElementBoundText(el, context);
+      const isInlineEditing = interactive && editingElementId === el.id;
+
+      if (el.style.shapeVariant === 'hexagon_banner') {
+        const w = el.width;
+        const h = el.height;
+        const bg = el.style.backgroundColor ?? activePalette.primary;
+        const gold = el.style.borderColor ?? activePalette.accent ?? '#D4AF37';
+        const tip = 24;
+        return (
+          <div style={{ position: 'relative', width: '100%', height: '100%', opacity: el.style.opacity ?? 1 }}>
+            <svg
+              width="100%"
+              height="100%"
+              viewBox={`0 0 ${w} ${h}`}
+              preserveAspectRatio="none"
+              style={{ position: 'absolute', inset: 0, display: 'block' }}
+            >
+              <polygon
+                points={`${tip},2 ${w - tip},2 ${w - 2},${h / 2} ${w - tip},${h - 2} ${tip},${
+                  h - 2
+                } 2,${h / 2}`}
+                fill={bg}
+                stroke={gold}
+                strokeWidth="3.2"
+              />
+            </svg>
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '0 28px',
+                boxSizing: 'border-box',
+              }}
+            >
+              {isInlineEditing ? (
+                <textarea
+                  ref={inlineInputRef}
+                  value={inlineDraft}
+                  onChange={(e) => setInlineDraft(e.target.value)}
+                  onBlur={() => commitInlineEdit(el)}
+                  onKeyDown={(e) => handleInlineKeyDown(e, el)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  aria-label="Edit teks langsung di kanvas"
+                  style={{
+                    width: '100%',
+                    height: '80%',
+                    border: 'none',
+                    outline: 'none',
+                    resize: 'none',
+                    background: 'transparent',
+                    textAlign: 'center',
+                    fontFamily: `"${el.style.fontFamily || 'Plus Jakarta Sans'}", sans-serif`,
+                    fontSize: `${el.style.fontSize ?? 22}px`,
+                    fontWeight: el.style.fontWeight ?? 700,
+                    color: el.style.color ?? '#FFFFFF',
+                  }}
+                />
+              ) : (
+                <SmartAutoText
+                  text={label}
+                  width={Math.max(60, w - 56)}
+                  height={Math.max(20, h - 8)}
+                  style={{
+                    ...el.style,
+                    backgroundColor: 'transparent',
+                    borderWidth: 0,
+                    boxShadow: undefined,
+                    textAlign: 'center',
+                    maxLines: 1,
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        );
+      }
+
       return (
         <div
           style={{
@@ -576,29 +1225,128 @@ export function CardStudioCanvas({
                 ? `${el.style.borderRadius}px`
                 : el.style.borderRadius ?? '8px',
             boxShadow: el.style.boxShadow,
+            opacity: el.style.opacity ?? 1,
           }}
         >
-          <SmartAutoText
-            text={label}
-            width={Math.max(40, el.width - (el.style.paddingX ?? 14) * 2)}
-            height={Math.max(18, el.height - (el.style.paddingY ?? 4) * 2)}
-            style={{
-              ...el.style,
-              backgroundColor: 'transparent',
-              borderWidth: 0,
-              boxShadow: undefined,
-              textAlign: 'center',
-              maxLines: 1,
-            }}
-          />
+          {isInlineEditing ? (
+            <textarea
+              ref={inlineInputRef}
+              value={inlineDraft}
+              onChange={(e) => setInlineDraft(e.target.value)}
+              onBlur={() => commitInlineEdit(el)}
+              onKeyDown={(e) => handleInlineKeyDown(e, el)}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label="Edit teks langsung di kanvas"
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                outline: 'none',
+                resize: 'none',
+                background: 'transparent',
+                textAlign: el.style.textAlign ?? 'center',
+                fontFamily: `"${el.style.fontFamily || 'Plus Jakarta Sans'}", sans-serif`,
+                fontSize: `${el.style.fontSize ?? 18}px`,
+                fontWeight: el.style.fontWeight ?? 700,
+                color: el.style.color ?? '#FFFFFF',
+              }}
+            />
+          ) : (
+            <SmartAutoText
+              text={label}
+              width={Math.max(40, el.width - (el.style.paddingX ?? 14) * 2)}
+              height={Math.max(18, el.height - (el.style.paddingY ?? 4) * 2)}
+              style={{
+                ...el.style,
+                backgroundColor: 'transparent',
+                borderWidth: 0,
+                boxShadow: undefined,
+                textAlign: el.style.textAlign ?? 'center',
+                maxLines: el.style.maxLines ?? 1,
+              }}
+            />
+          )}
         </div>
       );
     }
 
     // Default: 'text'
     const textVal = resolveElementBoundText(el, context);
+    if (interactive && editingElementId === el.id) {
+      return (
+        <textarea
+          ref={inlineInputRef}
+          value={inlineDraft}
+          onChange={(e) => setInlineDraft(e.target.value)}
+          onBlur={() => commitInlineEdit(el)}
+          onKeyDown={(e) => handleInlineKeyDown(e, el)}
+          onPointerDown={(e) => e.stopPropagation()}
+          aria-label="Edit teks langsung di kanvas"
+          style={{
+            width: '100%',
+            height: '100%',
+            boxSizing: 'border-box',
+            border: 'none',
+            outline: 'none',
+            resize: 'none',
+            backgroundColor: el.style.backgroundColor ?? 'rgba(255,255,255,0.9)',
+            color: el.style.color ?? '#0F2922',
+            borderRadius:
+              typeof el.style.borderRadius === 'number'
+                ? `${el.style.borderRadius}px`
+                : el.style.borderRadius,
+            padding: `${el.style.paddingY ?? 0}px ${el.style.paddingX ?? 0}px`,
+            fontFamily: `"${el.style.fontFamily || 'Plus Jakarta Sans'}", sans-serif`,
+            fontSize: `${el.style.fontSize ?? 22}px`,
+            fontWeight: el.style.fontWeight ?? 600,
+            fontStyle: el.style.fontStyle ?? 'normal',
+            textDecoration: el.style.textDecoration ?? 'none',
+            textAlign: el.style.textAlign ?? 'left',
+            lineHeight: el.style.lineHeight ?? 1.24,
+            letterSpacing: el.style.letterSpacing ? `${el.style.letterSpacing}em` : undefined,
+          }}
+        />
+      );
+    }
+
     return <SmartAutoText text={textVal} width={el.width} height={el.height} style={el.style} />;
   };
+
+  const handlePositions: Array<{
+    key: ResizeHandle;
+    style: CSSProperties;
+    cursor: string;
+    isEdgePill?: boolean;
+  }> = [
+    { key: 'nw', style: { top: '-8px', left: '-8px' }, cursor: 'nwse-resize' },
+    { key: 'ne', style: { top: '-8px', right: '-8px' }, cursor: 'nesw-resize' },
+    { key: 'sw', style: { bottom: '-8px', left: '-8px' }, cursor: 'nesw-resize' },
+    { key: 'se', style: { bottom: '-8px', right: '-8px' }, cursor: 'nwse-resize' },
+    {
+      key: 'n',
+      style: { top: '-6px', left: '50%', transform: 'translateX(-50%)', width: '26px', height: '10px' },
+      cursor: 'ns-resize',
+      isEdgePill: true,
+    },
+    {
+      key: 's',
+      style: { bottom: '-6px', left: '50%', transform: 'translateX(-50%)', width: '26px', height: '10px' },
+      cursor: 'ns-resize',
+      isEdgePill: true,
+    },
+    {
+      key: 'w',
+      style: { left: '-6px', top: '50%', transform: 'translateY(-50%)', width: '10px', height: '26px' },
+      cursor: 'ew-resize',
+      isEdgePill: true,
+    },
+    {
+      key: 'e',
+      style: { right: '-6px', top: '50%', transform: 'translateY(-50%)', width: '10px', height: '26px' },
+      cursor: 'ew-resize',
+      isEdgePill: true,
+    },
+  ];
 
   return (
     <div
@@ -612,7 +1360,10 @@ export function CardStudioCanvas({
         position: 'relative',
       }}
       onPointerDown={() => {
-        if (interactive) onSelectElement?.(null);
+        if (interactive) {
+          setEditingElementId(null);
+          onSelectElement?.(null);
+        }
       }}
     >
       <div
@@ -623,7 +1374,7 @@ export function CardStudioCanvas({
           flexShrink: 0,
         }}
       >
-        <div id={exportDomId} style={surfaceStyle}>
+        <div ref={surfaceRef} id={exportDomId} style={surfaceStyle}>
           {backgroundUrl && (
             <img
               src={backgroundUrl}
@@ -644,11 +1395,19 @@ export function CardStudioCanvas({
           {sortedElements.map((el) => {
             const isSelected = interactive && selectedElementId === el.id;
             const canDrag = interactive && !el.locked;
+            const showRotationAbove = el.y + el.height > dims.height - 64;
+            const isTextOrBadge = el.type === 'text' || el.type === 'badge';
+
             return (
               <div
                 key={el.id}
                 data-element-id={el.id}
                 onPointerDown={(e) => startMove(e, el)}
+                onDoubleClick={(e) => {
+                  if (!interactive || !isTextOrBadge || el.locked) return;
+                  e.stopPropagation();
+                  beginInlineEdit(el);
+                }}
                 style={{
                   position: 'absolute',
                   left: `${el.x}px`,
@@ -658,48 +1417,115 @@ export function CardStudioCanvas({
                   transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
                   transformOrigin: 'center center',
                   zIndex: isSelected ? Math.max(el.zIndex, 40) : el.zIndex,
-                  cursor: canDrag ? 'move' : interactive ? 'pointer' : 'default',
+                  cursor:
+                    editingElementId === el.id
+                      ? 'text'
+                      : canDrag
+                      ? 'move'
+                      : interactive
+                      ? 'pointer'
+                      : 'default',
                   pointerEvents: el.locked && !interactive ? 'none' : el.locked ? 'none' : 'auto',
-                  outline: isSelected ? '2.5px solid #10B981' : undefined,
+                  outline: isSelected ? '2.5px solid #059669' : undefined,
                   outlineOffset: isSelected ? '2px' : undefined,
                   touchAction: interactive ? 'none' : undefined,
                 }}
               >
                 {renderElementInner(el)}
 
-                {isSelected && !el.locked && (
+                {isSelected && !el.locked && editingElementId !== el.id && (
                   <>
-                    {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+                    {handlePositions.map((h) => (
                       <div
-                        key={corner}
-                        onPointerDown={(e) => startResize(e, el, corner)}
+                        key={h.key}
+                        onPointerDown={(e) => startResize(e, el, h.key)}
                         title="Tarik untuk mengubah ukuran"
                         style={{
                           position: 'absolute',
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '4px',
+                          width: h.isEdgePill ? undefined : '16px',
+                          height: h.isEdgePill ? undefined : '16px',
+                          borderRadius: h.isEdgePill ? '999px' : '4px',
                           backgroundColor: '#FFFFFF',
                           border: '2.5px solid #064E3B',
                           boxShadow: '0 2px 6px rgba(0,0,0,0.22)',
                           zIndex: 99,
-                          top: corner.includes('n') ? '-9px' : undefined,
-                          bottom: corner.includes('s') ? '-9px' : undefined,
-                          left: corner.includes('w') ? '-9px' : undefined,
-                          right: corner.includes('e') ? '-9px' : undefined,
-                          cursor:
-                            corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize',
+                          cursor: h.cursor,
                           touchAction: 'none',
+                          ...h.style,
                         }}
                       />
                     ))}
+
+                    {/* Canva-style Drag Rotation Handle */}
+                    <div
+                      onPointerDown={(e) => startRotate(e, el)}
+                      title="Tarik untuk memutar elemen (tahan Shift untuk kelipatan 15°)"
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        ...(showRotationAbove ? { top: '-36px' } : { bottom: '-36px' }),
+                        width: '26px',
+                        height: '26px',
+                        borderRadius: '999px',
+                        backgroundColor: '#FFFFFF',
+                        border: '2.5px solid #064E3B',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        cursor: 'grab',
+                        zIndex: 100,
+                        touchAction: 'none',
+                        color: '#064E3B',
+                      }}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                        <polyline points="21 3 21 9 15 9" />
+                      </svg>
+                    </div>
+
+                    {activeInteractionHud?.elementId === el.id && (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          ...(showRotationAbove ? { top: '-66px' } : { bottom: '-66px' }),
+                          backgroundColor: '#0B2923',
+                          color: '#FFFFFF',
+                          fontFamily: '"JetBrains Mono", monospace',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          padding: '3px 9px',
+                          borderRadius: '6px',
+                          whiteSpace: 'nowrap',
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.28)',
+                          zIndex: 101,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        {activeInteractionHud.label}
+                      </div>
+                    )}
                   </>
                 )}
               </div>
             );
           })}
 
-          {/* Magnetic Snap Guides during interactive drag */}
+          {/* Canva-style Magnetic Snap Alignment Guides */}
           {interactive &&
             snapGuides.map((g, idx) =>
               g.axis === 'x' ? (
@@ -709,12 +1535,12 @@ export function CardStudioCanvas({
                   style={{
                     position: 'absolute',
                     left: `${g.pos}px`,
-                    top: 0,
-                    bottom: 0,
-                    width: '2px',
-                    backgroundColor: '#10B981',
-                    boxShadow: '0 0 6px rgba(16, 185, 129, 0.7)',
-                    zIndex: 90,
+                    top: `${g.start}px`,
+                    height: `${Math.max(12, g.end - g.start)}px`,
+                    width: g.isCenter ? '2px' : '1.8px',
+                    backgroundColor: g.isCenter ? '#E11D48' : '#F43F5E',
+                    boxShadow: '0 0 6px rgba(225, 29, 72, 0.5)',
+                    zIndex: 95,
                     pointerEvents: 'none',
                   }}
                 />
@@ -725,12 +1551,12 @@ export function CardStudioCanvas({
                   style={{
                     position: 'absolute',
                     top: `${g.pos}px`,
-                    left: 0,
-                    right: 0,
-                    height: '2px',
-                    backgroundColor: '#10B981',
-                    boxShadow: '0 0 6px rgba(16, 185, 129, 0.7)',
-                    zIndex: 90,
+                    left: `${g.start}px`,
+                    width: `${Math.max(12, g.end - g.start)}px`,
+                    height: g.isCenter ? '2px' : '1.8px',
+                    backgroundColor: g.isCenter ? '#E11D48' : '#F43F5E',
+                    boxShadow: '0 0 6px rgba(225, 29, 72, 0.5)',
+                    zIndex: 95,
                     pointerEvents: 'none',
                   }}
                 />

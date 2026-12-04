@@ -743,13 +743,13 @@
 .s02-code-tag {
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--s5-emerald-primary, #124037);
-  background: var(--s5-emerald-subtle, #e8f2ee);
-  padding: 0.18em 0.64em;
-  border-radius: 6px;
+  font-weight: 600;
+  color: var(--s5-ink-tertiary, #526861);
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
 }
 
 .s02-source-label {
@@ -980,12 +980,17 @@
 .s02-paper-slot {
   font-family: inherit;
   font-size: inherit;
-  font-style: italic;
-  color: #2f4a41;
+  font-style: normal;
+  color: inherit;
   background: transparent;
-  padding: 0 2px;
-  border-bottom: 1px dotted #7f948c;
+  padding: 0;
+  border-bottom: none;
   border-radius: 0;
+}
+
+.s02-paper-slot.is-auto-number {
+  color: inherit;
+  border-bottom: none;
 }
 
 .s02-paper-table {

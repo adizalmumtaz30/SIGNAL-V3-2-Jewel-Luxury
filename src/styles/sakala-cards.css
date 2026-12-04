@@ -2465,11 +2465,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 6px 10px;
+    gap: 8px;
+    padding: 7px 10px;
     border-radius: 10px;
     background: #eef5f1;
     border: 1px solid #d1e0d8;
+    flex-wrap: wrap;
   }
 
   .s5-switcher-arrow {
@@ -2490,23 +2491,40 @@
     cursor: not-allowed;
   }
 
-  .s5-switcher-identity {
+  .s5-switcher-select-box {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
-    min-width: 0;
+    gap: 2px;
+    min-width: 170px;
     flex: 1;
   }
 
-  .s5-switcher-name {
-    font-size: 13.5px;
-    font-weight: 700;
+  .s5-switcher-dropdown {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #c4d7cd;
+    background: #ffffff;
     color: #0f2922;
-    white-space: nowrap;
-    overflow: hidden;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
     text-overflow: ellipsis;
-    max-width: 100%;
+  }
+
+  .s5-switcher-dropdown:focus-visible {
+    outline: none;
+    border-color: #064e3b;
+    box-shadow: 0 0 0 3px rgba(6, 78, 59, 0.14);
+  }
+
+  .s5-switcher-quick-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   .s5-switcher-meta {
@@ -2516,20 +2534,21 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 100%;
+    padding-left: 2px;
   }
 
   .s5-studio-canvas-frame {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 10px 6px;
+    padding: 12px 8px;
     border-radius: 14px;
     background-image: radial-gradient(rgba(6, 78, 59, 0.12) 1px, transparent 1px);
     background-size: 16px 16px;
     background-color: #f3f7f4;
     border: 1px dashed #c7d8cf;
     min-height: 220px;
+    overflow: auto;
   }
 
   .s5-stage-caption-row {
@@ -3270,6 +3289,362 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. CANVA CONTEXTUAL TOOLBAR, POPOVERS & GLOBAL IDENTITY MODAL
+     ------------------------------------------------------------------------ */
+  .s5-canva-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid #d1e0d8;
+    box-shadow: 0 2px 8px rgba(6, 78, 59, 0.05);
+    min-height: 44px;
+  }
+
+  .s5-canva-bar-group,
+  .s5-canva-quick-insert {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .s5-canva-actions-right {
+    margin-left: auto;
+  }
+
+  .s5-canva-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #c9d9d1;
+    background: #ffffff;
+    color: #124037;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+  }
+
+  .s5-canva-chip-btn:hover {
+    background: #eef6f2;
+    border-color: #8eb7a6;
+  }
+
+  .s5-canva-chip-btn:active {
+    transform: scale(0.98);
+  }
+
+  .s5-canva-chip-btn.is-active,
+  .s5-canva-chip-btn.is-primary {
+    background: #064e3b;
+    border-color: #064e3b;
+    color: #ffffff;
+  }
+
+  .s5-canva-chip-btn.is-primary:hover {
+    background: #08614a;
+  }
+
+  .s5-canva-font-select {
+    height: 32px;
+    max-width: 176px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid #c9d9d1;
+    background: #ffffff;
+    color: #0f2922;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .s5-canva-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    border: 1px solid #c9d9d1;
+    border-radius: 7px;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .s5-canva-stepper button {
+    width: 26px;
+    height: 100%;
+    border: 0;
+    background: #f8faf7;
+    color: #064e3b;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .s5-canva-stepper input {
+    width: 36px;
+    height: 100%;
+    border: 0;
+    border-left: 1px solid #dce6e0;
+    border-right: 1px solid #dce6e0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f2922;
+    background: #ffffff;
+  }
+
+  .s5-canva-color-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    border: 1px solid #c9d9d1;
+    background: #ffffff;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .s5-canva-color-btn input[type='color'] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .s5-canva-color-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+  }
+
+  .s5-canva-toggle-group {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    border: 1px solid #c9d9d1;
+    border-radius: 7px;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .s5-canva-toggle-group button {
+    width: 28px;
+    height: 100%;
+    border: 0;
+    border-right: 1px solid #e4ece7;
+    background: #ffffff;
+    color: #2f443e;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .s5-canva-toggle-group button:last-child {
+    border-right: 0;
+  }
+
+  .s5-canva-toggle-group button.is-active {
+    background: #e6f2ec;
+    color: #064e3b;
+  }
+
+  .s5-canva-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    border: 1px solid #c9d9d1;
+    background: #ffffff;
+    color: #124037;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .s5-canva-icon-btn:hover {
+    background: #eef6f2;
+  }
+
+  .s5-canva-icon-btn.is-danger {
+    color: #b91c1c;
+    border-color: #f1cece;
+    background: #fff8f8;
+  }
+
+  .s5-canva-icon-btn.is-danger:hover {
+    background: #fee2e2;
+  }
+
+  .s5-canva-el-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f2922;
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .s5-canva-opacity-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid #c9d9d1;
+    background: #f8faf7;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #2f443e;
+  }
+
+  .s5-canva-opacity-pill input[type='range'] {
+    width: 68px;
+    accent-color: #064e3b;
+  }
+
+  .s5-popover-anchor {
+    position: relative;
+  }
+
+  .s5-align-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    width: 244px;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid #c4d7cd;
+    background: #ffffff;
+    box-shadow: 0 12px 30px rgba(6, 78, 59, 0.16);
+  }
+
+  .s5-align-pop-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #4b675e;
+    margin-bottom: 6px;
+  }
+
+  .s5-align-pop-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .s5-align-pop-grid.is-two-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .s5-align-pop-grid button {
+    height: 30px;
+    padding: 0 6px;
+    border-radius: 7px;
+    border: 1px solid #d5e2db;
+    background: #f8faf7;
+    color: #124037;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .s5-align-pop-grid button:hover {
+    background: #e6f2ec;
+    border-color: #064e3b;
+  }
+
+  .s5-stage-right-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .s5-add-word-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .s5-add-word-row input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid #c9d7d0;
+    background: #ffffff;
+    font-size: 13px;
+    color: #0f2922;
+  }
+
+  .s5-canva-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  @media (max-width: 540px) {
+    .s5-canva-gallery-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .s5-canva-gallery-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid #cfe0d7;
+    background: #ffffff;
+    color: #124037;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .s5-canva-gallery-btn:hover {
+    background: #eef6f2;
+    border-color: #064e3b;
+  }
+
+  .s5-recipient-row.is-active-preview {
+    box-shadow: inset 3px 0 0 #064e3b;
+  }
+
+  .s5-global-id-modal {
+    max-height: 76dvh;
+    overflow-y: auto;
+  }
+
+  .s5-global-role-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     flex-wrap: wrap;
   }
 }

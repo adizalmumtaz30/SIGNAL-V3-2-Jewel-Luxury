@@ -204,24 +204,30 @@
 }
 
 /* --------------------------------------------------------------------------
-   Smart Variable Chips (Inline Jewel Badge Pill) & @ Mention Dropdown
+   Smart Variable Spans (Clean Ink Display on Paper) & @ Mention Dropdown
    -------------------------------------------------------------------------- */
 .jewel-var-pill,
 .ProseMirror span[data-type='mention'] {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 6px;
-  margin: 0 1px;
-  border-radius: 6px;
-  border: 1px solid rgba(6, 78, 59, 0.28);
-  background: rgba(6, 78, 59, 0.08);
-  color: #064e3b;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 9.25pt;
-  font-weight: 600;
-  line-height: 1.35;
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid rgba(18, 64, 55, 0.22);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
   vertical-align: baseline;
   user-select: all;
+  transition: background-color 140ms ease;
+}
+
+.jewel-var-pill:hover,
+.ProseMirror span[data-type='mention']:hover {
+  background: rgba(6, 78, 59, 0.06);
 }
 
 .jewel-mention-popover {
@@ -309,8 +315,8 @@
 }
 
 .jewel-mention-pill-preview {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 12px;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 12.5px;
   font-weight: 700;
   color: #064e3b;
   overflow: hidden;

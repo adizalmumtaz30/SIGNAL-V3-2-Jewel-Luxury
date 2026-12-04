@@ -72,6 +72,12 @@ import {
   JewelSegmentedBar,
   JewelSegmentedControl,
 } from '../ui/JewelSegmentedControl';
+import {
+  buildSmartVariableValueMap,
+  getSmartVariableDisplayLabel,
+  resolveSmartVariablesInContent,
+  splitTextWithHumanTokens,
+} from './persuratanStudioTools';
 import './DocumentArchiveDetail.css';
 
 export interface DocumentArchiveDetailProps {
@@ -95,14 +101,58 @@ export interface DocumentArchiveDetailProps {
 
 type S06TabId = 'overview' | 'metadata' | 'attachments' | 'versions';
 
-function renderStaticInline(nodes: TipTapJSONNode[] | undefined) {
+interface ArchiveStaticRenderOpts {
+  state?: AppState;
+  suggestedDocumentNumber?: string;
+}
+
+function renderStaticInline(
+  nodes: TipTapJSONNode[] | undefined,
+  opts?: ArchiveStaticRenderOpts
+) {
   if (!nodes || nodes.length === 0) return null;
+  const valueMap = opts?.state ? buildSmartVariableValueMap(opts.state) : null;
+
   return nodes.map((child, idx) => {
     if (child.type === 'hardBreak') return <br key={idx} />;
+    if (child.type === 'mention') {
+      const key = String(child.attrs?.id ?? '').trim().toLowerCase();
+      const resolved =
+        valueMap && key && key in valueMap
+          ? valueMap[key]
+          : key
+            ? getSmartVariableDisplayLabel(key)
+            : String(child.attrs?.label ?? '').replace(/^\{\{|\}\}$/g, '') || 'Isian Surat';
+      return <span key={idx}>{resolved}</span>;
+    }
     if (child.type !== 'text') return null;
     const text = child.text ?? '';
+    const segments = splitTextWithHumanTokens(text, {
+      state: opts?.state,
+      suggestedDocumentNumber: opts?.suggestedDocumentNumber,
+    });
+    const content: React.ReactNode =
+      segments.length <= 1 && (!segments[0] || segments[0].kind === 'text')
+        ? text
+        : segments.map((seg, sIdx) =>
+            seg.kind === 'slot' || seg.kind === 'number' ? (
+              <span
+                key={sIdx}
+                style={{
+                  fontStyle: 'italic',
+                  color: seg.kind === 'number' ? '#3e5951' : '#164e3f',
+                  borderBottom: '1px dashed rgba(18, 64, 55, 0.4)',
+                  padding: '0 2px',
+                }}
+              >
+                {seg.text}
+              </span>
+            ) : (
+              <span key={sIdx}>{seg.text}</span>
+            )
+          );
     const marks = new Set((child.marks ?? []).map((m) => m.type));
-    let el: React.ReactNode = text;
+    let el: React.ReactNode = content;
     if (marks.has('underline')) el = <u>{el}</u>;
     if (marks.has('italic')) el = <em>{el}</em>;
     if (marks.has('bold')) el = <strong>{el}</strong>;
@@ -129,7 +179,10 @@ function getStaticColWidth(layout: string, colIdx: number): string | undefined {
   return undefined;
 }
 
-function renderStaticNodes(nodes: TipTapJSONNode[] | undefined) {
+function renderStaticNodes(
+  nodes: TipTapJSONNode[] | undefined,
+  opts?: ArchiveStaticRenderOpts
+) {
   if (!nodes || nodes.length === 0) return null;
   return nodes.map((node, idx) => {
     const align =
@@ -151,7 +204,7 @@ function renderStaticNodes(nodes: TipTapJSONNode[] | undefined) {
             textAlign: align,
           }}
         >
-          {renderStaticInline(node.content)}
+          {renderStaticInline(node.content, opts)}
         </h3>
       );
     }
@@ -236,7 +289,7 @@ function renderStaticNodes(nodes: TipTapJSONNode[] | undefined) {
                         const isEmpty = !p.content || p.content.length === 0;
                         return (
                           <div key={pIdx} style={{ minHeight: isEmpty ? '1.15em' : undefined }}>
-                            {isEmpty ? '\u00A0' : renderStaticInline(p.content)}
+                            {isEmpty ? '\u00A0' : renderStaticInline(p.content, opts)}
                           </div>
                         );
                       })}
@@ -265,15 +318,20 @@ function renderStaticNodes(nodes: TipTapJSONNode[] | undefined) {
           {(node.content ?? []).map((li, liIdx) => (
             <li key={liIdx} style={{ marginBottom: '2px' }}>
               {(li.content ?? []).map((p, pIdx) => (
-                <span key={pIdx}>{renderStaticInline(p.content)}</span>
+                <span key={pIdx}>{renderStaticInline(p.content, opts)}</span>
               ))}
             </li>
           ))}
         </Tag>
       );
     }
-    const text = (node.content ?? []).map((c) => c.text ?? '').join('');
-    if (!text.trim()) return null;
+    const hasInlineContent = (node.content ?? []).some(
+      (c) =>
+        (typeof c.text === 'string' && c.text.trim().length > 0) ||
+        c.type === 'mention' ||
+        c.type === 'hardBreak'
+    );
+    if (!hasInlineContent) return null;
     return (
       <p
         key={idx}
@@ -286,7 +344,7 @@ function renderStaticNodes(nodes: TipTapJSONNode[] | undefined) {
           textAlign: align,
         }}
       >
-        {renderStaticInline(node.content)}
+        {renderStaticInline(node.content, opts)}
       </p>
     );
   });
@@ -1007,12 +1065,16 @@ export function DocumentArchiveDetail({
                       : undefined,
                   kopImageUrl: pickStr('kopImageUrl'),
                 };
+                const resolvedArchiveContent = resolveSmartVariablesInContent(
+                  previewContent,
+                  state
+                );
                 const bodyNodes = showArchiveKop
                   ? stripAutoGeneratedKopNodes(
-                      previewContent.content,
+                      resolvedArchiveContent.content,
                       archiveKopOverrides.schoolName ?? state.settings.schoolName
                     )
-                  : previewContent.content;
+                  : resolvedArchiveContent.content;
                 return (
                   <LivePreviewViewport
                     title={activeVersion ? `Pratinjau Resmi v${activeVersion.versionNumber}` : 'Pratinjau Naskah Arsip'}
@@ -1039,7 +1101,10 @@ export function DocumentArchiveDetail({
                         />
                       </div>
                     )}
-                    {renderStaticNodes(bodyNodes)}
+                    {renderStaticNodes(bodyNodes, {
+                      state,
+                      suggestedDocumentNumber: doc.documentNumber ?? undefined,
+                    })}
                   </LivePreviewViewport>
                 );
               })() : doc.direction === 'INCOMING' ? (
@@ -1192,8 +1257,8 @@ export function DocumentArchiveDetail({
               </h2>
               <dl className="s06-meta-dl">
                 <div className="s06-meta-item">
-                  <dt>Referensi Arsip</dt>
-                  <dd style={{ fontFamily: 'var(--font-mono)' }}>{doc.id}</dd>
+                  <dt>Status Arsip</dt>
+                  <dd>{DOCUMENT_STATUS_LABELS[doc.status]}</dd>
                 </div>
                 <div className="s06-meta-item">
                   <dt>Nomor Surat Resmi</dt>
