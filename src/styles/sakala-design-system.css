@@ -1031,12 +1031,12 @@
 
   .stat-grid .stat-card.tone-teal,
   .stat-grid .stat-card:nth-child(1) {
-    background: var(--kpi-bg-teal, linear-gradient(145deg, #285F4D, #173D32));
+    background: var(--kpi-bg-teal, linear-gradient(145deg, #1E5443, #11342A));
   }
 
   .stat-grid .stat-card.tone-sand,
   .stat-grid .stat-card:nth-child(2) {
-    background: var(--kpi-bg-sand, linear-gradient(145deg, #F1F6F3, #DCE6E1));
+    background: var(--kpi-bg-sand, linear-gradient(145deg, #F8FBF9, #EAF1ED));
     border-color: #C2D2CA;
   }
 
@@ -1048,12 +1048,12 @@
 
   .stat-grid .stat-card.tone-blue,
   .stat-grid .stat-card:nth-child(3) {
-    background: var(--kpi-bg-blue, linear-gradient(145deg, #3B5D7D, #263D58));
+    background: var(--kpi-bg-blue, linear-gradient(145deg, #275159, #18363D));
   }
 
   .stat-grid .stat-card.tone-rose,
   .stat-grid .stat-card:nth-child(4) {
-    background: var(--kpi-bg-rose, linear-gradient(145deg, #79566A, #4C3455));
+    background: var(--kpi-bg-rose, linear-gradient(145deg, #4B4036, #2E2721));
   }
 
   .stat-grid .stat-card.stat-card-interactive {
@@ -1065,12 +1065,14 @@
     outline-offset: 2px;
   }
 
-  .stat-grid .stat-card:hover {
-    border-color: rgba(203, 216, 209, 0.65);
-  }
+  @media (hover: hover) and (pointer: fine) {
+    .stat-grid .stat-card:hover {
+      border-color: rgba(203, 216, 209, 0.65);
+    }
 
-  .stat-grid .stat-card.tone-sand:hover {
-    border-color: #4D7368;
+    .stat-grid .stat-card.tone-sand:hover {
+      border-color: #4D7368;
+    }
   }
 
   .stat-grid .stat-card.stat-card-interactive.is-active {
@@ -3328,45 +3330,34 @@
     border-radius: 9999px;
     background: #1b8a5a;
     flex-shrink: 0;
-  }
-
-  .s5-live-pulse-dot::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    border-radius: 9999px;
-    border: 1.5px solid rgba(27, 138, 90, 0.55);
-    animation: s5LivePulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    box-shadow: 0 0 0 3px rgba(27, 138, 90, 0.16);
   }
 
   .s5-live-pulse-dot.is-error {
     background: #c53a2d;
+    box-shadow: 0 0 0 3px rgba(197, 58, 45, 0.18);
   }
 
-  .s5-live-pulse-dot.is-error::after {
-    border-color: rgba(197, 58, 45, 0.5);
+  .s5-live-retry-btn {
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(180, 54, 43, 0.35);
+    background: #ffffff;
+    color: #8f2d24;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  @keyframes s5LivePulse {
-    0% {
-      transform: scale(0.85);
-      opacity: 0.9;
-    }
-    70% {
-      transform: scale(1.65);
-      opacity: 0;
-    }
-    100% {
-      transform: scale(1.65);
-      opacity: 0;
-    }
+  .s5-live-retry-btn:active {
+    transform: scale(0.97);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .s5-live-pulse-dot::after {
-      animation: none;
-      opacity: 0.4;
-      transform: scale(1.15);
+  @media (hover: hover) and (pointer: fine) {
+    .s5-live-retry-btn:hover {
+      background: #fbe3df;
     }
   }
 

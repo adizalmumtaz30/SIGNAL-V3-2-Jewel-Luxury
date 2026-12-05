@@ -50,6 +50,10 @@ export function KpiMotionCard({
   'aria-label': ariaLabel,
 }: KpiMotionCardProps) {
   const shouldReduceMotion = useReducedMotion();
+  const canHover =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      : false;
 
   if (shouldReduceMotion) {
     if (as === 'button') {
@@ -93,10 +97,14 @@ export function KpiMotionCard({
       delay: Math.min(index, 6) * 0.03,
       ease: MICRO_EASE,
     },
-    whileHover: {
-      y: -2,
-      transition: HOVER_SPRING,
-    },
+    ...(canHover
+      ? {
+          whileHover: {
+            y: -2,
+            transition: HOVER_SPRING,
+          },
+        }
+      : {}),
     whileTap: {
       scale: 0.98,
       y: 0,
@@ -484,6 +492,18 @@ export function MotionModalDialog({
       prevFocusRef.current = null;
     }
   }, [visible]);
+
+  useEffect(() => {
+    if (!visible || !onClose || typeof window === 'undefined') return;
+    const handleWindowEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleWindowEscape);
+    return () => window.removeEventListener('keydown', handleWindowEscape);
+  }, [visible, onClose]);
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (e) => {
     if (e.key === 'Escape' && onClose) {

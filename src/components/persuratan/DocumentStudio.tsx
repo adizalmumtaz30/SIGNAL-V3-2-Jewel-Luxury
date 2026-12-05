@@ -21,6 +21,7 @@ import {
   Copy,
   Database,
   Download,
+  Eye,
   FileCheck2,
   FileText,
   FileUp,
@@ -58,7 +59,6 @@ import {
   Stamp,
   Table2,
   TableProperties,
-  Tag,
   Trash2,
   Upload,
   Users,
@@ -80,7 +80,6 @@ import {
 } from '../../domain/persuratan/studio/contentGenerator';
 import type { KopIdentityOverrideInput, KopRenderMode } from '../../domain/kopIdentity';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
-import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import {
   detectRasterImageMimeFromBytes,
   extractPlainTextAndTokens,
@@ -151,7 +150,6 @@ import {
   containsRecipientVariables,
   deleteRevisionCheckpoint,
   exportOfficialLetterToDocxBytes,
-  formatHumanTokenName,
   generateVerificationQrSvg,
   getSmartVariableDisplayLabel,
   hydrateMentionNodesInContent,
@@ -164,6 +162,7 @@ import {
   splitTextWithHumanTokens,
   upsertTableAutoTotalRow,
   type SmartVariableCatalogItem,
+  type SmartVariableResolveOptions,
   type StudioRevisionCheckpoint,
 } from './persuratanStudioTools';
 import './DocumentStudio.css';
@@ -209,8 +208,8 @@ const SLASH_COMMANDS: StudioSlashCommandItem[] = [
   { id: 'list', command: '/daftar', label: 'Daftar Bernomor', description: 'Buat daftar bernomor terstruktur' },
 ];
 
-type DrawerTab = 'detail' | 'snapshots' | 'placeholders' | 'page';
 type StudioZoomMode = 'fit' | number;
+type StudioCanvasMode = 'edit' | 'print_preview';
 const MM_TO_PX = 96 / 25.4; // CSS physical pixel constant (3.7795275591)
 const AUTOSAVE_DEBOUNCE_MS = 1400;
 
@@ -256,10 +255,8 @@ export interface DocumentStudioProps {
   onNotify?: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
-interface StudioStaticRenderOpts {
+interface StudioStaticRenderOpts extends SmartVariableResolveOptions {
   state?: AppState;
-  recipientTeacher?: AppState['teachers'][number] | null;
-  suggestedDocumentNumber?: string;
 }
 
 function renderStaticInlineNodes(
@@ -268,7 +265,7 @@ function renderStaticInlineNodes(
 ) {
   if (!nodes || nodes.length === 0) return null;
   const valueMap = opts?.state
-    ? buildSmartVariableValueMap(opts.state, opts.recipientTeacher)
+    ? buildSmartVariableValueMap(opts.state, opts)
     : null;
 
   return nodes.map((child, idx) => {
@@ -278,18 +275,17 @@ function renderStaticInlineNodes(
       const isResolved = Boolean(valueMap && key && key in valueMap);
       const textValue = isResolved
         ? valueMap![key]
-        : key
-          ? getSmartVariableDisplayLabel(key)
-          : String(child.attrs?.label ?? '').replace(/^\{\{|\}\}$/g, '') || 'Isian Surat';
-      return (
-        <span key={idx} className={isResolved ? undefined : 's04-paper-token-slot'}>
-          {textValue}
-        </span>
-      );
+        : (key.startsWith('nomor_') || key.startsWith('no_')) && opts?.suggestedDocumentNumber
+          ? opts.suggestedDocumentNumber
+          : key
+            ? getSmartVariableDisplayLabel(key)
+            : String(child.attrs?.label ?? '').replace(/^\{\{|\}\}$/g, '') || '........................';
+      return <span key={idx}>{textValue}</span>;
     }
     if (child.type !== 'text') return null;
     const text = child.text ?? '';
     const segments = splitTextWithHumanTokens(text, {
+      ...opts,
       state: opts?.state,
       recipientTeacher: opts?.recipientTeacher,
       suggestedDocumentNumber: opts?.suggestedDocumentNumber,
@@ -297,18 +293,7 @@ function renderStaticInlineNodes(
     const renderedContent: React.ReactNode =
       segments.length <= 1 && (!segments[0] || segments[0].kind === 'text')
         ? text
-        : segments.map((seg, sIdx) =>
-            seg.kind === 'slot' || seg.kind === 'number' ? (
-              <span
-                key={sIdx}
-                className={`s04-paper-token-slot ${seg.kind === 'number' ? 'is-auto-number' : ''}`}
-              >
-                {seg.text}
-              </span>
-            ) : (
-              <span key={sIdx}>{seg.text}</span>
-            )
-          );
+        : segments.map((seg, sIdx) => <span key={sIdx}>{seg.text}</span>);
     const marks = new Set((child.marks ?? []).map((m) => m.type));
     let el: React.ReactNode = renderedContent;
     if (marks.has('underline')) el = <u>{el}</u>;
@@ -621,7 +606,7 @@ export function DocumentStudio({
   );
   const [outlineOpen, setOutlineOpen] = useState<boolean>(false);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>('detail');
+  const [studioCanvasMode, setStudioCanvasMode] = useState<StudioCanvasMode>('edit');
   const [localFocusMode, setLocalFocusMode] = useState<boolean>(false);
   const [isFinalizeDrawerOpen, setIsFinalizeDrawerOpen] = useState<boolean>(false);
   const [s03ConflictResolved, setS03ConflictResolved] = useState<boolean>(false);
@@ -725,6 +710,34 @@ export function DocumentStudio({
     });
     return { value: preview.suggestedNumber, isOfficial: false };
   }, [state, draft.documentId, draft.documentDate, draft.templateSnapshot.documentKind]);
+
+  const studioResolveOpts: SmartVariableResolveOptions = useMemo(
+    () => ({
+      documentDate: draft.documentDate,
+      fieldValues: draft.fieldValues,
+      templateKind: docKind,
+      suggestedDocumentNumber: copyableDocumentNumber.value,
+      title: draft.title,
+      counterpartName: draft.counterpartName,
+    }),
+    [
+      draft.documentDate,
+      draft.fieldValues,
+      docKind,
+      copyableDocumentNumber.value,
+      draft.title,
+      draft.counterpartName,
+    ]
+  );
+
+  const studioVariableMap = useMemo(
+    () => buildSmartVariableValueMap(state, studioResolveOpts),
+    [state, studioResolveOpts]
+  );
+  const studioVariableMapRef = useRef<Record<string, string>>(studioVariableMap);
+  studioVariableMapRef.current = studioVariableMap;
+  const copyableDocNumberRef = useRef<string>(copyableDocumentNumber.value);
+  copyableDocNumberRef.current = copyableDocumentNumber.value;
 
   useEffect(() => {
     if (!includeQrSeal) {
@@ -967,6 +980,16 @@ export function DocumentStudio({
     immediatelyRender: false,
     extensions: createJewelRichTextExtensions({
       getVariableItems: () => variableCatalogRef.current,
+      resolveVariableDisplay: (id, fallbackLabel) => {
+        const key = id.trim().toLowerCase();
+        if (key && key in studioVariableMapRef.current) {
+          return studioVariableMapRef.current[key];
+        }
+        if (key.startsWith('nomor_') || key.startsWith('no_')) {
+          return copyableDocNumberRef.current || fallbackLabel;
+        }
+        return fallbackLabel;
+      },
       onMentionStateChange: setMentionState,
       onSelectLintIssue: (issue, anchorEl) =>
         setActiveLintIssue({ issue, anchorEl: anchorEl ?? null }),
@@ -983,7 +1006,8 @@ export function DocumentStudio({
       ],
     }),
     content: hydrateMentionNodesInContent(
-      hasSavedStudio ? draft.studio!.content : initialGeneration.content
+      hasSavedStudio ? draft.studio!.content : initialGeneration.content,
+      { includeNumberTokens: true }
     ),
     editorProps: {
       attributes: {
@@ -1435,7 +1459,7 @@ export function DocumentStudio({
   };
 
   const handleRestoreCheckpoint = (cp: StudioRevisionCheckpoint) => {
-    const hydrated = hydrateMentionNodesInContent(cp.content);
+    const hydrated = hydrateMentionNodesInContent(cp.content, { includeNumberTokens: true });
     if (editor) {
       editor.chain().focus().setContent(hydrated).run();
     }
@@ -1631,7 +1655,10 @@ export function DocumentStudio({
       activeTemplates: allTemplates,
       allowVersionMismatchFallback: true,
     });
-    const normalizedRebuilt = normalizeCanvasContent(rebuilt.content);
+    const normalizedRebuilt = hydrateMentionNodesInContent(
+      normalizeCanvasContent(rebuilt.content),
+      { includeNumberTokens: true }
+    );
     if (editor) {
       editor.commands.setContent(normalizedRebuilt);
     }
@@ -1659,7 +1686,10 @@ export function DocumentStudio({
       activeTemplates: allTemplates,
       allowVersionMismatchFallback: true,
     });
-    const normalizedRebuilt = normalizeCanvasContent(rebuilt.content);
+    const normalizedRebuilt = hydrateMentionNodesInContent(
+      normalizeCanvasContent(rebuilt.content),
+      { includeNumberTokens: true }
+    );
     if (editor) {
       editor.commands.setContent(normalizedRebuilt);
     }
@@ -1688,43 +1718,6 @@ export function DocumentStudio({
       const targetPos = foundPos;
       editor.chain().focus().setTextSelection(targetPos).scrollIntoView().run();
       setActiveHeadingIndex(targetHeadingIndex);
-    }
-  };
-
-  const handleFocusPlaceholderToken = (tokenKey: string) => {
-    const needle = `{{${tokenKey}}}`;
-    const friendlyLabel = formatHumanTokenName(tokenKey);
-    if (!editor) {
-      onNotify?.(`Isian ${friendlyLabel} dapat disunting langsung pada naskah Editor Naskah.`, 'info');
-      return;
-    }
-
-    let matchRange: { from: number; to: number } | null = null;
-    editor.state.doc.descendants((node, pos) => {
-      if (matchRange) return false;
-      if (
-        node.type.name === 'mention' &&
-        String(node.attrs?.id ?? '').toLowerCase() === tokenKey.toLowerCase()
-      ) {
-        matchRange = { from: pos, to: pos + node.nodeSize };
-        return false;
-      }
-      if (node.isText && typeof node.text === 'string') {
-        const idx = node.text.indexOf(needle);
-        if (idx !== -1) {
-          matchRange = { from: pos + idx, to: pos + idx + needle.length };
-          return false;
-        }
-      }
-      return true;
-    });
-
-    if (matchRange) {
-      const range = matchRange as { from: number; to: number };
-      editor.chain().focus().setTextSelection(range).scrollIntoView().run();
-      onNotify?.(`Isian ${friendlyLabel} disorot pada naskah untuk segera dilengkapi.`, 'info');
-    } else {
-      onNotify?.(`Isian ${friendlyLabel} tidak ditemukan lagi pada posisi aktif.`, 'info');
     }
   };
 
@@ -1921,13 +1914,12 @@ export function DocumentStudio({
               </button>
             )}
             <div className="s04-meta-line s5-tnum">
-              <span className="s5-telemetry-pill is-tone-neutral">
-                <span>{draft.templateSnapshot.name}</span>
-              </span>
-              <span className={`s5-telemetry-pill ${copyableDocumentNumber.isOfficial ? 'is-tone-emerald' : 'is-tone-neutral'}`}>
+              <span>{draft.templateSnapshot.name}</span>
+              <span aria-hidden="true">·</span>
+              <span>
                 {copyableDocumentNumber.isOfficial
                   ? copyableDocumentNumber.value
-                  : 'Draft Belum Bernomor'}
+                  : `${copyableDocumentNumber.value} (Pratinjau)`}
               </span>
               <button
                 type="button"
@@ -1947,10 +1939,12 @@ export function DocumentStudio({
                 )}
               </button>
               {isDemoSnapshot && (
-                <span className="s5-telemetry-pill is-tone-amber" title="Draft ini memuat snapshot dari mode dataset demo">
-                  <span className="s5-telemetry-dot" aria-hidden="true" />
-                  <span className="s04-meta-demo">Dataset Demo</span>
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="s04-meta-demo" title="Draft ini memuat snapshot dari mode dataset demo">
+                    Dataset Demo
+                  </span>
+                </>
               )}
             </div>
           </div>
@@ -2845,10 +2839,6 @@ export function DocumentStudio({
                 <span>Daftar</span>
                 <strong>{docOutline.listCount}</strong>
               </div>
-              <div>
-                <span>Isian</span>
-                <strong>{textStats.unresolvedTokens.length}</strong>
-              </div>
             </div>
           </aside>
         )}
@@ -2857,7 +2847,7 @@ export function DocumentStudio({
           ref={viewportRef}
           className={`s04-canvas-viewport ${isCanvasMaximized ? 'is-maximized' : ''}`}
         >
-          {/* Responsive Section Outline Navigation Pills + Mail-Merge Trigger */}
+          {/* Responsive Section Outline Navigation Pills + 1-Click Print Preview Toggle + Mail-Merge Trigger */}
           <div className="s04-section-nav-strip">
             <nav className="s04-section-pills" aria-label="Navigasi bagian surat">
               {(
@@ -2880,16 +2870,39 @@ export function DocumentStudio({
               ))}
             </nav>
 
-            {hasRecipientMergeVars && (
-              <button
-                type="button"
-                className="s04-mailmerge-trigger"
-                onClick={() => setIsMailMergeModalOpen(true)}
-              >
-                <Users size={13} aria-hidden="true" />
-                <span>Pratinjau Surat Massal ({selectedMergeTeacherIds.length} Guru)</span>
-              </button>
-            )}
+            <div className="s04-nav-right-controls">
+              <div className="s04-mode-switch" role="group" aria-label="Mode kanvas editor atau pratinjau cetak">
+                <button
+                  type="button"
+                  className={`s04-mode-btn ${studioCanvasMode === 'edit' ? 'is-active' : ''}`}
+                  aria-pressed={studioCanvasMode === 'edit'}
+                  onClick={() => setStudioCanvasMode('edit')}
+                >
+                  <Pencil size={12} aria-hidden="true" />
+                  <span>Sunting Naskah</span>
+                </button>
+                <button
+                  type="button"
+                  className={`s04-mode-btn ${studioCanvasMode === 'print_preview' ? 'is-active' : ''}`}
+                  aria-pressed={studioCanvasMode === 'print_preview'}
+                  onClick={() => setStudioCanvasMode('print_preview')}
+                >
+                  <Eye size={12} aria-hidden="true" />
+                  <span>Pratinjau Cetak</span>
+                </button>
+              </div>
+
+              {hasRecipientMergeVars && (
+                <button
+                  type="button"
+                  className="s04-mailmerge-trigger"
+                  onClick={() => setIsMailMergeModalOpen(true)}
+                >
+                  <Users size={13} aria-hidden="true" />
+                  <span>Pratinjau Surat Massal ({selectedMergeTeacherIds.length} Guru)</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="s04-canvas-meta-bar s5-tnum">
@@ -2899,20 +2912,7 @@ export function DocumentStudio({
               {pageSettings.marginsMm.top}/{pageSettings.marginsMm.right}/
               {pageSettings.marginsMm.bottom}/{pageSettings.marginsMm.left} mm ·{' '}
               <strong>~{estimatedPages} hal</strong> ·{' '}
-              <span>{wordCount} kata</span> · <span>{charCount} karakter</span> ·{' '}
-              {textStats.unresolvedTokens.length > 0 ? (
-                `${textStats.unresolvedTokens.length} placeholder tersisa`
-              ) : (
-                <span
-                  tabIndex={0}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#1b5e43', verticalAlign: 'middle' }}
-                  data-tooltip="Semua token terisi"
-                  data-tooltip-pos="bottom"
-                >
-                  <CheckCircle2 size={12} aria-hidden="true" />
-                  <span className="sr-only">Semua token terisi</span>
-                </span>
-              )}
+              <span>{wordCount} kata</span> · <span>{charCount} karakter</span>
             </span>
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -2986,24 +2986,34 @@ export function DocumentStudio({
                 </div>
               )}
 
-              <JewelRichTextEditor
-                editor={editor}
-                showToolbar={false}
-                showBubbleMenu={true}
-                showStatusBar={false}
-                variant="paper-body"
-                ariaLabel="Pratinjau naskah awal editor"
-                mentionState={mentionState}
-                onCloseMention={() => setMentionState(null)}
-                activeLintIssue={activeLintIssue}
-                onCloseLintPopover={() => setActiveLintIssue(null)}
-                ssrFallback={renderStaticPreviewNodes(canonicalDocJson.content, {
-                  state,
-                  suggestedDocumentNumber: copyableDocumentNumber.isOfficial
-                    ? copyableDocumentNumber.value
-                    : undefined,
-                })}
-              />
+              {studioCanvasMode === 'print_preview' ? (
+                <div className="s04-print-preview-body" aria-label="Pratinjau kertas cetak bersih">
+                  {renderStaticPreviewNodes(
+                    resolveSmartVariablesInContent(canonicalDocJson, state, studioResolveOpts).content,
+                    {
+                      ...studioResolveOpts,
+                      state,
+                    }
+                  )}
+                </div>
+              ) : (
+                <JewelRichTextEditor
+                  editor={editor}
+                  showToolbar={false}
+                  showBubbleMenu={true}
+                  showStatusBar={false}
+                  variant="paper-body"
+                  ariaLabel="Pratinjau naskah awal editor"
+                  mentionState={mentionState}
+                  onCloseMention={() => setMentionState(null)}
+                  activeLintIssue={activeLintIssue}
+                  onCloseLintPopover={() => setActiveLintIssue(null)}
+                  ssrFallback={renderStaticPreviewNodes(canonicalDocJson.content, {
+                    ...studioResolveOpts,
+                    state,
+                  })}
+                />
+              )}
 
               {/* Optional Verification QR Seal & Digital Madrasah Stamp Preview */}
               {(includeQrSeal || showStampPreview) && (
@@ -3169,655 +3179,608 @@ export function DocumentStudio({
           </div>
         </div>
 
-        {/* Collapsible Right Properties & Inspector Drawer */}
+        {/* Unified Single Scrollable Inspector Drawer (Zero Tabs, Zero Jargon) */}
         {drawerOpen && (
           <aside className="s04-drawer" aria-label="Panel informasi & properti Editor Naskah">
-            <div className="s04-drawer-tabs-wrap">
-              <JewelSegmentedControl<'detail' | 'snapshots' | 'placeholders' | 'page'>
-                ariaLabel="Tab panel properti naskah"
-                layoutId="s04DrawerTabPill"
-                size="sm"
-                columns={2}
-                activeId={drawerTab}
-                onChange={setDrawerTab}
-                items={[
-                  {
-                    id: 'detail',
-                    label: 'Detail Dokumen',
-                    icon: <FileText size={13} aria-hidden="true" />,
-                  },
-                  {
-                    id: 'snapshots',
-                    label: 'Sumber Snapshot',
-                    icon: <Database size={13} aria-hidden="true" />,
-                  },
-                  {
-                    id: 'placeholders',
-                    label: 'Isian Surat',
-                    icon: <Tag size={13} aria-hidden="true" />,
-                    count: textStats.unresolvedTokens.length,
-                  },
-                  {
-                    id: 'page',
-                    label: 'Pengaturan Halaman',
-                    icon: <Settings2 size={13} aria-hidden="true" />,
-                  },
-                ]}
-              />
-            </div>
-
             <div className="s04-drawer-body">
-              {drawerTab === 'detail' && (
-                <div className="s04-detail-stack">
-                  {!outlineOpen && (
-                    <div style={{ paddingBottom: '10px', borderBottom: '1px solid #e4ece8' }}>
-                      <div className="s04-outline-head" style={{ paddingBottom: '6px', marginBottom: '6px' }}>
-                        <h2>Struktur Naskah</h2>
-                        <span className="s04-outline-count s5-tnum">
-                          {docOutline.headings.length} bagian
+              <div className="s04-detail-stack">
+                {!outlineOpen && (
+                  <div style={{ paddingBottom: '10px', borderBottom: '1px solid #e4ece8' }}>
+                    <div className="s04-outline-head" style={{ paddingBottom: '6px', marginBottom: '6px' }}>
+                      <h2>Struktur Naskah</h2>
+                      <span className="s04-outline-count s5-tnum">
+                        {docOutline.headings.length} bagian
+                      </span>
+                    </div>
+                    {docOutline.headings.length === 0 ? (
+                      <div className="s04-outline-empty" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>Belum ada bagian</span>
+                        <span
+                          className="p5-info-icon-trigger"
+                          tabIndex={0}
+                          role="img"
+                          aria-label="Cara menambah struktur naskah"
+                          data-tooltip="Gunakan tombol H1–H3 di toolbar untuk menandai bagian surat."
+                          data-tooltip-pos="left"
+                        >
+                          <HelpCircle size={12} aria-hidden="true" />
                         </span>
                       </div>
-                      {docOutline.headings.length === 0 ? (
-                        <div className="s04-outline-empty" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span>Belum ada bagian</span>
-                          <span
-                            className="p5-info-icon-trigger"
-                            tabIndex={0}
-                            role="img"
-                            aria-label="Cara menambah struktur naskah"
-                            data-tooltip="Gunakan tombol H1–H3 di toolbar untuk menandai bagian surat."
-                            data-tooltip-pos="left"
+                    ) : (
+                      <ul className="s04-outline-list">
+                        {docOutline.headings.slice(0, 6).map((h) => (
+                          <li key={h.id}>
+                            <button
+                              type="button"
+                              className={`s04-outline-item level-${h.level} ${
+                                activeHeadingIndex === h.headingIndex ? 'is-active' : ''
+                              }`}
+                              onClick={() => handleJumpToHeading(h.headingIndex)}
+                              title={h.text}
+                            >
+                              <span className="s04-outline-level s5-tnum">H{h.level}</span>
+                              <span className="s04-outline-label">{h.text}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <h3
+                  style={{
+                    margin: '0 0 6px',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    color: '#0e3c2f',
+                    letterSpacing: '0.01em',
+                  }}
+                >
+                  Detail Dokumen
+                </h3>
+                <dl className="s04-dl">
+                  <div className="s04-dl-item">
+                    <dt>Nomor Resmi</dt>
+                    <dd style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                      <span className="s5-tnum">
+                        {copyableDocumentNumber.isOfficial
+                          ? copyableDocumentNumber.value
+                          : `${copyableDocumentNumber.value} (Pratinjau)`}
+                      </span>
+                      <button
+                        type="button"
+                        className={`s5-copy-confirm-btn ${numberCopied ? 'is-copied' : ''}`}
+                        onClick={handleCopyDocNumber}
+                        aria-label={numberCopied ? 'Nomor surat tersalin' : 'Salin nomor surat'}
+                        aria-live="polite"
+                      >
+                        {numberCopied ? (
+                          <span>✓ Tersalin</span>
+                        ) : (
+                          <>
+                            <Copy size={11} aria-hidden="true" />
+                            <span>Salin</span>
+                          </>
+                        )}
+                      </button>
+                    </dd>
+                  </div>
+                  <div className="s04-dl-item">
+                    <dt>Template Sumber</dt>
+                    <dd>{draft.templateSnapshot.name}</dd>
+                  </div>
+                  <div className="s04-dl-item">
+                    <dt>Tanggal Dokumen</dt>
+                    <dd className="s5-tnum">{draft.documentDate}</dd>
+                  </div>
+                  {draft.scheduleVersionId && (
+                    <div className="s04-dl-item">
+                      <dt>Jadwal Resmi Terikat</dt>
+                      <dd className="s5-tnum">Terverifikasi Resmi</dd>
+                    </div>
+                  )}
+                  <div className="s04-dl-item">
+                    <dt>Status Penyimpanan</dt>
+                    <dd>
+                      {hasSavedStudio || lastSavedAt
+                        ? `Draft tersimpan (${statusBadgeText})`
+                        : 'Siap Disunting'}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Ukuran Kertas, Margin, Header & Footer (Open by default for 1-click editing) */}
+                <details className="p5-luxury-disclosure s04-drawer-disclosure" open>
+                  <summary>
+                    <span className="s04-audit-title">
+                      <Settings2 size={14} aria-hidden="true" />
+                      <span>Pengaturan Halaman</span>
+                    </span>
+                    <span className="s04-drawer-badge s5-tnum">
+                      {pageSettings.paperSize.toUpperCase()} · ~{estimatedPages} hal
+                    </span>
+                  </summary>
+                  <div className="s04-drawer-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div className="s04-field">
+                      <label htmlFor="s04-paper-size">Ukuran Kertas</label>
+                      <select
+                        id="s04-paper-size"
+                        value={pageSettings.paperSize}
+                        onChange={(e) =>
+                          handleApplyPageSettings({
+                            ...pageSettings,
+                            paperSize: e.target.value as 'a4' | 'f4',
+                          })
+                        }
+                      >
+                        <option value="a4">A4 (210 × 297 mm)</option>
+                        <option value="f4">F4 / Folio (215 × 330 mm)</option>
+                      </select>
+                    </div>
+
+                    <div className="s04-field">
+                      <label htmlFor="s04-paper-orientation">Orientasi Halaman</label>
+                      <select
+                        id="s04-paper-orientation"
+                        value={pageSettings.orientation}
+                        onChange={(e) =>
+                          handleApplyPageSettings({
+                            ...pageSettings,
+                            orientation: e.target.value as 'portrait' | 'landscape',
+                          })
+                        }
+                      >
+                        <option value="portrait">Portrait (Tegak)</option>
+                        <option value="landscape">Landscape (Mendatar)</option>
+                      </select>
+                    </div>
+
+                    <div className="s04-field">
+                      <span className="s04-preset-label">Preset Margin Naskah Dinas</span>
+                      <div className="s04-preset-grid" role="group" aria-label="Preset margin halaman">
+                        {MARGIN_PRESETS.map((preset) => {
+                          const isPresetActive =
+                            pageSettings.marginsMm.top === preset.marginsMm.top &&
+                            pageSettings.marginsMm.right === preset.marginsMm.right &&
+                            pageSettings.marginsMm.bottom === preset.marginsMm.bottom &&
+                            pageSettings.marginsMm.left === preset.marginsMm.left;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              className={`s04-preset-btn ${isPresetActive ? 'is-active' : ''}`}
+                              aria-pressed={isPresetActive}
+                              onClick={() =>
+                                handleApplyPageSettings({
+                                  ...pageSettings,
+                                  marginsMm: { ...preset.marginsMm },
+                                })
+                              }
+                            >
+                              <strong>{preset.label}</strong>
+                              <span className="s5-tnum">{preset.desc} mm</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="s04-form-grid">
+                      {(
+                        [
+                          ['top', 'Margin Atas (mm)'],
+                          ['right', 'Margin Kanan (mm)'],
+                          ['bottom', 'Margin Bawah (mm)'],
+                          ['left', 'Margin Kiri (mm)'],
+                        ] as const
+                      ).map(([side, label]) => (
+                        <div key={side} className="s04-field">
+                          <label htmlFor={`s04-margin-${side}`}>{label}</label>
+                          <input
+                            id={`s04-margin-${side}`}
+                            type="number"
+                            min={STUDIO_MARGIN_MIN_MM}
+                            max={STUDIO_MARGIN_MAX_MM}
+                            step={1}
+                            value={pageSettings.marginsMm[side]}
+                            onChange={(e) => {
+                              const num = Number(e.target.value);
+                              handleApplyPageSettings({
+                                ...pageSettings,
+                                marginsMm: {
+                                  ...pageSettings.marginsMm,
+                                  [side]: num,
+                                },
+                              });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="s04-field">
+                      <label htmlFor="s04-header-text">Header Halaman (Opsional)</label>
+                      <input
+                        id="s04-header-text"
+                        type="text"
+                        maxLength={160}
+                        placeholder="Contoh: Lampiran SK Pembagian Tugas TA 2026/2027"
+                        value={pageSettings.headerText ?? ''}
+                        onChange={(e) =>
+                          handleApplyPageSettings({
+                            ...pageSettings,
+                            headerText: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="s04-field">
+                      <label htmlFor="s04-footer-text">Footer Halaman (Opsional)</label>
+                      <input
+                        id="s04-footer-text"
+                        type="text"
+                        maxLength={160}
+                        placeholder="Contoh: Dokumen Resmi Madrasah · SAKALA"
+                        value={pageSettings.footerText ?? ''}
+                        onChange={(e) =>
+                          handleApplyPageSettings({
+                            ...pageSettings,
+                            footerText: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="s04-checkbox-stack">
+                      <label className="s04-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(pageSettings.showPageNumbers)}
+                          onChange={(e) =>
+                            handleApplyPageSettings({
+                              ...pageSettings,
+                              showPageNumbers: e.target.checked,
+                              pageNumberFormat: pageSettings.pageNumberFormat ?? 'HALAMAN_DARI_TOTAL',
+                            })
+                          }
+                        />
+                        <span>Tampilkan nomor halaman pada footer cetak</span>
+                      </label>
+
+                      {pageSettings.showPageNumbers && (
+                        <div className="s04-field" style={{ paddingLeft: '20px' }}>
+                          <label htmlFor="s04-page-num-format">Format Nomor Halaman</label>
+                          <select
+                            id="s04-page-num-format"
+                            value={pageSettings.pageNumberFormat ?? 'HALAMAN_DARI_TOTAL'}
+                            onChange={(e) =>
+                              handleApplyPageSettings({
+                                ...pageSettings,
+                                pageNumberFormat: e.target.value as StudioPageNumberFormat,
+                              })
+                            }
                           >
-                            <HelpCircle size={12} aria-hidden="true" />
-                          </span>
+                            <option value="HALAMAN_DARI_TOTAL">Halaman X / Total</option>
+                            <option value="HALAMAN_SAJA">Halaman X</option>
+                          </select>
+                        </div>
+                      )}
+
+                      <label className="s04-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={pageSettings.repeatTableHeader !== false}
+                          onChange={(e) =>
+                            handleApplyPageSettings({
+                              ...pageSettings,
+                              repeatTableHeader: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>Ulangi header tabel pada halaman berikutnya saat dicetak</span>
+                      </label>
+                    </div>
+
+                    <div
+                      className="s04-honest-note"
+                      role="note"
+                      style={{ alignItems: 'center', justifyContent: 'space-between' }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Info size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        <span>
+                          Estimasi <strong className="s5-tnum">~{estimatedPages} hal</strong> · eksak di PDF
+                        </span>
+                        <span className="sr-only">estimasi jumlah halaman</span>
+                      </span>
+                      <span
+                        className="p5-info-icon-trigger"
+                        tabIndex={0}
+                        role="img"
+                        aria-label="Penjelasan estimasi halaman"
+                        data-tooltip="Kanvas editor menampilkan estimasi jumlah halaman berdasarkan tata letak serta pemisah halaman manual. Penomoran halaman eksak dan pengulangan header tabel disusun presisi saat berkas PDF resmi diterbitkan."
+                        data-tooltip-pos="left"
+                      >
+                        <HelpCircle size={12} aria-hidden="true" />
+                      </span>
+                    </div>
+
+                    {pageError && (
+                      <div className="s04-banner is-error" role="alert" style={{ padding: '8px 10px' }}>
+                        {pageError}
+                      </div>
+                    )}
+                  </div>
+                </details>
+
+                {/* Asisten Nomor Surat & Bulan Romawi Otomatis (Collapsible) */}
+                <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                  <summary>
+                    <span>Asisten Nomor Surat &amp; Romawi</span>
+                    <span className="s04-drawer-badge s5-tnum">
+                      {letterNumberAssistant.romanMonth}
+                    </span>
+                  </summary>
+                  <div className="s04-drawer-disclosure-body" role="region" aria-label="Asisten Nomor Surat dan Bulan Romawi">
+                    <div className="s04-field">
+                      <label htmlFor="s04-class-code-select">Kode Klasifikasi Madrasah</label>
+                      <select
+                        id="s04-class-code-select"
+                        value={letterNumberAssistant.classificationCode}
+                        onChange={(e) => setAssistantClassCode(e.target.value)}
+                      >
+                        {MADRASAH_CLASSIFICATION_CODES.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="s04-assistant-preview s5-tnum">
+                      <span>{letterNumberAssistant.suggestedNumber}</span>
+                      <button
+                        type="button"
+                        className="s5-copy-confirm-btn"
+                        onClick={() => {
+                          void copyTextSafe(letterNumberAssistant.suggestedNumber);
+                          onNotify?.(`Nomor ${letterNumberAssistant.suggestedNumber} disalin.`, 'success');
+                        }}
+                      >
+                        <Copy size={11} aria-hidden="true" />
+                        <span>Salin</span>
+                      </button>
+                    </div>
+                  </div>
+                </details>
+
+                {/* Segel Verifikasi QR & Stempel / TTD Digital (Collapsible) */}
+                <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                  <summary>
+                    <span>Keabsahan &amp; Segel Dokumen</span>
+                    <span className="s04-drawer-badge s5-tnum">
+                      {[includeQrSeal && 'QR', showStampPreview && 'Stempel']
+                        .filter(Boolean)
+                        .join(' · ') || 'Opsional'}
+                    </span>
+                  </summary>
+                  <div className="s04-drawer-disclosure-body" role="region" aria-label="Segel QR Verifikasi dan Stempel">
+                    <div className="s04-checkbox-stack">
+                      <label className="s04-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={includeQrSeal}
+                          onChange={(e) => setIncludeQrSeal(e.target.checked)}
+                        />
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <QrCode size={13} aria-hidden="true" />
+                          <span>Sertakan QR Verifikasi</span>
+                        </span>
+                      </label>
+                      <label className="s04-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={showStampPreview}
+                          onChange={(e) => setShowStampPreview(e.target.checked)}
+                        />
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Stamp size={13} aria-hidden="true" />
+                          <span>Pratinjau Stempel / TTD Digital</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </details>
+
+                {/* Inline Draft Attachment Dropzone inside Studio Inspector (Collapsible) */}
+                {onPersistState && (
+                  <details
+                    className="p5-luxury-disclosure s04-drawer-disclosure"
+                    open={draftAttachments.length > 0}
+                  >
+                    <summary>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Paperclip size={13} aria-hidden="true" />
+                        <span>Lampiran Draft</span>
+                      </span>
+                      <span className="s04-drawer-badge s5-tnum">{draftAttachments.length}</span>
+                    </summary>
+                    <div className="s04-drawer-disclosure-body s04-drawer-attach-box">
+                      <div className="s04-drawer-attach-head">
+                        <span style={{ fontSize: '12px', color: '#526861' }}>
+                          Berkas PDF atau gambar pendukung
+                        </span>
+                        <input
+                          ref={studioAttachmentInputRef}
+                          type="file"
+                          multiple
+                          accept=".pdf,.png,.jpg,.jpeg,.webp"
+                          style={{ display: 'none' }}
+                          aria-label="Tambah lampiran di Editor Naskah"
+                          onChange={(e) => {
+                            if (e.target.files?.length) {
+                              void handleAttachFilesInStudio(e.target.files);
+                              e.target.value = '';
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="s04-tool-btn"
+                          style={{ height: '26px', fontSize: '12px' }}
+                          disabled={isStudioAttUploading}
+                          onClick={() => studioAttachmentInputRef.current?.click()}
+                        >
+                          <Upload size={12} aria-hidden="true" />
+                          <span>{isStudioAttUploading ? 'Mengunggah…' : 'Tambah'}</span>
+                        </button>
+                      </div>
+                      {draftAttachments.length === 0 ? (
+                        <div style={{ fontSize: '12px', color: '#526861' }}>
+                          Belum ada lampiran pendukung (PDF/gambar).
                         </div>
                       ) : (
-                        <ul className="s04-outline-list">
-                          {docOutline.headings.slice(0, 6).map((h) => (
-                            <li key={h.id}>
-                              <button
-                                type="button"
-                                className={`s04-outline-item level-${h.level} ${
-                                  activeHeadingIndex === h.headingIndex ? 'is-active' : ''
-                                }`}
-                                onClick={() => handleJumpToHeading(h.headingIndex)}
-                                title={h.text}
-                              >
-                                <span className="s04-outline-level s5-tnum">H{h.level}</span>
-                                <span className="s04-outline-label">{h.text}</span>
-                              </button>
+                        <ul className="s04-drawer-attach-list">
+                          {draftAttachments.map((att) => (
+                            <li key={att.id}>
+                              <span title={att.fileName}>{att.fileName}</span>
+                              {!att.isLocked && (
+                                <button
+                                  type="button"
+                                  className="s04-tool-btn is-danger"
+                                  style={{ width: '24px', height: '24px', padding: 0 }}
+                                  aria-label={`Hapus lampiran ${att.fileName}`}
+                                  onClick={() => void handleRemoveStudioAttachment(att.id)}
+                                >
+                                  <X size={12} aria-hidden="true" />
+                                </button>
+                              )}
                             </li>
                           ))}
                         </ul>
                       )}
                     </div>
-                  )}
-
-                  <dl className="s04-dl">
-                    <div className="s04-dl-item">
-                      <dt>Nomor Resmi</dt>
-                      <dd style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                        <span className="s5-tnum">
-                          {copyableDocumentNumber.isOfficial
-                            ? copyableDocumentNumber.value
-                            : `${copyableDocumentNumber.value} (Pratinjau)`}
-                        </span>
-                        <button
-                          type="button"
-                          className={`s5-copy-confirm-btn ${numberCopied ? 'is-copied' : ''}`}
-                          onClick={handleCopyDocNumber}
-                          aria-label={numberCopied ? 'Nomor surat tersalin' : 'Salin nomor surat'}
-                          aria-live="polite"
-                        >
-                          {numberCopied ? (
-                            <span>✓ Tersalin</span>
-                          ) : (
-                            <>
-                              <Copy size={11} aria-hidden="true" />
-                              <span>Salin</span>
-                            </>
-                          )}
-                        </button>
-                      </dd>
-                    </div>
-                    <div className="s04-dl-item">
-                      <dt>Template Sumber</dt>
-                      <dd>{draft.templateSnapshot.name}</dd>
-                    </div>
-                    <div className="s04-dl-item">
-                      <dt>Tanggal Dokumen</dt>
-                      <dd className="s5-tnum">{draft.documentDate}</dd>
-                    </div>
-                    {draft.scheduleVersionId && (
-                      <div className="s04-dl-item">
-                        <dt>Jadwal Resmi Terikat</dt>
-                        <dd className="s5-tnum">Terverifikasi Resmi</dd>
-                      </div>
-                    )}
-                    <div className="s04-dl-item">
-                      <dt>Status Penyimpanan</dt>
-                      <dd>
-                        {hasSavedStudio || lastSavedAt
-                          ? `Draft tersimpan (${statusBadgeText})`
-                          : 'Siap Disunting'}
-                      </dd>
-                    </div>
-                    <div className="s04-dl-item">
-                      <dt>Kertas &amp; Estimasi Halaman</dt>
-                      <dd className="s5-tnum">
-                        {pageSettings.paperSize.toUpperCase()}{' '}
-                        {pageSettings.orientation === 'portrait' ? 'Portrait' : 'Landscape'} · estimasi
-                        jumlah halaman ~{estimatedPages} hal (pagination eksak di PDF resmi)
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {/* Asisten Nomor Surat & Bulan Romawi Otomatis (Collapsible) */}
-                  <details className="p5-luxury-disclosure s04-drawer-disclosure">
-                    <summary>
-                      <span>Asisten Nomor Surat &amp; Romawi</span>
-                      <span className="s04-drawer-badge s5-tnum">
-                        {letterNumberAssistant.romanMonth}
-                      </span>
-                    </summary>
-                    <div className="s04-drawer-disclosure-body" role="region" aria-label="Asisten Nomor Surat dan Bulan Romawi">
-                      <div className="s04-field">
-                        <label htmlFor="s04-class-code-select">Kode Klasifikasi Madrasah</label>
-                        <select
-                          id="s04-class-code-select"
-                          value={letterNumberAssistant.classificationCode}
-                          onChange={(e) => setAssistantClassCode(e.target.value)}
-                        >
-                          {MADRASAH_CLASSIFICATION_CODES.map((opt) => (
-                            <option key={opt.code} value={opt.code}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="s04-assistant-preview s5-tnum">
-                        <span>{letterNumberAssistant.suggestedNumber}</span>
-                        <button
-                          type="button"
-                          className="s5-copy-confirm-btn"
-                          onClick={() => {
-                            void copyTextSafe(letterNumberAssistant.suggestedNumber);
-                            onNotify?.(`Nomor ${letterNumberAssistant.suggestedNumber} disalin.`, 'success');
-                          }}
-                        >
-                          <Copy size={11} aria-hidden="true" />
-                          <span>Salin</span>
-                        </button>
-                      </div>
-                    </div>
                   </details>
+                )}
 
-                  {/* Segel Verifikasi QR & Stempel / TTD Digital (Collapsible) */}
-                  <details className="p5-luxury-disclosure s04-drawer-disclosure">
-                    <summary>
-                      <span>Keabsahan &amp; Segel Dokumen</span>
-                      <span className="s04-drawer-badge s5-tnum">
-                        {[includeQrSeal && 'QR', showStampPreview && 'Stempel']
-                          .filter(Boolean)
-                          .join(' · ') || 'Opsional'}
-                      </span>
-                    </summary>
-                    <div className="s04-drawer-disclosure-body" role="region" aria-label="Segel QR Verifikasi dan Stempel">
-                      <div className="s04-checkbox-stack">
-                        <label className="s04-checkbox-row">
-                          <input
-                            type="checkbox"
-                            checked={includeQrSeal}
-                            onChange={(e) => setIncludeQrSeal(e.target.checked)}
-                          />
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                            <QrCode size={13} aria-hidden="true" />
-                            <span>Sertakan QR Verifikasi</span>
-                          </span>
-                        </label>
-                        <label className="s04-checkbox-row">
-                          <input
-                            type="checkbox"
-                            checked={showStampPreview}
-                            onChange={(e) => setShowStampPreview(e.target.checked)}
-                          />
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                            <Stamp size={13} aria-hidden="true" />
-                            <span>Pratinjau Stempel / TTD Digital</span>
-                          </span>
-                        </label>
-                      </div>
-                    </div>
-                  </details>
-
-                  {/* Inline Draft Attachment Dropzone inside Studio Inspector (Collapsible) */}
-                  {onPersistState && (
-                    <details
-                      className="p5-luxury-disclosure s04-drawer-disclosure"
-                      open={draftAttachments.length > 0}
+                {/* Audit Autentisitas Tata Naskah Dinas (Collapsible) */}
+                <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                  <summary>
+                    <span className="s04-audit-title">
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      <span>Audit Tata Naskah Dinas</span>
+                    </span>
+                    <span
+                      className={`s04-audit-score s5-tnum ${
+                        authenticityReport.passedCount === authenticityReport.totalCount
+                          ? 'is-ok'
+                          : 'is-warn'
+                      }`}
                     >
-                      <summary>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                          <Paperclip size={13} aria-hidden="true" />
-                          <span>Lampiran Draft</span>
-                        </span>
-                        <span className="s04-drawer-badge s5-tnum">{draftAttachments.length}</span>
-                      </summary>
-                      <div className="s04-drawer-disclosure-body s04-drawer-attach-box">
-                        <div className="s04-drawer-attach-head">
-                          <span style={{ fontSize: '12px', color: '#526861' }}>
-                            Berkas PDF atau gambar pendukung
+                      {authenticityReport.passedCount}/{authenticityReport.totalCount} lolos
+                    </span>
+                  </summary>
+                  <section className="s04-drawer-disclosure-body s04-audit-box" aria-label="Audit Tata Naskah Dinas">
+                    <ul className="s04-audit-list">
+                      {authenticityReport.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className={`s04-audit-item ${item.passed ? 'is-ok' : 'is-warn'}`}
+                        >
+                          <span className="s04-audit-icon" aria-hidden="true">
+                            {item.passed ? (
+                              <CheckCircle2 size={13} />
+                            ) : (
+                              <AlertTriangle size={13} />
+                            )}
                           </span>
-                          <input
-                            ref={studioAttachmentInputRef}
-                            type="file"
-                            multiple
-                            accept=".pdf,.png,.jpg,.jpeg,.webp"
-                            style={{ display: 'none' }}
-                            aria-label="Tambah lampiran di Editor Naskah"
-                            onChange={(e) => {
-                              if (e.target.files?.length) {
-                                void handleAttachFilesInStudio(e.target.files);
-                                e.target.value = '';
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="s04-tool-btn"
-                            style={{ height: '26px', fontSize: '12px' }}
-                            disabled={isStudioAttUploading}
-                            onClick={() => studioAttachmentInputRef.current?.click()}
-                          >
-                            <Upload size={12} aria-hidden="true" />
-                            <span>{isStudioAttUploading ? 'Mengunggah…' : 'Tambah'}</span>
-                          </button>
-                        </div>
-                        {draftAttachments.length === 0 ? (
-                          <div style={{ fontSize: '12px', color: '#526861' }}>
-                            Belum ada lampiran pendukung (PDF/gambar).
+                          <div className="s04-audit-body">
+                            <strong>{item.label}</strong>
+                            <span>{item.detail}</span>
+                            {!item.passed && item.fixSnippet && (
+                              <button
+                                type="button"
+                                className="s04-audit-fix-btn"
+                                onClick={() =>
+                                  handleInsertTataNaskahSnippet(item.fixSnippet!, {
+                                    appendAtEnd: true,
+                                  })
+                                }
+                              >
+                                Sisipkan Blok TTD
+                              </button>
+                            )}
                           </div>
-                        ) : (
-                          <ul className="s04-drawer-attach-list">
-                            {draftAttachments.map((att) => (
-                              <li key={att.id}>
-                                <span title={att.fileName}>{att.fileName}</span>
-                                {!att.isLocked && (
-                                  <button
-                                    type="button"
-                                    className="s04-tool-btn is-danger"
-                                    style={{ width: '24px', height: '24px', padding: 0 }}
-                                    aria-label={`Hapus lampiran ${att.fileName}`}
-                                    onClick={() => void handleRemoveStudioAttachment(att.id)}
-                                  >
-                                    <X size={12} aria-hidden="true" />
-                                  </button>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    </details>
-                  )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </details>
 
-                  {/* Audit Autentisitas Tata Naskah Dinas (Collapsible) */}
-                  <details className="p5-luxury-disclosure s04-drawer-disclosure">
-                    <summary>
-                      <span className="s04-audit-title">
-                        <ShieldCheck size={14} aria-hidden="true" />
-                        <span>Audit Tata Naskah Dinas</span>
-                      </span>
-                      <span
-                        className={`s04-audit-score s5-tnum ${
-                          authenticityReport.passedCount === authenticityReport.totalCount
-                            ? 'is-ok'
-                            : 'is-warn'
-                        }`}
-                      >
-                        {authenticityReport.passedCount}/{authenticityReport.totalCount} lolos
-                      </span>
-                    </summary>
-                    <section className="s04-drawer-disclosure-body s04-audit-box" aria-label="Audit Tata Naskah Dinas">
-                      <ul className="s04-audit-list">
-                        {authenticityReport.items.map((item) => (
-                          <li
-                            key={item.id}
-                            className={`s04-audit-item ${item.passed ? 'is-ok' : 'is-warn'}`}
-                          >
-                            <span className="s04-audit-icon" aria-hidden="true">
-                              {item.passed ? (
-                                <CheckCircle2 size={13} />
-                              ) : (
-                                <AlertTriangle size={13} />
-                              )}
-                            </span>
-                            <div className="s04-audit-body">
-                              <strong>{item.label}</strong>
-                              <span>{item.detail}</span>
-                              {!item.passed && item.fixSnippet && (
-                                <button
-                                  type="button"
-                                  className="s04-audit-fix-btn"
-                                  onClick={() =>
-                                    handleInsertTataNaskahSnippet(item.fixSnippet!, {
-                                      appendAtEnd: true,
-                                    })
-                                  }
-                                >
-                                  Sisipkan Blok TTD
-                                </button>
-                              )}
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  </details>
+                {/* Sumber Data & Snapshot Terkait (Collapsible) */}
+                <details className="p5-luxury-disclosure s04-drawer-disclosure">
+                  <summary>
+                    <span className="s04-audit-title">
+                      <Database size={14} aria-hidden="true" />
+                      <span>Sumber Snapshot Data</span>
+                    </span>
+                    <span className="s04-drawer-badge s5-tnum">
+                      {draft.sourceSnapshots.length}
+                    </span>
+                  </summary>
+                  <div className="s04-drawer-disclosure-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <p style={{ margin: 0, color: '#4f6b63', fontSize: '12px' }}>
+                      Kanvas ini membaca salinan data yang terkunci saat draf dibuat. Perubahan Data
+                      Master setelah draf disimpan tidak mengubah isi surat secara diam-diam.
+                    </p>
 
-                  <div className="s04-drawer-reset-box">
                     <button
                       type="button"
-                      className="s02-btn-secondary"
+                      className={sourceDiff.hasChanges ? 's02-btn-primary' : 's02-btn-secondary'}
                       style={{ width: '100%' }}
-                      onClick={() => setIsResetConfirmOpen(true)}
+                      onClick={handleOpenSourceDiffModal}
                     >
-                      <RotateCcw size={13} aria-hidden="true" />
-                      <span>Susun Ulang dari Data Awal</span>
+                      <GitCompare size={13} aria-hidden="true" />
+                      <span>
+                        {sourceDiff.hasChanges
+                          ? `Bandingkan Perubahan Data (${sourceDiff.changedCount})`
+                          : 'Bandingkan Data Sumber Terkini'}
+                      </span>
                     </button>
-                  </div>
-                </div>
-              )}
 
-              {drawerTab === 'snapshots' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <p style={{ margin: 0, color: '#4f6b63', fontSize: '12px' }}>
-                    Kanvas ini membaca salinan data yang terkunci saat draf dibuat. Perubahan Data
-                    Master setelah draf disimpan tidak mengubah isi surat secara diam-diam.
-                  </p>
-
-                  <button
-                    type="button"
-                    className={sourceDiff.hasChanges ? 's02-btn-primary' : 's02-btn-secondary'}
-                    style={{ width: '100%' }}
-                    onClick={handleOpenSourceDiffModal}
-                  >
-                    <GitCompare size={13} aria-hidden="true" />
-                    <span>
-                      {sourceDiff.hasChanges
-                        ? `Bandingkan Perubahan Data (${sourceDiff.changedCount})`
-                        : 'Bandingkan Data Sumber Terkini'}
-                    </span>
-                  </button>
-
-                  {draft.sourceSnapshots.map((snap, idx) => (
-                    <div key={`${snap.sourceKey}-${idx}`} className="s04-snapshot-card">
-                      <div style={{ fontWeight: 700, color: '#0e3c2f' }}>{snap.sourceLabel}</div>
-                      <div style={{ fontSize: '12px', color: '#536d65' }}>
-                        Sumber: {snap.provenance} · Status: {snap.status}
-                        {snap.isDemoData ? ' · Dataset Demo' : ''}
-                      </div>
-                      <div className="s5-tnum" style={{ fontSize: '12px', color: '#5d756d' }}>
-                        Diambil: {snap.capturedAt ? snap.capturedAt.replace('T', ' ').slice(0, 19) : '—'}
-                      </div>
-                      {snap.sourceIdentity && !snap.sourceIdentity.startsWith('DRAFT-') && (
-                        <div style={{ fontSize: '12px', color: '#34524a' }}>
-                          Sumber terhubung ke sistem
+                    {draft.sourceSnapshots.map((snap, idx) => (
+                      <div key={`${snap.sourceKey}-${idx}`} className="s04-snapshot-card">
+                        <div style={{ fontWeight: 700, color: '#0e3c2f' }}>{snap.sourceLabel}</div>
+                        <div style={{ fontSize: '12px', color: '#536d65' }}>
+                          Sumber: {snap.provenance} · Status: {snap.status}
+                          {snap.isDemoData ? ' · Dataset Demo' : ''}
                         </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {drawerTab === 'placeholders' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {textStats.unresolvedTokens.length === 0 ? (
-                    <div style={{ color: '#0e5a44', fontWeight: 600 }}>
-                      Semua isian surat sudah terisi lengkap.
-                    </div>
-                  ) : (
-                    <>
-                      <p style={{ margin: 0, color: '#4f6b63', fontSize: '12px' }}>
-                        Klik bagian isian di bawah untuk menyorot lokasinya di naskah, kecuali nomor resmi yang diisi otomatis saat pengesahan.
-                      </p>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                        {textStats.unresolvedTokens.map((tok) => {
-                          const humanName = tok.toUpperCase().startsWith('NOMOR_')
-                            ? 'Nomor Surat (Otomatis)'
-                            : formatHumanTokenName(tok);
-                          return (
-                            <button
-                              key={tok}
-                              type="button"
-                              className="s04-token-chip s04-token-btn"
-                              onClick={() => handleFocusPlaceholderToken(tok)}
-                              title={`Sorot isian ${humanName} di naskah`}
-                            >
-                              {humanName}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {drawerTab === 'page' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div className="s04-field">
-                    <label htmlFor="s04-paper-size">Ukuran Kertas</label>
-                    <select
-                      id="s04-paper-size"
-                      value={pageSettings.paperSize}
-                      onChange={(e) =>
-                        handleApplyPageSettings({
-                          ...pageSettings,
-                          paperSize: e.target.value as 'a4' | 'f4',
-                        })
-                      }
-                    >
-                      <option value="a4">A4 (210 × 297 mm)</option>
-                      <option value="f4">F4 / Folio (215 × 330 mm)</option>
-                    </select>
-                  </div>
-
-                  <div className="s04-field">
-                    <label htmlFor="s04-paper-orientation">Orientasi Halaman</label>
-                    <select
-                      id="s04-paper-orientation"
-                      value={pageSettings.orientation}
-                      onChange={(e) =>
-                        handleApplyPageSettings({
-                          ...pageSettings,
-                          orientation: e.target.value as 'portrait' | 'landscape',
-                        })
-                      }
-                    >
-                      <option value="portrait">Portrait (Tegak)</option>
-                      <option value="landscape">Landscape (Mendatar)</option>
-                    </select>
-                  </div>
-
-                  <div className="s04-field">
-                    <span className="s04-preset-label">Preset Margin Naskah Dinas</span>
-                    <div className="s04-preset-grid" role="group" aria-label="Preset margin halaman">
-                      {MARGIN_PRESETS.map((preset) => {
-                        const isPresetActive =
-                          pageSettings.marginsMm.top === preset.marginsMm.top &&
-                          pageSettings.marginsMm.right === preset.marginsMm.right &&
-                          pageSettings.marginsMm.bottom === preset.marginsMm.bottom &&
-                          pageSettings.marginsMm.left === preset.marginsMm.left;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            className={`s04-preset-btn ${isPresetActive ? 'is-active' : ''}`}
-                            aria-pressed={isPresetActive}
-                            onClick={() =>
-                              handleApplyPageSettings({
-                                ...pageSettings,
-                                marginsMm: { ...preset.marginsMm },
-                              })
-                            }
-                          >
-                            <strong>{preset.label}</strong>
-                            <span className="s5-tnum">{preset.desc} mm</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="s04-form-grid">
-                    {(
-                      [
-                        ['top', 'Margin Atas (mm)'],
-                        ['right', 'Margin Kanan (mm)'],
-                        ['bottom', 'Margin Bawah (mm)'],
-                        ['left', 'Margin Kiri (mm)'],
-                      ] as const
-                    ).map(([side, label]) => (
-                      <div key={side} className="s04-field">
-                        <label htmlFor={`s04-margin-${side}`}>{label}</label>
-                        <input
-                          id={`s04-margin-${side}`}
-                          type="number"
-                          min={STUDIO_MARGIN_MIN_MM}
-                          max={STUDIO_MARGIN_MAX_MM}
-                          step={1}
-                          value={pageSettings.marginsMm[side]}
-                          onChange={(e) => {
-                            const num = Number(e.target.value);
-                            handleApplyPageSettings({
-                              ...pageSettings,
-                              marginsMm: {
-                                ...pageSettings.marginsMm,
-                                [side]: num,
-                              },
-                            });
-                          }}
-                        />
+                        <div className="s5-tnum" style={{ fontSize: '12px', color: '#5d756d' }}>
+                          Diambil: {snap.capturedAt ? snap.capturedAt.replace('T', ' ').slice(0, 19) : '-'}
+                        </div>
+                        {snap.sourceIdentity && !snap.sourceIdentity.startsWith('DRAFT-') && (
+                          <div style={{ fontSize: '12px', color: '#34524a' }}>
+                            Sumber terhubung ke sistem
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
+                </details>
 
-                  <div className="s04-field">
-                    <label htmlFor="s04-header-text">Header Halaman (Opsional)</label>
-                    <input
-                      id="s04-header-text"
-                      type="text"
-                      maxLength={160}
-                      placeholder="Contoh: Lampiran SK Pembagian Tugas TA 2026/2027"
-                      value={pageSettings.headerText ?? ''}
-                      onChange={(e) =>
-                        handleApplyPageSettings({
-                          ...pageSettings,
-                          headerText: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="s04-field">
-                    <label htmlFor="s04-footer-text">Footer Halaman (Opsional)</label>
-                    <input
-                      id="s04-footer-text"
-                      type="text"
-                      maxLength={160}
-                      placeholder="Contoh: Dokumen Resmi Madrasah · SAKALA"
-                      value={pageSettings.footerText ?? ''}
-                      onChange={(e) =>
-                        handleApplyPageSettings({
-                          ...pageSettings,
-                          footerText: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="s04-checkbox-stack">
-                    <label className="s04-checkbox-row">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(pageSettings.showPageNumbers)}
-                        onChange={(e) =>
-                          handleApplyPageSettings({
-                            ...pageSettings,
-                            showPageNumbers: e.target.checked,
-                            pageNumberFormat: pageSettings.pageNumberFormat ?? 'HALAMAN_DARI_TOTAL',
-                          })
-                        }
-                      />
-                      <span>Tampilkan nomor halaman pada footer cetak</span>
-                    </label>
-
-                    {pageSettings.showPageNumbers && (
-                      <div className="s04-field" style={{ paddingLeft: '20px' }}>
-                        <label htmlFor="s04-page-num-format">Format Nomor Halaman</label>
-                        <select
-                          id="s04-page-num-format"
-                          value={pageSettings.pageNumberFormat ?? 'HALAMAN_DARI_TOTAL'}
-                          onChange={(e) =>
-                            handleApplyPageSettings({
-                              ...pageSettings,
-                              pageNumberFormat: e.target.value as StudioPageNumberFormat,
-                            })
-                          }
-                        >
-                          <option value="HALAMAN_DARI_TOTAL">Halaman X / Total</option>
-                          <option value="HALAMAN_SAJA">Halaman X</option>
-                        </select>
-                      </div>
-                    )}
-
-                    <label className="s04-checkbox-row">
-                      <input
-                        type="checkbox"
-                        checked={pageSettings.repeatTableHeader !== false}
-                        onChange={(e) =>
-                          handleApplyPageSettings({
-                            ...pageSettings,
-                            repeatTableHeader: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>Ulangi header tabel pada halaman berikutnya saat dicetak</span>
-                    </label>
-                  </div>
-
-                  <div
-                    className="s04-honest-note"
-                    role="note"
-                    style={{ alignItems: 'center', justifyContent: 'space-between' }}
+                <div className="s04-drawer-reset-box">
+                  <button
+                    type="button"
+                    className="s02-btn-secondary"
+                    style={{ width: '100%' }}
+                    onClick={() => setIsResetConfirmOpen(true)}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <Info size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span>
-                        Estimasi <strong className="s5-tnum">~{estimatedPages} hal</strong> · eksak di PDF
-                      </span>
-                      <span className="sr-only">estimasi jumlah halaman</span>
-                    </span>
-                    <span
-                      className="p5-info-icon-trigger"
-                      tabIndex={0}
-                      role="img"
-                      aria-label="Penjelasan estimasi halaman"
-                      data-tooltip="Kanvas editor menampilkan estimasi jumlah halaman berdasarkan tata letak serta pemisah halaman manual. Penomoran halaman eksak dan pengulangan header tabel disusun presisi saat berkas PDF resmi diterbitkan."
-                      data-tooltip-pos="left"
-                    >
-                      <HelpCircle size={12} aria-hidden="true" />
-                    </span>
-                  </div>
-
-                  {pageError && (
-                    <div className="s04-banner is-error" role="alert" style={{ padding: '8px 10px' }}>
-                      {pageError}
-                    </div>
-                  )}
+                    <RotateCcw size={13} aria-hidden="true" />
+                    <span>Susun Ulang dari Data Awal</span>
+                  </button>
                 </div>
-              )}
+              </div>
             </div>
           </aside>
         )}
@@ -4476,10 +4439,14 @@ export function DocumentStudio({
                 {(state.teachers ?? [])
                   .filter((t) => selectedMergeTeacherIds.includes(t.id))
                   .map((teacher, idx) => {
+                    const mergeResolveOpts: SmartVariableResolveOptions = {
+                      ...studioResolveOpts,
+                      recipientTeacher: teacher,
+                    };
                     const resolvedDoc = resolveSmartVariablesInContent(
                       canonicalDocJson,
                       state,
-                      teacher
+                      mergeResolveOpts
                     );
                     return (
                       <article key={teacher.id} className="s04-merge-preview-card">
@@ -4500,11 +4467,8 @@ export function DocumentStudio({
                         </div>
                         <div className="s04-merge-preview-paper">
                           {renderStaticPreviewNodes(resolvedDoc.content, {
+                            ...mergeResolveOpts,
                             state,
-                            recipientTeacher: teacher,
-                            suggestedDocumentNumber: copyableDocumentNumber.isOfficial
-                              ? copyableDocumentNumber.value
-                              : undefined,
                           })}
                         </div>
                       </article>

@@ -25,7 +25,6 @@ import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { ExpandableSearchBar } from '../ExpandableSearchBar';
 import { ViewCounterCapsule } from '../ScreenPrimitives';
 import type { AppState } from '../../domain/types';
-import type { DocumentKind } from '../../domain/persuratan/types';
 import { computeNextSequentialNumber } from '../../domain/persuratan/finalization/numberingEngine';
 import { getOfficialScheduleBasisStatus } from '../../domain/persuratan/assignments/teacherIntegration';
 import { TEMPLATE_CATEGORIES, getCategoryLabel } from '../../domain/persuratan/templates/registry';
@@ -110,7 +109,24 @@ export function renderTextWithTokens(
     title: resolveOpts?.title,
     counterpartName: resolveOpts?.counterpartName,
   });
-  return segments.map((seg, idx) => <span key={idx}>{seg.text}</span>);
+  return segments.map((seg, idx) =>
+    seg.kind === 'slot' ||
+    seg.kind === 'number' ||
+    (seg.kind === 'resolved' && Boolean(seg.key) && /^(NOMOR|NO)_/i.test(seg.key!)) ? (
+      <span
+        key={idx}
+        className={
+          seg.kind === 'number' || (seg.key && /^(NOMOR|NO)_/i.test(seg.key))
+            ? 's02-paper-slot is-auto-number'
+            : 's02-paper-slot'
+        }
+      >
+        {seg.text}
+      </span>
+    ) : (
+      <span key={idx}>{seg.text}</span>
+    ),
+  );
 }
 
 export function renderPaperDocumentHeader(

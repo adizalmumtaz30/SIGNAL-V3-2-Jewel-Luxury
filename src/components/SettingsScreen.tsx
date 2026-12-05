@@ -132,8 +132,8 @@ const CATEGORY_META: Record<
   RELIGI: {
     label: 'Religi / Dhuha',
     shortLabel: 'Religi',
-    dotColor: '#6A3D9A',
-    text: '#582F84',
+    dotColor: '#1F6E68',
+    text: '#16524D',
     description: 'Sholat dhuha, tadarus, atau dzuhur berjamaah.',
   },
   LAINNYA: {
@@ -265,6 +265,57 @@ function SortableSlotRow({
   );
 }
 
+function SlotDurationInput({
+  value,
+  order,
+  onCommit,
+}: {
+  value: number;
+  order: number;
+  onCommit: (nextMinutes: number) => void;
+}) {
+  const [draft, setDraft] = useState(() => (value > 0 ? String(value) : ''));
+
+  useEffect(() => {
+    setDraft(value > 0 ? String(value) : '');
+  }, [value]);
+
+  const commitValue = () => {
+    const parsed = Math.round(Number(draft));
+    const fallback = value >= 5 && value <= 180 ? value : 40;
+    const clamped =
+      !draft.trim() || !Number.isFinite(parsed) || parsed <= 0
+        ? fallback
+        : Math.max(5, Math.min(180, parsed));
+    setDraft(String(clamped));
+    if (clamped !== value) {
+      onCommit(clamped);
+    }
+  };
+
+  return (
+    <input
+      type="number"
+      min={5}
+      max={180}
+      step={5}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commitValue}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          setDraft(value > 0 ? String(value) : '');
+          e.currentTarget.blur();
+        }
+      }}
+      className="s5-table-dur-input s5-tnum"
+      aria-label={`Durasi slot ${order} dalam menit`}
+    />
+  );
+}
+
 export function SettingsScreen({
   state,
   onSettingsChange,
@@ -305,11 +356,16 @@ export function SettingsScreen({
   );
 
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [showWeeklyLoadTip, setShowWeeklyLoadTip] = useState(false);
   const [showCascadeControls, setShowCascadeControls] = useState(false);
   const [showNumberingTechnical, setShowNumberingTechnical] = useState(false);
   const [showSolverTechnical, setShowSolverTechnical] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const headerRef = useRef<HTMLDivElement | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const kopBannerInputRef = useRef<HTMLInputElement | null>(null);
+  const lastSyncedSettingsKeyRef = useRef<string>(JSON.stringify(state.settings));
+  const isDirtyRef = useRef<boolean>(false);
 
   // Madrasah Profile & Document Integration
   const [ministry, setMinistry] = useState(
@@ -433,6 +489,10 @@ export function SettingsScreen({
   };
 
   useEffect(() => {
+    const nextKey = JSON.stringify(state.settings);
+    if (nextKey === lastSyncedSettingsKeyRef.current) return;
+    if (isDirtyRef.current) return;
+    lastSyncedSettingsKeyRef.current = nextKey;
     syncFromSettings(state.settings);
   }, [state.settings]);
 
@@ -448,6 +508,10 @@ export function SettingsScreen({
     const el = headerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const scrollRoot = el.closest('.content-scroll') as HTMLElement | null;
+    const rootEl =
+      scrollRoot && scrollRoot.scrollHeight > scrollRoot.clientHeight + 2
+        ? scrollRoot
+        : null;
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
@@ -456,7 +520,7 @@ export function SettingsScreen({
         }
       },
       {
-        root: scrollRoot || null,
+        root: rootEl,
         threshold: 0.05,
       },
     );
@@ -831,6 +895,7 @@ export function SettingsScreen({
 
   const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     try {
       setLogoError(null);
@@ -852,6 +917,7 @@ export function SettingsScreen({
 
   const handleKopBannerUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     try {
       setKopBannerError(null);
@@ -1042,6 +1108,8 @@ export function SettingsScreen({
     state.settings,
   ]);
 
+  isDirtyRef.current = isDirty;
+
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -1185,7 +1253,7 @@ export function SettingsScreen({
       {/* A. Unified Editorial Header */}
       <div ref={headerRef}>
       <EditorialPageHeader
-        kicker="KONFIGURASI MADRASAH"
+        kicker="Konfigurasi Madrasah"
         title="Pengaturan Workspace"
         subtitle="Kelola jadwal harian, identitas madrasah, dan preferensi sistem."
         meta={
@@ -1270,10 +1338,11 @@ export function SettingsScreen({
                   </div>
                 </div>
 
-                <div className="s5-inline-segment">
+                <div className="s5-inline-segment" role="group" aria-label="Preset hari KBM aktif">
                   <button
                     type="button"
                     className={`s5-seg-btn ${activeDays.length === 5 && !activeDays.includes('Sabtu') ? 'is-active' : ''}`}
+                    aria-pressed={activeDays.length === 5 && !activeDays.includes('Sabtu')}
                     onClick={() => handleApplyDayPreset('5days')}
                   >
                     5 Hari (Sen–Jum)
@@ -1281,6 +1350,7 @@ export function SettingsScreen({
                   <button
                     type="button"
                     className={`s5-seg-btn ${activeDays.length === 6 ? 'is-active' : ''}`}
+                    aria-pressed={activeDays.length === 6}
                     onClick={() => handleApplyDayPreset('6days')}
                   >
                     6 Hari (Sen–Sab)
@@ -1320,21 +1390,27 @@ export function SettingsScreen({
                     <Users size={16} />
                   </div>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className="s5-panel-title-inline">
                       <h3 className="s5-calm-panel-title">Aturan Batas Beban Mengajar (JP/Minggu)</h3>
-                      <span
-                        className="s5-info-icon-trigger"
-                        tabIndex={0}
-                        role="img"
+                      <button
+                        type="button"
+                        className={`s5-info-icon-trigger ${showWeeklyLoadTip ? 'is-active' : ''}`}
+                        aria-expanded={showWeeklyLoadTip}
                         aria-label="Info standar beban mengajar Kemenag"
                         data-s5-tooltip="Standar Kemenag 24 JP; dapat diisi manual antara 1–80 JP."
+                        onClick={() => setShowWeeklyLoadTip((v) => !v)}
                       >
                         <HelpCircle size={12} aria-hidden="true" />
-                      </span>
+                      </button>
                     </div>
                     <p className="s5-calm-panel-desc s5-tnum">
                       Batas acuan guru baru, validasi konflik &amp; filter beban
                     </p>
+                    {showWeeklyLoadTip && (
+                      <p className="s5-inline-hint-note s5-tnum">
+                        Standar beban wajib Kemenag adalah 24 JP/pekan; Anda dapat menyesuaikan antara 1–80 JP/pekan sesuai SK tugas tambahan.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1366,6 +1442,11 @@ export function SettingsScreen({
                           setMaxWeeklyJP(String(parsed));
                         }
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
+                        }
+                      }}
                       className="s5-tnum"
                       aria-label="Batas maksimal JP per minggu"
                     />
@@ -1380,12 +1461,13 @@ export function SettingsScreen({
                     </button>
                   </div>
 
-                  <div className="s5-inline-segment">
+                  <div className="s5-inline-segment" role="group" aria-label="Preset batas beban mingguan guru">
                     {[18, 24, 30, 36].map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         className={`s5-seg-btn ${Number(maxWeeklyJP) === preset ? 'is-active' : ''}`}
+                        aria-pressed={Number(maxWeeklyJP) === preset}
                         onClick={() => setMaxWeeklyJP(String(preset))}
                       >
                         {preset} JP{preset === 24 ? ' Standar' : ''}
@@ -1455,6 +1537,8 @@ export function SettingsScreen({
                     <button
                       type="button"
                       className="button button-sm button-secondary"
+                      aria-haspopup="menu"
+                      aria-expanded={nonKbmMenuOpen}
                       onClick={() => setNonKbmMenuOpen((v) => !v)}
                     >
                       <Plus size={14} />
@@ -1539,10 +1623,11 @@ export function SettingsScreen({
                     </button>
                   </div>
 
-                  <div className="s5-inline-segment">
+                  <div className="s5-inline-segment" role="group" aria-label="Preset durasi JP standar">
                     <button
                       type="button"
                       className={`s5-seg-btn ${Number(periodMinutes) === 35 ? 'is-active' : ''}`}
+                      aria-pressed={Number(periodMinutes) === 35}
                       onClick={() => handleQuickDurationPreset(35)}
                     >
                       35m MI
@@ -1550,6 +1635,7 @@ export function SettingsScreen({
                     <button
                       type="button"
                       className={`s5-seg-btn ${Number(periodMinutes) === 40 ? 'is-active' : ''}`}
+                      aria-pressed={Number(periodMinutes) === 40}
                       onClick={() => handleQuickDurationPreset(40)}
                     >
                       40m MTs
@@ -1557,6 +1643,7 @@ export function SettingsScreen({
                     <button
                       type="button"
                       className={`s5-seg-btn ${Number(periodMinutes) === 45 ? 'is-active' : ''}`}
+                      aria-pressed={Number(periodMinutes) === 45}
                       onClick={() => handleQuickDurationPreset(45)}
                     >
                       45m MA
@@ -1763,15 +1850,10 @@ export function SettingsScreen({
 
                           <td style={{ textAlign: 'center' }}>
                             <div className="s5-dur-cell">
-                              <input
-                                type="number"
-                                min="5"
-                                max="180"
-                                step="5"
-                                value={currentDur || ''}
-                                onChange={(e) => handleDurationChange(idx, Number(e.target.value))}
-                                className="s5-table-dur-input s5-tnum"
-                                aria-label={`Durasi slot ${def.order} dalam menit`}
+                              <SlotDurationInput
+                                value={currentDur}
+                                order={def.order}
+                                onCommit={(nextMinutes) => handleDurationChange(idx, nextMinutes)}
                               />
                               <span className="s5-dur-unit">m</span>
                             </div>
@@ -1796,6 +1878,7 @@ export function SettingsScreen({
                               />
                               <select
                                 value={def.activityType}
+                                aria-label={`Kategori slot ${def.order}`}
                                 onChange={(e) => {
                                   const newType = e.target.value as ActivityType;
                                   const changes: Partial<PeriodDefinition> = {
@@ -1833,6 +1916,7 @@ export function SettingsScreen({
 
                           <td>
                             <select
+                              aria-label={`Hari berlaku slot ${def.order}`}
                               value={
                                 !def.applicableDays || def.applicableDays.length === 0
                                   ? 'ALL'
@@ -1874,6 +1958,7 @@ export function SettingsScreen({
                           <td>
                             <input
                               type="text"
+                              aria-label={`Keterangan kegiatan slot ${def.order}`}
                               placeholder={
                                 def.activityType === 'KBM'
                                   ? 'Jam Pelajaran KBM'
@@ -1899,6 +1984,8 @@ export function SettingsScreen({
                                 <button
                                   type="button"
                                   className={`s5-slot-insert-btn ${insertMenuState?.idx === idx ? 'is-open' : ''}`}
+                                  aria-haspopup="menu"
+                                  aria-expanded={insertMenuState?.idx === idx}
                                   onClick={(e) => {
                                     if (insertMenuState?.idx === idx) {
                                       setInsertMenuState(null);
@@ -1906,10 +1993,14 @@ export function SettingsScreen({
                                     }
                                     const rect = e.currentTarget.getBoundingClientRect();
                                     const openUp = rect.bottom + 240 > window.innerHeight;
+                                    const safeLeft = Math.min(
+                                      Math.max(12, rect.right - 220),
+                                      Math.max(12, window.innerWidth - 232),
+                                    );
                                     setInsertMenuState({
                                       idx,
                                       top: openUp ? rect.top - 6 : rect.bottom + 6,
-                                      left: Math.max(12, rect.right - 220),
+                                      left: safeLeft,
                                       openUp,
                                     });
                                   }}
@@ -1980,7 +2071,7 @@ export function SettingsScreen({
                   </div>
                 </div>
 
-                <div className="s5-inline-segment">
+                <div className="s5-inline-segment" role="group" aria-label="Pilih hari pratinjau jadwal">
                   {DAYS.map((day) => {
                     const isActive = activeDays.includes(day);
                     const isSelected = previewDay === day;
@@ -1989,6 +2080,7 @@ export function SettingsScreen({
                         key={day}
                         type="button"
                         className={`s5-seg-btn ${isSelected ? 'is-active' : ''}`}
+                        aria-pressed={isSelected}
                         onClick={() => setPreviewDay(day)}
                         style={!isActive && !isSelected ? { opacity: 0.5 } : undefined}
                       >
@@ -2286,11 +2378,16 @@ export function SettingsScreen({
                 </div>
 
                 <div className="s5-form-field">
-                  <label>Semester Aktif</label>
-                  <div className="s5-inline-segment s5-semester-seg">
+                  <span id="id-semester-label" className="s5-field-label">Semester Aktif</span>
+                  <div
+                    className="s5-inline-segment s5-semester-seg"
+                    role="group"
+                    aria-labelledby="id-semester-label"
+                  >
                     <button
                       type="button"
                       className={`s5-seg-btn ${semester === 'Ganjil' ? 'is-active' : ''}`}
+                      aria-pressed={semester === 'Ganjil'}
                       onClick={() => setSemester('Ganjil')}
                     >
                       Ganjil
@@ -2298,6 +2395,7 @@ export function SettingsScreen({
                     <button
                       type="button"
                       className={`s5-seg-btn ${semester === 'Genap' ? 'is-active' : ''}`}
+                      aria-pressed={semester === 'Genap'}
                       onClick={() => setSemester('Genap')}
                     >
                       Genap
@@ -2561,10 +2659,11 @@ export function SettingsScreen({
                 Logo &amp; Mode Kop Surat
               </h3>
 
-              <div className="s5-inline-segment" style={{ width: '100%', marginBottom: '12px' }}>
+              <div className="s5-inline-segment" role="group" aria-label="Mode tampilan Kop Surat" style={{ width: '100%', marginBottom: '12px' }}>
                 <button
                   type="button"
                   className={`s5-seg-btn ${kopMode === 'structured' ? 'is-active' : ''}`}
+                  aria-pressed={kopMode === 'structured'}
                   onClick={() => setKopMode('structured')}
                   style={{ flex: 1 }}
                 >
@@ -2573,6 +2672,7 @@ export function SettingsScreen({
                 <button
                   type="button"
                   className={`s5-seg-btn ${kopMode === 'image' ? 'is-active' : ''}`}
+                  aria-pressed={kopMode === 'image'}
                   onClick={() => setKopMode('image')}
                   style={{ flex: 1 }}
                 >
@@ -2604,19 +2704,24 @@ export function SettingsScreen({
                   </div>
 
                   <div className="s5-emblem-actions">
-                    <label
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleLogoUpload}
+                      className="sr-only"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
+                    <button
+                      type="button"
                       className="button button-secondary"
-                      style={{ flex: 1, justifyContent: 'center', cursor: 'pointer' }}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      onClick={() => logoInputRef.current?.click()}
                     >
-                      <Upload size={14} />
+                      <Upload size={14} aria-hidden="true" />
                       <span>Ganti Logo</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleLogoUpload}
-                        style={{ display: 'none' }}
-                      />
-                    </label>
+                    </button>
 
                     {logoUrl && (
                       <button
@@ -2634,35 +2739,31 @@ export function SettingsScreen({
                 </>
               ) : (
                 <>
-                  <div
-                    style={{
-                      border: '0.75px solid #D5E0DA',
-                      borderRadius: '10px',
-                      padding: '8px',
-                      background: '#FFFFFF',
-                      marginBottom: '10px',
-                    }}
-                  >
+                  <div className="s5-kop-banner-preview">
                     <img
                       src={kopImageUrl || OFFICIAL_KOP_ASSET_PATH}
                       alt="Banner Kop Surat Resmi"
-                      style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '4px' }}
                     />
                   </div>
                   <div className="s5-emblem-actions">
-                    <label
+                    <input
+                      ref={kopBannerInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleKopBannerUpload}
+                      className="sr-only"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    />
+                    <button
+                      type="button"
                       className="button button-secondary"
-                      style={{ flex: 1, justifyContent: 'center', cursor: 'pointer' }}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      onClick={() => kopBannerInputRef.current?.click()}
                     >
-                      <Upload size={14} />
+                      <Upload size={14} aria-hidden="true" />
                       <span>Unggah Gambar Kop</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleKopBannerUpload}
-                        style={{ display: 'none' }}
-                      />
-                    </label>
+                    </button>
 
                     {kopImageUrl !== OFFICIAL_KOP_ASSET_PATH && (
                       <button
@@ -2884,19 +2985,25 @@ export function SettingsScreen({
                         step={500}
                         value={searchLimit}
                         onChange={(e) => setSearchLimit(e.target.value)}
-                        aria-label="Batas langkah pencarian penyusun jadwal"
-                        className="s5-tnum"
-                        style={{
-                          width: '130px',
-                          height: '38px',
-                          padding: '0 12px',
-                          borderRadius: '8px',
-                          border: '1px solid #C5D3CC',
-                          fontSize: '14px',
-                          fontWeight: 700,
-                          color: '#0B2923',
-                          background: '#FFFFFF',
+                        onBlur={() => {
+                          const parsed = Math.round(Number(searchLimit));
+                          if (!Number.isFinite(parsed) || parsed < 1500 || parsed > 100000) {
+                            const clamped = Number.isFinite(parsed) && parsed > 0
+                              ? Math.max(1500, Math.min(100000, parsed))
+                              : (state.settings.searchLimit ?? 65000);
+                            setSearchLimit(String(clamped));
+                            onNotify('Batas pencarian penyusun jadwal disesuaikan ke rentang 1.500–100.000 kombinasi.', 'warning');
+                          } else {
+                            setSearchLimit(String(parsed));
+                          }
                         }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        aria-label="Batas langkah pencarian penyusun jadwal"
+                        className="s5-solver-limit-input s5-tnum"
                       />
                       <span style={{ fontSize: '12px', color: '#526861', fontWeight: 600 }}>kombinasi</span>
                     </div>
@@ -2945,33 +3052,25 @@ export function SettingsScreen({
 
       {/* Slim Haute Joaillerie Floating Save Bar — Only visible when Top Header is scrolled out */}
       {isDirty && !isHeaderVisible && (
-        <div className="s5-floating-save-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Save size={15} color="#A8C8BA" />
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#FFFFFF' }}>
-              Ada perubahan yang belum disimpan
-            </span>
+        <div className="s5-floating-save-bar" role="region" aria-label="Bilah simpan cepat pengaturan">
+          <div className="s5-floating-save-copy">
+            <Save size={15} color="#A8C8BA" aria-hidden="true" />
+            <span>Ada perubahan yang belum disimpan</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="s5-floating-save-actions">
             <button
               type="button"
-              className="button button-sm button-quiet"
-              style={{ color: 'rgba(255,255,255,0.8)', borderColor: 'rgba(255,255,255,0.2)' }}
+              className="button button-sm button-quiet s5-floating-save-discard"
               onClick={handleDiscardChanges}
             >
               Kembalikan
             </button>
             <button
               type="button"
-              className="button button-sm button-primary"
+              className="button button-sm button-primary s5-floating-save-submit"
               onClick={handleSave}
-              style={{
-                background: 'linear-gradient(135deg, #F4F7F5 0%, #D9E5DF 100%)',
-                color: '#0B2923',
-                borderColor: '#CBD8D1',
-              }}
             >
-              <Save size={13} />
+              <Save size={13} aria-hidden="true" />
               <span>Simpan Pengaturan</span>
             </button>
           </div>
@@ -2982,6 +3081,7 @@ export function SettingsScreen({
       {resetModalOpen && (
         <MotionModalDialog
           ariaLabel="Konfirmasi Reset Workspace"
+          onClose={() => setResetModalOpen(false)}
           onBackdropMouseDown={(e) => {
             if (e.target === e.currentTarget) setResetModalOpen(false);
           }}

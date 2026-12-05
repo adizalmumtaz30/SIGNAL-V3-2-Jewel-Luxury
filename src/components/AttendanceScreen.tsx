@@ -2546,8 +2546,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   style={{
                     fontSize: '0.75rem',
                     fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
+                    letterSpacing: '0.02em',
                     color: '#526861',
                   }}
                 >
@@ -2565,8 +2564,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   style={{
                     fontSize: '0.75rem',
                     fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
+                    letterSpacing: '0.02em',
                     color: '#526861',
                   }}
                 >
@@ -2582,8 +2580,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                   style={{
                     fontSize: '0.75rem',
                     fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
+                    letterSpacing: '0.02em',
                     color: '#526861',
                   }}
                 >
@@ -2643,8 +2640,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                     fontSize: '0.75rem',
                     fontWeight: 600,
                     color: '#2F443E',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
+                    letterSpacing: '0.02em',
                   }}
                 >
                   Pilih Guru Sasaran ({massMonthSelectedTeachers.length} terpilih)
@@ -2860,8 +2856,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
                 fontWeight: 600,
                 color: '#2F443E',
                 marginRight: '6px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
+                letterSpacing: '0.02em',
               }}
             >
               Pola {currentMonth}:
@@ -3426,7 +3421,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
 
                   <div className="s5-att-insight-box">
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.02em' }}>
                         Ringkasan Kedisiplinan Periode
                       </div>
                       <div className="s5-tnum" style={{ fontSize: '22px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>

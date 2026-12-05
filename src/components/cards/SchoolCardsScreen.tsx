@@ -1776,7 +1776,7 @@ export function SchoolCardsScreen({
         <div className="s5-warning-banner" role="status">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>
-            Mode pratinjau lokal: tambahkan <code>DATABASE_URL</code> Neon di server untuk
+            Mode pratinjau lokal: aktifkan koneksi database Neon di server untuk
             menyimpan data siswa, profil lembaga, dan template kustom secara permanen.
           </span>
         </div>
@@ -3355,9 +3355,8 @@ export function SchoolCardsScreen({
                     <div className="s5-panel-section-head">
                       <div>
                         <h4>Properti Detail: {selectedElement.label || selectedElement.id}</h4>
-                        <p>
-                          Tipe: <code>{selectedElement.type}</code> · Z-Index:{' '}
-                          {selectedElement.zIndex}
+                        <p className="s5-tnum">
+                          Jenis elemen: {selectedElement.type} · Urutan lapisan: {selectedElement.zIndex}
                         </p>
                       </div>
                       <div className="s5-mini-btn-row">
@@ -3774,8 +3773,7 @@ export function SchoolCardsScreen({
                     <div>
                       <h4>Profil Institusi & Pejabat Penandatangan</h4>
                       <p>
-                        Data ini otomatis terpasang di semua kartu dan tersimpan permanen di tabel{' '}
-                        <code>institution_profiles</code> Neon PostgreSQL.
+                        Data ini otomatis terpasang di semua kartu dan tersimpan permanen di basis data Neon PostgreSQL.
                       </p>
                     </div>
                   </div>
@@ -3864,8 +3862,7 @@ export function SchoolCardsScreen({
                     <div>
                       <h4>Logo, Tanda Tangan & Stempel (WebP + Auto Multiply)</h4>
                       <p>
-                        Scan tanda tangan dan stempel berlatar putih otomatis menyatu transparan (
-                        <code>mix-blend-mode: multiply</code>).
+                        Scan tanda tangan dan stempel berlatar putih otomatis menyatu transparan di atas desain kartu.
                       </p>
                     </div>
                   </div>
@@ -4161,8 +4158,7 @@ export function SchoolCardsScreen({
                     <div>
                       <h4>4. Simpan Template Kustom ke Neon</h4>
                       <p>
-                        Simpan susunan elemen, background kustom, dan orientasi saat ini ke tabel{' '}
-                        <code>card_templates</code>.
+                        Simpan susunan elemen, latar belakang kustom, dan orientasi saat ini ke pustaka template Neon.
                       </p>
                     </div>
                   </div>

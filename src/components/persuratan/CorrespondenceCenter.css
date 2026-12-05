@@ -247,36 +247,28 @@
 }
 
 .s01-stat-card:nth-child(1) {
-  background: linear-gradient(145deg, #285F4D, #173D32);
+  background: linear-gradient(145deg, #1E5443, #11342A);
 }
 
 .s01-stat-card:nth-child(2) {
-  background: linear-gradient(145deg, #62496B, #3C2A46);
+  background: linear-gradient(145deg, #4B4036, #2E2721);
 }
 
 .s01-stat-card:nth-child(3),
 .s01-stat-card.tone-gold {
-  background: linear-gradient(145deg, #F1F6F3, #DCE6E1);
+  background: linear-gradient(145deg, #F8FBF9, #EAF1ED);
   border-color: rgba(77, 115, 104, 0.32);
 }
 
 .s01-stat-card:nth-child(4),
 .s01-stat-card.tone-slate {
-  background: linear-gradient(145deg, #3B5D7D, #263D58);
+  background: linear-gradient(145deg, #275159, #18363D);
 }
 
 .s01-stat-card:nth-child(3)::after,
 .s01-stat-card.tone-gold::after {
   border-color: rgba(255, 255, 255, 0.42);
   box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.12);
-}
-
-.s01-stat-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(203, 216, 209, 0.68);
-  box-shadow:
-    0 11px 22px rgba(27, 42, 34, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .s01-stat-card.is-active {
@@ -309,8 +301,18 @@
   transition: transform 160ms var(--s5-spring-fast);
 }
 
-.s01-stat-card:hover .s01-stat-icon {
-  transform: scale(1.06);
+@media (hover: hover) and (pointer: fine) {
+  .s01-stat-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(203, 216, 209, 0.68);
+    box-shadow:
+      0 11px 22px rgba(27, 42, 34, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .s01-stat-card:hover .s01-stat-icon {
+    transform: scale(1.06);
+  }
 }
 
 .s01-stat-card:nth-child(3) .s01-stat-icon,

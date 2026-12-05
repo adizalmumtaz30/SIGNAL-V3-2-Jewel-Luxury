@@ -1722,40 +1722,28 @@ table.s5-figma-table tbody td.s5-checkbox-col {
 }
 
 .s5-att-kpi-card:nth-child(1) {
-  background: linear-gradient(145deg, #285F4D, #173D32);
+  background: linear-gradient(145deg, #1E5443, #11342A);
 }
 
 .s5-att-kpi-card:nth-child(2) {
-  background: linear-gradient(145deg, #62496B, #3C2A46);
+  background: linear-gradient(145deg, #4B4036, #2E2721);
 }
 
 .s5-att-kpi-card:nth-child(3),
 .s5-att-kpi-card.tone-gold {
-  background: linear-gradient(145deg, #F1F6F3, #DCE6E1);
+  background: linear-gradient(145deg, #F8FBF9, #EAF1ED);
   border-color: rgba(77, 115, 104, 0.32);
 }
 
 .s5-att-kpi-card:nth-child(4),
 .s5-att-kpi-card.tone-slate {
-  background: linear-gradient(145deg, #3B5D7D, #263D58);
+  background: linear-gradient(145deg, #275159, #18363D);
 }
 
 .s5-att-kpi-card:nth-child(3)::after,
 .s5-att-kpi-card.tone-gold::after {
   border-color: rgba(255, 255, 255, 0.3);
   box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.07);
-}
-
-.s5-att-kpi-card:hover {
-  border-color: rgba(203, 216, 209, 0.56);
-  box-shadow:
-    0 11px 22px rgba(27, 42, 34, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-
-.s5-att-kpi-card.tone-gold:hover,
-.s5-att-kpi-card:nth-child(3):hover {
-  border-color: rgba(77, 115, 104, 0.55);
 }
 
 .s5-att-kpi-jewel-icon {
@@ -1769,10 +1757,6 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   background: rgba(255, 255, 255, 0.12);
   color: #E4EFEA;
   transition: transform 160ms var(--s5-spring-fast);
-}
-
-.s5-att-kpi-card:hover .s5-att-kpi-jewel-icon {
-  transform: scale(1.06);
 }
 
 .s5-att-kpi-card:nth-child(3) .s5-att-kpi-jewel-icon,
@@ -1798,8 +1782,26 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   background: rgba(255, 255, 255, 0.34);
 }
 
-.s5-att-kpi-card:hover .s5-att-kpi-jewel-ring {
-  transform: scale(1.06);
+@media (hover: hover) and (pointer: fine) {
+  .s5-att-kpi-card:hover {
+    border-color: rgba(203, 216, 209, 0.56);
+    box-shadow:
+      0 11px 22px rgba(27, 42, 34, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .s5-att-kpi-card.tone-gold:hover,
+  .s5-att-kpi-card:nth-child(3):hover {
+    border-color: rgba(77, 115, 104, 0.55);
+  }
+
+  .s5-att-kpi-card:hover .s5-att-kpi-jewel-icon {
+    transform: scale(1.06);
+  }
+
+  .s5-att-kpi-card:hover .s5-att-kpi-jewel-ring {
+    transform: scale(1.06);
+  }
 }
 
 .s5-att-kpi-body {
@@ -1926,7 +1928,7 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   max-width: 100%;
   box-sizing: border-box;
   background: #FFFFFF;
-  border: 0.75px solid #D5E0DA;
+  border: 1px solid #D5E0DA;
   border-radius: 16px;
   padding: 20px 24px;
   box-shadow: var(--s5-shadow-card), var(--s5-bevel-top);
@@ -1948,7 +1950,7 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   gap: 12px;
   padding: 12px 16px;
   background: #F8FAF8;
-  border: 0.75px solid #DCE6E0;
+  border: 1px solid #DCE6E0;
   border-radius: 12px;
   margin-bottom: 0;
 }
@@ -1975,7 +1977,7 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   padding: 0 12px;
   border-radius: 9px;
   background: #FFFFFF;
-  border: 0.75px solid #CBD8D1;
+  border: 1px solid #CBD8D1;
   color: var(--s5-ink-primary);
   font-size: 0.84375rem;
   font-weight: 600;
@@ -2001,19 +2003,25 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   width: 34px;
   height: 38px;
   border-radius: 9px;
-  border: 0.75px solid #CBD8D1;
+  border: 1px solid #CBD8D1;
   background: #FFFFFF;
   color: var(--s5-ink-secondary);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.s5-date-stepper-btn:hover {
-  border-color: var(--s5-emerald-primary);
-  color: var(--s5-emerald-primary);
-  background: var(--s5-emerald-subtle);
+.s5-date-stepper-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .s5-date-stepper-btn:hover {
+    border-color: var(--s5-emerald-primary);
+    color: var(--s5-emerald-primary);
+    background: var(--s5-emerald-subtle);
+  }
 }
 
 /* Quick Status Segmented Chips inside Table Row (1-click entry) */
@@ -2024,7 +2032,7 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   padding: 4px;
   border-radius: 9px;
   background: #F3F6F4;
-  border: 0.75px solid #DCE5DF;
+  border: 1px solid #DCE5DF;
 }
 
 .s5-status-chip {
@@ -2051,10 +2059,16 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   font-size: 0.75rem;
 }
 
-.s5-status-chip:hover {
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--s5-ink-primary);
-  transform: translateY(-0.5px);
+.s5-status-chip:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .s5-status-chip:hover {
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--s5-ink-primary);
+    transform: translateY(-0.5px);
+  }
 }
 
 .s5-status-chip.is-active {
@@ -2077,7 +2091,7 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   padding: 12px 16px;
   border-radius: 13px;
   background: linear-gradient(180deg, #FAFBF9 0%, #F2F6F4 100%);
-  border: 0.75px solid #D4DFD9;
+  border: 1px solid #D4DFD9;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 8px rgba(11, 41, 35, 0.025);
 }
 
@@ -6799,7 +6813,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   padding: 12px 16px;
   border-radius: 16px;
   background: linear-gradient(180deg, #FAFBF9 0%, #F2F6F4 100%);
-  border: 0.75px solid #D4DFD9;
+  border: 1px solid #D4DFD9;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 8px rgba(11, 41, 35, 0.025);
 }
 
@@ -6890,7 +6904,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   padding: 3px;
   border-radius: 10px;
   background: #FFFFFF;
-  border: 0.75px solid #D5E0DA;
+  border: 1px solid #D5E0DA;
 }
 
 .s5-unified-pag-btn {
@@ -8058,21 +8072,46 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
     border-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-[data-figma-premium="active"] .s5-kpi-card:hover,
-[data-figma-premium="active"] .kpi-card:hover,
-[data-figma-premium="active"] .s5-data-card:hover,
-[data-figma-premium="active"] .s5-master-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(20, 83, 67, 0.36);
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
-    0 16px 32px -18px rgba(11, 41, 35, 0.32),
-    0 4px 12px -4px rgba(180, 121, 34, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  [data-figma-premium="active"] .s5-kpi-card:hover,
+  [data-figma-premium="active"] .kpi-card:hover,
+  [data-figma-premium="active"] .s5-data-card:hover,
+  [data-figma-premium="active"] .s5-master-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(20, 83, 67, 0.36);
+    box-shadow:
+      0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
+      0 16px 32px -18px rgba(11, 41, 35, 0.32),
+      0 4px 12px -4px rgba(180, 121, 34, 0.14);
+  }
 }
 
 /* ==========================================================================
-   37. MOBILE ZERO-PAGE-OVERFLOW & REDUCED-MOTION COMPLETENESS
+   37. MOBILE ZERO-PAGE-OVERFLOW, COARSE TOUCH TARGETS & REDUCED-MOTION
    ========================================================================== */
+@media (hover: none) and (pointer: coarse), (max-width: 768px) {
+  .s5-status-chip,
+  .s5-status-chip.compact {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .s5-date-stepper-btn,
+  .s5-unified-pag-btn,
+  .lpv-zoom-step-btn,
+  .lpv-zoom-chip,
+  .lpv-max-btn,
+  .lpv-max-btn.scv-max-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .s5-checkbox-label {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 768px) {
   html,
   body {

@@ -1796,6 +1796,15 @@ export default function App() {
                     ? 'Sinkronisasi terganggu · Mode lokal'
                     : 'Database Neon PostgreSQL aktif'}
                 </span>
+                {storageError && (
+                  <button
+                    type="button"
+                    className="s5-live-retry-btn"
+                    onClick={retrySaveWorkspace}
+                  >
+                    Coba Hubungkan Ulang
+                  </button>
+                )}
               </span>
             </div>
           </footer>
@@ -1808,6 +1817,25 @@ export default function App() {
           (s) => s.day === editingSlot.day && s.kind === 'TEACHING' && s.active && s.jpNo === editingSlot.jpNo
         );
         const activeSched = workspace.draft ?? workspace.activeSchedule ?? [];
+        const currentSlotEntry = getEntry(workspace, editingSlot.classId, editingSlot.day, editingSlot.jpNo);
+        const teacherLoadById = new Map<string, number>();
+        for (const e of activeSched) {
+          teacherLoadById.set(e.teacherId, (teacherLoadById.get(e.teacherId) ?? 0) + 1);
+        }
+        const defaultMaxWeeklyJP = workspace.settings.maxWeeklyJP ?? 24;
+        const selectedTeacherObj = editingTeacher && editingTeacher !== '__NEW_CUSTOM__'
+          ? workspace.teachers.find((t) => t.id === editingTeacher)
+          : undefined;
+        const selectedTeacherCurrentLoad = selectedTeacherObj ? (teacherLoadById.get(selectedTeacherObj.id) ?? 0) : 0;
+        const selectedTeacherMax = selectedTeacherObj?.maxWeeklyJP ?? defaultMaxWeeklyJP;
+        const willAddTeacherSlot = Boolean(
+          selectedTeacherObj &&
+          editingSubject &&
+          currentSlotEntry?.teacherId !== selectedTeacherObj.id
+        );
+        const projectedTeacherLoad = selectedTeacherCurrentLoad + (willAddTeacherSlot ? 1 : 0);
+        const teacherOverloaded = Boolean(selectedTeacherObj && projectedTeacherLoad > selectedTeacherMax);
+
         const teacherConflict = editingTeacher && editingTeacher !== '__NEW_CUSTOM__'
           ? activeSched.find(
               (e: ScheduleEntry) => e.day === editingSlot.day && e.jpNo === editingSlot.jpNo && e.teacherId === editingTeacher && e.classId !== editingSlot.classId
@@ -1831,18 +1859,18 @@ export default function App() {
                 padding: '10px 14px',
                 background: '#edf6f2',
                 borderRadius: '10px',
-                border: '1.5px solid #c2ded0',
+                border: '1px solid #c2ded0',
                 gap: '10px',
                 flexWrap: 'wrap',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Clock size={16} color="#16483f" />
+                <Clock size={16} color="#16483f" aria-hidden="true" />
                 <div>
-                  <strong style={{ color: '#103f3e', fontSize: '13px', display: 'block' }}>
+                  <strong className="s5-tnum" style={{ color: '#103f3e', fontSize: '13px', display: 'block' }}>
                     Alokasi Jam KBM: {slotKbmDef ? `${slotKbmDef.start} – ${slotKbmDef.end} WIB` : `JP ${editingSlot.jpNo}`}
                   </strong>
-                  <span style={{ color: '#4a6b62', fontSize: '12px' }}>
+                  <span className="s5-tnum" style={{ color: '#4a6b62', fontSize: '12px' }}>
                     Hari {editingSlot.day} · JP ke-{editingSlot.jpNo} (Durasi {workspace.settings.periodMinutes || 40} menit/JP)
                   </span>
                 </div>
@@ -1855,10 +1883,10 @@ export default function App() {
                   background: '#d4eedf',
                   padding: '3px 8px',
                   borderRadius: '6px',
-                  letterSpacing: '0.04em',
+                  letterSpacing: '0.02em',
                 }}
               >
-                ✓ JAM KBM AKTIF
+                Jam KBM Aktif
               </span>
             </div>
 
@@ -1867,6 +1895,15 @@ export default function App() {
                 <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
                 <span>
                   <strong>Peringatan Bentrok:</strong> Guru ini sudah terjadwal mengajar di <strong>Kelas {conflictClass?.name || 'Lain'}</strong> pada Jam KBM yang sama ({editingSlot.day}, JP {editingSlot.jpNo} {slotKbmDef ? `· ${slotKbmDef.start}–${slotKbmDef.end}` : ''}).
+                </span>
+              </div>
+            )}
+
+            {!teacherConflict && teacherOverloaded && selectedTeacherObj && (
+              <div className="s5-inline-callout is-warning" role="status" style={{ marginTop: '10px' }}>
+                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+                <span className="s5-tnum">
+                  <strong>Beban Guru Penuh:</strong> Menambahkan slot ini membuat beban <strong>{selectedTeacherObj.name}</strong> menjadi <strong>{projectedTeacherLoad}/{selectedTeacherMax} JP</strong> per minggu.
                 </span>
               </div>
             )}
@@ -1903,17 +1940,29 @@ export default function App() {
                   <optgroup label="Guru Sesuai Kualifikasi Mapel">
                     {workspace.teachers
                       .filter((teacher) => teacher.isActive && editingSubject && teacher.subjectIds.includes(editingSubject))
-                      .map((teacher) => (
-                        <option key={teacher.id} value={teacher.id}>{teacher.name} ({teacher.code})</option>
-                      ))}
+                      .map((teacher) => {
+                        const used = teacherLoadById.get(teacher.id) ?? 0;
+                        const max = teacher.maxWeeklyJP ?? defaultMaxWeeklyJP;
+                        return (
+                          <option key={teacher.id} value={teacher.id}>
+                            {teacher.name} ({teacher.code} · {used}/{max} JP)
+                          </option>
+                        );
+                      })}
                   </optgroup>
                 )}
                 <optgroup label="Semua Guru Terdaftar Lainnya (Lintas Mapel)">
                   {workspace.teachers
                     .filter((teacher) => !editingSubject || !teacher.subjectIds.includes(editingSubject))
-                    .map((teacher) => (
-                      <option key={teacher.id} value={teacher.id}>{teacher.name} ({teacher.code})</option>
-                    ))}
+                    .map((teacher) => {
+                      const used = teacherLoadById.get(teacher.id) ?? 0;
+                      const max = teacher.maxWeeklyJP ?? defaultMaxWeeklyJP;
+                      return (
+                        <option key={teacher.id} value={teacher.id}>
+                          {teacher.name} ({teacher.code} · {used}/{max} JP)
+                        </option>
+                      );
+                    })}
                 </optgroup>
               </select>
             </div>
@@ -1936,12 +1985,26 @@ export default function App() {
               </div>
             )}
             <div className="modal-note">
-              <ShieldCheck size={16} />
+              <ShieldCheck size={16} aria-hidden="true" />
               <span>Perubahan disimpan ke draft dan diperiksa otomatis agar bebas bentrok.</span>
             </div>
-            <div className="modal-actions">
-              <button type="button" className="button button-secondary" onClick={() => setEditingSlot(null)}>Batal</button>
-              <button className="button button-primary" type="submit"><Save size={15} /> Simpan Draft</button>
+            <div className="modal-actions" style={{ justifyContent: currentSlotEntry ? 'space-between' : 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
+              {currentSlotEntry && (
+                <button
+                  type="button"
+                  className="button button-danger"
+                  onClick={() => {
+                    handleClearSlot(editingSlot.classId, editingSlot.day, editingSlot.jpNo);
+                    setEditingSlot(null);
+                  }}
+                >
+                  Kosongkan Slot
+                </button>
+              )}
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+                <button type="button" className="button button-secondary" onClick={() => setEditingSlot(null)}>Batal</button>
+                <button className="button button-primary" type="submit"><Save size={15} /> Simpan Draft</button>
+              </div>
             </div>
           </form>
         </Modal>

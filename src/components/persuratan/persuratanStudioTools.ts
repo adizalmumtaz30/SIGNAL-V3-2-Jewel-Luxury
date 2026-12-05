@@ -313,6 +313,12 @@ function resolveArgsToOptions(
   };
 }
 
+export interface HumanTokenSegment {
+  kind: 'text' | 'resolved' | 'slot' | 'number';
+  text: string;
+  key?: string;
+}
+
 export function splitTextWithHumanTokens(
   text: string,
   opts?: {
@@ -363,7 +369,7 @@ export function splitTextWithHumanTokens(
         computedNum = computeNextSequentialNumber({
           state: opts.state,
           kind: opts.templateKind ?? 'SURAT_KELUAR',
-          documentDate: opts.documentDate,
+          documentDate: opts.documentDate ?? new Date().toISOString().slice(0, 10),
         }).suggestedNumber;
       }
       if (valueMap && lowerKey in valueMap && valueMap[lowerKey].trim()) {

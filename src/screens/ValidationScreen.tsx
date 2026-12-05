@@ -317,7 +317,7 @@ export function ValidationScreen({
       )}
 
       {combined.length === 0 ? (
-        <div className="surface-card" style={{ padding: '32px 24px', textAlign: 'center', background: '#f5faf7', border: '1.5px solid #c3e5d0' }}>
+        <div className="surface-card" style={{ padding: '32px 24px', textAlign: 'center', background: '#f5faf7', border: '1px solid #c3e5d0' }}>
           <div aria-hidden="true" style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#d1fae5', color: '#065f46', display: 'grid', placeItems: 'center', margin: '0 auto 12px' }}>
             <CheckCircle2 size={26} aria-hidden="true" />
           </div>
@@ -432,8 +432,8 @@ export function ValidationScreen({
                     <button
                       type="button"
                       className="icon-button"
-                      aria-expanded={isExpanded}
-                      aria-label={isExpanded ? 'Tutup detail rekomendasi' : 'Lihat rekomendasi penyelesaian'}
+                      tabIndex={-1}
+                      aria-hidden="true"
                       onClick={() => setExpandedIssue(isExpanded ? null : issue.id)}
                     >
                       <ChevronDown className={`issue-chevron ${isExpanded ? 'is-open' : ''}`} size={17} aria-hidden="true" />

@@ -137,7 +137,7 @@
   padding: 20px 24px;
   border-radius: 16px;
   background: linear-gradient(135deg, #FFFFFF 0%, #F7FAF8 62%, #EEF4F1 100%);
-  border: 0.75px solid #D3DFD9;
+  border: 1px solid #D3DFD9;
   box-shadow: var(--s5-shadow-resting), inset 0 1px 0 rgba(255, 255, 255, 0.96);
   overflow: hidden;
 }
@@ -250,7 +250,7 @@
   isolation: isolate;
   overflow: hidden;
   padding: 20px 24px;
-  border: 0.75px solid #D3DFD9;
+  border: 1px solid #D3DFD9;
   border-radius: 16px;
   background: linear-gradient(135deg, #FFFFFF 0%, #F7FAF8 62%, #EEF4F1 100%);
   box-shadow: var(--s5-shadow-card, 0 2px 8px rgba(11, 41, 35, 0.04)), inset 0 1px 0 rgba(255, 255, 255, 0.96);
@@ -532,10 +532,10 @@
   box-shadow: 0 0 0 8px rgba(255,255,255,.035), 0 0 0 16px rgba(255,255,255,.025);
 }
 
-.master-summary-item:nth-child(1) { background: linear-gradient(145deg,#285F4D,#173D32); }
-.master-summary-item:nth-child(2) { background: linear-gradient(145deg,#F1F6F3,#DCE6E1); border-color: #C2D2CA; }
-.master-summary-item:nth-child(3) { background: linear-gradient(145deg,#3B5D7D,#263D58); }
-.master-summary-item:nth-child(4) { background: linear-gradient(145deg,#62496B,#3C2A46); }
+.master-summary-item:nth-child(1) { background: linear-gradient(145deg,#1E5443,#11342A); }
+.master-summary-item:nth-child(2) { background: linear-gradient(145deg,#F8FBF9,#EAF1ED); border-color: #C2D2CA; }
+.master-summary-item:nth-child(3) { background: linear-gradient(145deg,#275159,#18363D); }
+.master-summary-item:nth-child(4) { background: linear-gradient(145deg,#4B4036,#2E2721); }
 
 .master-summary-icon {
   width: 42px;
@@ -592,9 +592,11 @@
   box-shadow: var(--s5-shadow-resting, 0 1px 3px rgba(11, 41, 35, 0.04));
   transition: box-shadow 0.16s ease, border-color 0.16s ease;
 }
-.validation-summary-grid > div:hover {
-  border-color: #B7C9C0;
-  box-shadow: var(--s5-shadow-card, 0 4px 12px rgba(11, 41, 35, 0.06));
+@media (hover: hover) and (pointer: fine) {
+  .validation-summary-grid > div:hover {
+    border-color: #B7C9C0;
+    box-shadow: var(--s5-shadow-card, 0 4px 12px rgba(11, 41, 35, 0.06));
+  }
 }
 .validation-summary-grid span {
   color: #526861;
@@ -682,22 +684,47 @@
   overflow: hidden;
 }
 .s5-req-stepper button {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   background: #F6F9F7;
   border: none;
   color: #16483F;
   cursor: pointer;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.s5-req-stepper button:hover:not(:disabled) {
-  background: #E2EEE7;
+.s5-req-stepper button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+@media (hover: hover) and (pointer: fine) {
+  .s5-req-stepper button:hover:not(:disabled) {
+    background: #E2EEE7;
+  }
 }
 .s5-req-stepper button:disabled {
   opacity: 0.38;
   cursor: not-allowed;
+}
+.s5-req-stepper-input {
+  width: 38px;
+  height: 30px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #0B2923;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.s5-req-stepper-input::-webkit-outer-spin-button,
+.s5-req-stepper-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .s5-req-stepper strong {
   min-width: 34px;
@@ -717,8 +744,10 @@
   overflow: hidden;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
-.s5-validation-issue-card:hover {
-  box-shadow: 0 4px 14px rgba(11, 41, 35, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .s5-validation-issue-card:hover {
+    box-shadow: 0 4px 14px rgba(11, 41, 35, 0.06);
+  }
 }
 .s5-validation-issue-card.is-error {
   border-color: rgba(158, 42, 33, 0.35);
@@ -732,7 +761,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  cursor: pointer;
 }
 .s5-validation-expanded {
   border-top: 1px solid #E8EFEA;
@@ -743,6 +771,14 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 768px) {
+  .s5-req-stepper button,
+  .s5-req-stepper-input {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 1100px) {

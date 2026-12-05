@@ -1013,7 +1013,7 @@ export function WorkloadDashboard({
 
                 <div className="s5-day-insight-box">
                   <div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.02em' }}>
                       Ringkasan Beban Guru Teratas
                     </div>
                     <div className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
@@ -1063,10 +1063,10 @@ export function WorkloadDashboard({
           <div>
             <div className="card-eyebrow">
               {sourceMode === 'REQUIREMENTS'
-                ? 'PLANNING ALLOCATION (REQUIREMENTS)'
+                ? 'Alokasi Perencanaan (Kebutuhan JP)'
                 : sourceMode === 'DRAFT'
-                ? 'WORKING DRAFT PREVIEW'
-                : 'PUBLISHED SCHEDULE VERSION'}
+                ? 'Pratinjau Draf Jadwal Kerja'
+                : 'Versi Jadwal Resmi Terbit'}
             </div>
             <h3>
               {sourceMode === 'REQUIREMENTS'

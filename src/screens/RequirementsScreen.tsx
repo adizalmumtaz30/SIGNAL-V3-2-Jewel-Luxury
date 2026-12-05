@@ -38,6 +38,67 @@ function setPageResetIfNeeded(setter: (page: number) => void) {
   setter(1);
 }
 
+function NumericJpInput({
+  value,
+  ariaLabel,
+  onCommit,
+}: {
+  value: number;
+  ariaLabel: string;
+  onCommit: (nextJP: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const commitDraft = (raw: string) => {
+    const parsed = Number.parseInt(raw.trim(), 10);
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.max(1, Math.min(50, parsed));
+      setDraft(String(clamped));
+      if (clamped !== value) {
+        onCommit(clamped);
+      }
+      return;
+    }
+    setDraft(String(value));
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      className="s5-req-stepper-input"
+      aria-label={ariaLabel}
+      value={draft}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => {
+        const cleaned = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
+        setDraft(cleaned);
+        if (cleaned.length > 0) {
+          const parsed = Number.parseInt(cleaned, 10);
+          if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 50) {
+            onCommit(parsed);
+          }
+        }
+      }}
+      onBlur={() => commitDraft(draft)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commitDraft(draft);
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          setDraft(String(value));
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 export function RequirementsScreen({
   state,
   masterIssues,
@@ -705,19 +766,10 @@ export function RequirementsScreen({
                             >
                               <Minus size={12} />
                             </button>
-                            <input
-                              type="number"
-                              min={1}
-                              max={50}
-                              className="s5-req-stepper-input"
-                              aria-label={`Jumlah JP ${sub?.name} kelas ${cls?.name}`}
+                            <NumericJpInput
                               value={r.requiredJP}
-                              onChange={(e) => {
-                                const val = Number(e.target.value);
-                                if (Number.isFinite(val) && val >= 1 && val <= 50) {
-                                  onUpdateRequirementJP(r.id, Math.round(val));
-                                }
-                              }}
+                              ariaLabel={`Jumlah JP ${sub?.name} kelas ${cls?.name}`}
+                              onCommit={(nextJP) => onUpdateRequirementJP(r.id, nextJP)}
                             />
                             <button
                               type="button"

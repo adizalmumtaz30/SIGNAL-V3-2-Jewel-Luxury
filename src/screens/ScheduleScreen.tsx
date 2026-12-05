@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   BookOpen,
   Check,
@@ -87,6 +88,8 @@ interface WeeklyClassMatrixTableProps {
   onDragStartSlot: (clsId: string, day: Day, jpNo: number) => void;
   onDragEndSlot: () => void;
   onOpenCellMenu: (payload: { classId: string; day: Day; jpNo: number; x: number; y: number }) => void;
+  swapSource: { classId: string; day: Day; jpNo: number } | null;
+  onExecuteSwapTarget: (clsId: string, day: Day, jpNo: number) => void;
 }
 
 const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
@@ -119,6 +122,8 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
   onDragStartSlot,
   onDragEndSlot,
   onOpenCellMenu,
+  swapSource,
+  onExecuteSwapTarget,
 }: WeeklyClassMatrixTableProps) {
   const [hoveredCoordinate, setHoveredCoordinate] = useState<{ day: Day; jpNo: number } | null>(null);
 
@@ -262,18 +267,27 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                           <span className="drag-hud-badge">{preview.message}</span>
                         </div>
                       )}
+                      {(() => {
+                        const isSwapReady = Boolean(swapSource && swapSource.classId === clsId);
+                        return (
                       <button
                         type="button"
                         data-slot-key={`${clsId}|${day}|${jpNo}`}
                         className={`master-empty-slot ${assignReady ? 'is-assign-ready' : ''} ${
                           isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
-                        }`}
+                        } ${isSwapReady ? 'is-swap-target-ready' : ''}`}
                         aria-label={
-                          assignReady && selectedUnplaced
+                          isSwapReady
+                            ? `Pindahkan slot dari ${swapSource?.day} JP ${swapSource?.jpNo} ke ${day} JP ${jpNo}`
+                            : assignReady && selectedUnplaced
                             ? `Pasang ${selectedUnplaced.subjectName} pada Kelas ${clsName} ${day} JP ${jpNo}`
                             : `Isi jadwal Kelas ${clsName} ${day} JP ${jpNo}`
                         }
                         onClick={() => {
+                          if (isSwapReady) {
+                            onExecuteSwapTarget(clsId, day, jpNo);
+                            return;
+                          }
                           if (interactiveMode === 'single' && selectedUnplaced && onAssignSlot) {
                             onAssignSlot(
                               clsId,
@@ -288,13 +302,19 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                           onEditSlot(clsId, day, jpNo);
                         }}
                         title={
-                          assignReady && selectedUnplaced
+                          isSwapReady
+                            ? `Klik untuk memindahkan jadwal ke ${day}, JP ${jpNo}`
+                            : assignReady && selectedUnplaced
                             ? `Klik untuk memasang ${selectedUnplaced.subjectName} pada ${day}, JP ${jpNo}`
                             : `Klik untuk mengisi jadwal Kelas ${clsName} pada ${day}, JP ${jpNo}`
                         }
                       >
-                        <span>{assignReady && selectedUnplaced ? '+ Pasang' : '+ Isi'}</span>
+                        <span>
+                          {isSwapReady ? '↳ Pindah Sini' : assignReady && selectedUnplaced ? '+ Pasang' : '+ Isi'}
+                        </span>
                       </button>
+                        );
+                      })()}
                     </td>
                   );
                 }
@@ -349,57 +369,85 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                         <span className="drag-hud-badge">{preview.message}</span>
                       </div>
                     )}
-                    <div
-                      data-slot-key={`${clsId}|${day}|${jpNo}`}
-                      role="button"
-                      tabIndex={0}
-                      draggable={true}
-                      aria-label={`${subject?.name || 'Mapel'}, ${teacher?.name || 'Guru'}, Kelas ${clsName}, ${day} JP ${jpNo}`}
-                      onDragStart={() => onDragStartSlot(clsId, day, jpNo)}
-                      onDragEnd={onDragEndSlot}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onEditSlot(clsId, day, jpNo);
+                    {(() => {
+                      const isSwapSource =
+                        swapSource?.classId === clsId &&
+                        swapSource?.day === day &&
+                        swapSource?.jpNo === jpNo;
+                      const isSwapTargetReady =
+                        Boolean(swapSource && swapSource.classId === clsId && !isSwapSource);
+                      const handlePrimaryActivate = () => {
+                        if (swapSource && swapSource.classId === clsId) {
+                          onExecuteSwapTarget(clsId, day, jpNo);
+                          return;
                         }
-                      }}
-                      className={`master-slot-btn ${isHighlighted ? 'is-highlighted' : ''} ${
-                        isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
-                      }`}
-                      onClick={() => onEditSlot(clsId, day, jpNo)}
-                      style={{
-                        background: cellBg,
-                        borderColor: isHighlighted ? '#bc945e' : cellBorder,
-                        color: cellText,
-                        position: 'relative',
-                      }}
-                      title={`${subject?.name || 'Mapel'} (${teacher?.name || 'Guru'})\nKelas ${clsName} · ${day}, JP ${jpNo} (${timeStr})\nKlik untuk mengedit atau seret untuk memindahkan alokasi`}
-                    >
-                      <button
-                        type="button"
-                        className="quick-cell-trigger"
-                        title="Menu Cepat Slot"
-                        aria-label={`Menu cepat slot ${day} JP ${jpNo}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          onOpenCellMenu({
-                            classId: clsId,
-                            day,
-                            jpNo,
-                            x: Math.min(window.innerWidth - 220, rect.left),
-                            y: Math.min(window.innerHeight - 200, rect.bottom + 4),
-                          });
-                        }}
-                      >
-                        <MoreHorizontal size={11} aria-hidden="true" />
-                      </button>
-                      <div className="master-slot-subject">{subjLabel}</div>
-                      <div className="master-slot-teacher">
-                        {teacher?.code && <span className="teacher-code-badge s5-tnum">{teacher.code}</span>}
-                        <span className="teacher-name-text">{teacherLabel}</span>
-                      </div>
-                    </div>
+                        onEditSlot(clsId, day, jpNo);
+                      };
+                      return (
+                        <div className="master-slot-wrap">
+                          <div
+                            data-slot-key={`${clsId}|${day}|${jpNo}`}
+                            role="button"
+                            tabIndex={0}
+                            draggable={true}
+                            aria-label={
+                              isSwapTargetReady
+                                ? `Tukar posisi dengan ${subject?.name || 'Mapel'} pada ${day} JP ${jpNo}`
+                                : `${subject?.name || 'Mapel'}, ${teacher?.name || 'Guru'}, Kelas ${clsName}, ${day} JP ${jpNo}`
+                            }
+                            onDragStart={() => onDragStartSlot(clsId, day, jpNo)}
+                            onDragEnd={onDragEndSlot}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handlePrimaryActivate();
+                              }
+                            }}
+                            className={`master-slot-btn ${isHighlighted ? 'is-highlighted' : ''} ${
+                              isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
+                            } ${isSwapSource ? 'is-swap-source' : ''} ${
+                              isSwapTargetReady ? 'is-swap-target-ready' : ''
+                            }`}
+                            onClick={handlePrimaryActivate}
+                            style={{
+                              background: cellBg,
+                              borderColor: isHighlighted ? '#bc945e' : cellBorder,
+                              color: cellText,
+                            }}
+                            title={
+                              isSwapTargetReady
+                                ? `Klik untuk menukar dengan ${subject?.name || 'Mapel'} (${day}, JP ${jpNo})`
+                                : `${subject?.name || 'Mapel'} (${teacher?.name || 'Guru'})\nKelas ${clsName} · ${day}, JP ${jpNo} (${timeStr})\nKlik untuk mengedit atau seret untuk memindahkan alokasi`
+                            }
+                          >
+                            <div className="master-slot-subject">{subjLabel}</div>
+                            <div className="master-slot-teacher">
+                              {teacher?.code && <span className="teacher-code-badge s5-tnum">{teacher.code}</span>}
+                              <span className="teacher-name-text">{teacherLabel}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="quick-cell-trigger"
+                            title="Menu Cepat Slot"
+                            aria-label={`Menu cepat slot ${day} JP ${jpNo}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              onOpenCellMenu({
+                                classId: clsId,
+                                day,
+                                jpNo,
+                                x: Math.min(window.innerWidth - 220, rect.left),
+                                y: Math.min(window.innerHeight - 240, rect.bottom + 4),
+                              });
+                            }}
+                          >
+                            <MoreHorizontal size={11} aria-hidden="true" />
+                          </button>
+                        </div>
+                      );
+                    })()}
                   </td>
                 );
               })}
@@ -464,6 +512,7 @@ export function ScheduleScreen({
   } | null>(null);
   const [dragOverTarget, setDragOverTarget] = useState<{ classId?: string; day: Day; jpNo: number } | null>(null);
   const [cellMenu, setCellMenu] = useState<{ classId: string; day: Day; jpNo: number; x: number; y: number } | null>(null);
+  const [swapSource, setSwapSource] = useState<{ classId: string; day: Day; jpNo: number } | null>(null);
 
   const [viewMode, setViewMode] = useState<'all' | 'single'>('all');
 
@@ -563,6 +612,15 @@ export function ScheduleScreen({
       window.removeEventListener('keydown', handleKey);
     };
   }, [cellMenu]);
+
+  useEffect(() => {
+    if (!swapSource) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwapSource(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [swapSource]);
 
   const scheduleEntries = useMemo(() => state.draft ?? state.activeSchedule ?? [], [state.draft, state.activeSchedule]);
 
@@ -724,6 +782,19 @@ export function ScheduleScreen({
       setDraggedUnplaced(null);
     }
   }, [draggedSlot, draggedUnplaced, onDropSlot, onAssignSlot]);
+
+  const handleExecuteSwapTarget = useCallback(
+    (targetClassId: string, day: Day, jpNo: number) => {
+      if (!swapSource || swapSource.classId !== targetClassId) return;
+      if (swapSource.day === day && swapSource.jpNo === jpNo) {
+        setSwapSource(null);
+        return;
+      }
+      onDropSlot(swapSource, { day, jpNo });
+      setSwapSource(null);
+    },
+    [swapSource, onDropSlot],
+  );
 
   const unplacedList = useMemo(() => {
     if (!selectedClass) return [];
@@ -1170,12 +1241,40 @@ export function ScheduleScreen({
               onDragStartSlot={handleDragStartSlot}
               onDragEndSlot={handleDragEndSlot}
               onOpenCellMenu={setCellMenu}
+              swapSource={swapSource}
+              onExecuteSwapTarget={handleExecuteSwapTarget}
             />
           );
+
+          const swapBanner = swapSource ? (() => {
+            const swapClass = classMap.get(swapSource.classId);
+            const swapEntry = entryByKey.get(`${swapSource.classId}|${swapSource.day}|${swapSource.jpNo}`);
+            const swapSub = swapEntry ? subjectMap.get(swapEntry.subjectId) : undefined;
+            return (
+              <div className="s5-swap-banner" role="status">
+                <div className="s5-swap-banner-copy">
+                  <ArrowLeftRight size={15} aria-hidden="true" />
+                  <span className="s5-tnum">
+                    <strong>Mode Pindah / Tukar Slot:</strong> Memindahkan{' '}
+                    <strong>{swapSub?.name || 'Jadwal'}</strong> (Kelas {swapClass?.name ?? swapSource.classId},{' '}
+                    {swapSource.day} JP {swapSource.jpNo}). Klik sel KBM lain di kelas yang sama untuk menukar atau memindah.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="button button-sm button-secondary"
+                  onClick={() => setSwapSource(null)}
+                >
+                  Batal (Esc)
+                </button>
+              </div>
+            );
+          })() : null;
 
           if (viewMode === 'all') {
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {swapBanner}
                 <div className="master-matrix-workspace">
                   {visibleRombelRows.length === 0 ? (
                     <div
@@ -1209,7 +1308,7 @@ export function ScheduleScreen({
                       <div key={row.rowId} className="master-matrix-row-container">
                         <div className="master-matrix-row-header">
                           <div className="row-title-area">
-                            <span className="row-badge">PARALEL</span>
+                            <span className="row-badge">Paralel</span>
                             <h3 className="row-title">{row.label}</h3>
                             <span className="row-count s5-tnum">
                               ({row.classes.length} Kelas Berdampingan:{' '}
@@ -1308,6 +1407,7 @@ export function ScheduleScreen({
 
           return (
             <div className="schedule-single-stack">
+              {swapBanner}
               <div className="schedule-summary-row">
                 <div className="schedule-selected-class">
                   <div className="class-monogram" aria-hidden="true">{selectedClsObj?.name.slice(0, 2)}</div>
@@ -1485,6 +1585,17 @@ export function ScheduleScreen({
             }}
           >
             <Pencil size={13} aria-hidden="true" /> Edit Detail Lengkap
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="quick-menu-item"
+            onClick={() => {
+              setSwapSource({ classId: cellMenu.classId, day: cellMenu.day, jpNo: cellMenu.jpNo });
+              setCellMenu(null);
+            }}
+          >
+            <ArrowLeftRight size={13} aria-hidden="true" /> Pindah / Tukar Slot
           </button>
           <button
             type="button"

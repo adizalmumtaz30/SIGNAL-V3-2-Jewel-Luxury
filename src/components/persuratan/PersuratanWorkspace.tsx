@@ -126,6 +126,8 @@ export function PersuratanWorkspace({
   const [pendingTransition, setPendingTransition] = useState<PendingTransition | null>(null);
   const stayOnScreenBtnRef = useRef<HTMLButtonElement | null>(null);
   const handledLaunchNonceRef = useRef<number | null>(launchRequest?.nonce ?? null);
+  const lastSavedDraftRef = useRef<DocumentIntakeDraft | null>(null);
+  const justSavedDraftIdRef = useRef<string | null>(null);
 
   // Lift S01 filter/sort/pagination state so switching S01 <-> S02 <-> S03 <-> S04 keeps user context
   const [s01Filters, setS01Filters] = useState<CorrespondenceFilterState>(
@@ -145,6 +147,9 @@ export function PersuratanWorkspace({
   const isDirty = dirtySource !== null;
 
   const setDirtyFlag = (dirty: boolean, source: 'intake' | 'studio') => {
+    if (dirty && source === 'intake') {
+      justSavedDraftIdRef.current = null;
+    }
     const nextSource: PersuratanDirtySource = dirty ? source : null;
     setDirtySource(nextSource);
     onDirtyChange?.(dirty, nextSource);
@@ -152,7 +157,10 @@ export function PersuratanWorkspace({
 
   const activeDraft: DocumentIntakeDraft | null = useMemo(() => {
     if (!editingDraftId) return null;
-    return (state.intakeDrafts ?? []).find((d) => d.id === editingDraftId) ?? null;
+    return (
+      (state.intakeDrafts ?? []).find((d) => d.id === editingDraftId) ??
+      (lastSavedDraftRef.current?.id === editingDraftId ? lastSavedDraftRef.current : null)
+    );
   }, [editingDraftId, state.intakeDrafts]);
 
   const activeIntakeTemplate: DocumentTemplate | null = useMemo(() => {
@@ -267,17 +275,25 @@ export function PersuratanWorkspace({
   };
 
   const handleOpenStudio = (draftId: string) => {
-    const found = (state.intakeDrafts ?? []).find((d) => d.id === draftId);
+    const found =
+      (state.intakeDrafts ?? []).find((d) => d.id === draftId) ??
+      (lastSavedDraftRef.current?.id === draftId ? lastSavedDraftRef.current : null);
     if (!found) {
       onNotify?.('Draft surat belum ditemukan untuk dibuka di Editor Naskah.', 'warning');
       return;
     }
-    requestTransition({
+    const transition: PendingTransition = {
       targetView: 'studio',
       targetTemplateId: found.templateId,
       targetDraftId: found.id,
       bumpStudioSession: true,
-    });
+    };
+    if (justSavedDraftIdRef.current === found.id) {
+      justSavedDraftIdRef.current = null;
+      executeTransition(transition);
+      return;
+    }
+    requestTransition(transition);
   };
 
   const handleOpenPreview = (target: {
@@ -320,6 +336,8 @@ export function PersuratanWorkspace({
     nextState: AppState,
     savedDraft: DocumentIntakeDraft
   ) => {
+    lastSavedDraftRef.current = savedDraft;
+    justSavedDraftIdRef.current = savedDraft.id;
     setEditingDraftId(savedDraft.id);
     setActiveTemplateId(savedDraft.templateId);
     setDirtyFlag(false, 'intake');

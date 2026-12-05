@@ -3647,4 +3647,23 @@
     gap: 6px;
     flex-wrap: wrap;
   }
+
+  @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+    .s5-switcher-arrow,
+    .s5-nudge-arrows button,
+    .s5-canva-icon-btn,
+    .s5-stage-flip-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .s5-canva-bar {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .s5-studio-tabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
 }
