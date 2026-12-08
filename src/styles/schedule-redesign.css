@@ -665,6 +665,29 @@
   box-shadow: inset 0 0 0 1px rgba(31, 122, 92, 0.25);
 }
 
+.master-slot-btn.is-swap-target-conflict,
+.master-empty-slot.is-swap-target-conflict {
+  border-style: dashed;
+  border-color: #c2414b;
+  background: #fff5f6;
+  color: #881b25;
+  opacity: 0.72;
+  cursor: not-allowed;
+  box-shadow: inset 0 0 0 1px rgba(194, 65, 75, 0.2);
+}
+
+.master-slot-room-tag {
+  display: inline-block;
+  margin-top: 1px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #16483f;
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .master-slot-subject {
   font-size: 0.75rem;
   font-weight: 700;
@@ -2938,6 +2961,52 @@ table.schedule-table tbody td,
   }
 }
 
+.teacher-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.teacher-matrix-slot-cell {
+  width: 100%;
+  min-height: 40px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid #d4e0d8;
+  background: #f6f9f7;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.teacher-matrix-slot-cell:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .teacher-matrix-slot-cell:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(18, 50, 42, 0.08);
+  }
+}
+
+.teacher-matrix-slot-cell.is-clash {
+  border-color: #c2414b;
+  background: #fff1f2;
+  color: #881b25;
+}
+
+@media (max-width: 640px) {
+  .teacher-matrix-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .select-with-icon select,
   .interactive-status-badge,
@@ -2948,6 +3017,7 @@ table.schedule-table tbody td,
   .matrix-zoom-btn,
   .editor-shortcut-btn,
   .master-slot-btn,
+  .teacher-matrix-slot-cell,
   .master-empty-slot,
   .master-empty-slot span,
   .schedule-cell,

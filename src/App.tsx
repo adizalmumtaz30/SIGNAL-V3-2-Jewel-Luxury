@@ -43,6 +43,12 @@ import {
   validateSchedule,
 } from './domain/validator';
 import {
+  buildScheduleLookupIndex,
+  evaluateSinglePlacementO1,
+  getValidSwapTargets,
+} from './domain/swapValidator';
+import { exportScheduleXLSX } from './utils/scheduleXlsxExport';
+import {
   buildBackupEnvelope,
   migrateAppStateSchema,
   parseBackupFileDetailed,
@@ -673,73 +679,52 @@ export default function App() {
     setScreen('schedule');
   };
 
-  // Drag and Drop Placement with Deterministic Collision Guard (Defense-in-depth)
+  // Drag and Drop / Click-to-Swap Placement with Deterministic O(1) Anti-Clash Guard
   const handleDropSlot = (source: { classId: string; day: Day; jpNo: number }, target: { day: Day; jpNo: number }) => {
     if (!workspace) return;
     if (source.day === target.day && source.jpNo === target.jpNo) return;
 
-    // 1. Resolve target slot: MUST be an active TEACHING slot for target day and jpNo
-    const validTargetSlot = workspace.slots.find(
-      (s) => s.day === target.day && s.kind === 'TEACHING' && s.active && s.jpNo === target.jpNo,
-    );
-    if (!validTargetSlot) {
-      const nonKbmSlot = workspace.slots.find((s) => s.day === target.day && s.kind === 'BREAK');
+    const currentList = workspace.draft ?? workspace.activeSchedule ?? [];
+    const lookupIndex = buildScheduleLookupIndex(workspace, currentList);
+    const sourceEntry = lookupIndex.entryByClassDayJp.get(`${source.classId}|${source.day}|${source.jpNo}`);
+    if (!sourceEntry) return;
+
+    const targets = getValidSwapTargets(workspace, currentList, source, lookupIndex);
+    const evaluation = targets.get(`${source.classId}|${target.day}|${target.jpNo}`);
+
+    if (!evaluation || !evaluation.valid) {
+      const fallbackBlocked = !lookupIndex.activeTeachingSlotKeys.has(`${target.day}|${target.jpNo}`);
       notify(
-        `Tidak dapat dipindahkan: Target bukan slot KBM aktif${nonKbmSlot ? ` (terdapat kegiatan ${nonKbmSlot.label || nonKbmSlot.activityType})` : ''}.`,
+        evaluation?.reason ??
+          (fallbackBlocked
+            ? `Tidak dapat dipindahkan: Target ${target.day} JP ${target.jpNo} bukan slot KBM aktif.`
+            : 'Perpindahan tidak memenuhi aturan wajib jadwal.'),
         'error',
       );
       return;
     }
 
-    const currentList = workspace.draft ?? workspace.activeSchedule ?? [];
-    const sourceEntry = currentList.find((e) => e.classId === source.classId && e.day === source.day && e.jpNo === source.jpNo);
-    if (!sourceEntry) return;
-
-    // 2. Check if moving sourceEntry's teacher to target slot conflicts with another class
-    const teacherClash = currentList.find(
-      (e) => e.day === target.day && e.jpNo === target.jpNo && e.teacherId === sourceEntry.teacherId && e.classId !== source.classId,
-    );
-    if (teacherClash) {
-      const clashClass = getClass(workspace, teacherClash.classId)?.name || teacherClash.classId;
-      const teacherName = getTeacher(workspace, sourceEntry.teacherId)?.name || 'Guru';
-      notify(`Bentrok jadwal: ${teacherName} sedang mengajar di Kelas ${clashClass} pada ${target.day} JP ${target.jpNo}.`, 'error');
-      return;
-    }
-
-    // 3. Check if target slot has an existing entry in the SAME class (SWAP)
-    const targetEntry = currentList.find(
-      (e) => e.classId === source.classId && e.day === target.day && e.jpNo === target.jpNo,
-    );
+    const targetEntry = lookupIndex.entryByClassDayJp.get(`${source.classId}|${target.day}|${target.jpNo}`);
 
     if (targetEntry) {
-      // Reverse clash check for swapped teacher
-      const reverseClash = currentList.find(
-        (e) => e.day === source.day && e.jpNo === source.jpNo && e.teacherId === targetEntry.teacherId && e.classId !== source.classId,
-      );
-      if (reverseClash) {
-        const reverseClass = getClass(workspace, reverseClash.classId)?.name || reverseClash.classId;
-        const targetTeacherName = getTeacher(workspace, targetEntry.teacherId)?.name || 'Guru';
-        notify(`Tidak dapat menukar: ${targetTeacherName} bentrok di Kelas ${reverseClass} pada ${source.day} JP ${source.jpNo}.`, 'error');
-        return;
-      }
-
-      // Save for Undo
-      setLastMoveHistory({ entries: [...currentList], description: `Menukar pelajaran JP ${source.jpNo} dan JP ${target.jpNo}` });
-
-      // Apply swap
+      setLastMoveHistory({
+        entries: [...currentList],
+        description: `Menukar pelajaran ${source.day} JP ${source.jpNo} dan ${target.day} JP ${target.jpNo}`,
+      });
       const updated = currentList.map((e) => {
         if (e.id === sourceEntry.id) return { ...e, day: target.day, jpNo: target.jpNo };
         if (e.id === targetEntry.id) return { ...e, day: source.day, jpNo: source.jpNo };
         return e;
       });
-
       updateWorkspace((current) => ({ ...current, draft: updated }), true);
       notify(`Pelajaran ditukar ke ${target.day} JP ${target.jpNo}. Tersimpan.`, 'success');
       return;
     }
 
-    // Move to empty target slot
-    setLastMoveHistory({ entries: [...currentList], description: `Memindahkan pelajaran ke ${target.day} JP ${target.jpNo}` });
+    setLastMoveHistory({
+      entries: [...currentList],
+      description: `Memindahkan pelajaran ke ${target.day} JP ${target.jpNo}`,
+    });
     const updated = currentList.map((e) => (e.id === sourceEntry.id ? { ...e, day: target.day, jpNo: target.jpNo } : e));
     updateWorkspace((current) => ({ ...current, draft: updated }), true);
     notify(`Pelajaran dipindahkan ke ${target.day} JP ${target.jpNo}. Tersimpan.`, 'success');
@@ -789,13 +774,15 @@ export default function App() {
       return;
     }
     const currentList = workspace.draft ?? workspace.activeSchedule ?? [];
-    const teacherClash = currentList.find(
-      (e) => e.day === day && e.jpNo === jpNo && e.teacherId === teacherId && e.classId !== classId,
+    const lookupIndex = buildScheduleLookupIndex(workspace, currentList);
+    const placementEval = evaluateSinglePlacementO1(
+      lookupIndex,
+      { classId, subjectId, teacherId },
+      day,
+      jpNo,
     );
-    if (teacherClash) {
-      const clashClass = getClass(workspace, teacherClash.classId)?.name || teacherClash.classId;
-      const tchName = getTeacher(workspace, teacherId)?.name || 'Guru';
-      notify(`Bentrok jadwal: ${tchName} sedang mengajar di Kelas ${clashClass} pada ${day} JP ${jpNo}.`, 'error');
+    if (!placementEval.valid) {
+      notify(placementEval.reason, 'error');
       return;
     }
 
@@ -1331,6 +1318,19 @@ export default function App() {
     }
   };
 
+  const exportScheduleXLSXHandler = () => {
+    if (!workspace) return;
+    exportScheduleXLSX(workspace, currentEntries);
+    if (report && report.hardErrorCount > 0) {
+      notify(
+        `Excel (.xlsx) jadwal berhasil diunduh (catatan: masih terdapat ${report.hardErrorCount} bentrok aturan wajib).`,
+        'warning',
+      );
+    } else {
+      notify('Workbook Excel (.xlsx) jadwal & rekap JTM berhasil diunduh.', 'success');
+    }
+  };
+
   const exportScheduleCSV = () => {
     if (!workspace) return;
     const rows = [['Kelas', 'Hari', 'JP KBM', 'Jam Mulai', 'Jam Selesai', 'Mata Pelajaran', 'Guru']];
@@ -1587,6 +1587,7 @@ export default function App() {
                 isGenerating={isGenerating}
                 onPublish={publishDraft}
                 onExportCSV={exportScheduleCSV}
+                onExportXLSX={exportScheduleXLSXHandler}
                 onOpenPdfModal={() => setPdfExportOpen(true)}
                 onOpenValidationModal={() => setQuickValidationOpen(true)}
                 onLaunchTeachingSk={handleLaunchTeachingSk}

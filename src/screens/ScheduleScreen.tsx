@@ -25,13 +25,21 @@ import {
   SlidersHorizontal,
   Trash2,
   Undo2,
+  Users,
   WandSparkles,
 } from 'lucide-react';
 import type { AppState, Day, ScheduleEntry, SchoolClass, Subject, Teacher, TimeSlot } from '../domain/types';
-import { getTimelineRows, isSlotBlocked, type TimelineRow } from '../domain/time';
+import { getTimelineRows, isSlotBlocked, jpToAstronomical, type TimelineRow } from '../domain/time';
 import type { validateSchedule } from '../domain/validator';
+import {
+  buildScheduleLookupIndex,
+  evaluateSinglePlacementO1,
+  getValidSwapTargets,
+  type SwapTargetEvaluation,
+} from '../domain/swapValidator';
 import { getOfficialScheduleBasisStatus } from '../domain/persuratan/assignments/teacherIntegration';
 import { compactSubjectName, compactTeacherName, getPrintableCellColor } from '../utils/pdfExport';
+import { exportScheduleXLSX } from '../utils/scheduleXlsxExport';
 import { groupClassesForMasterMatrix } from '../utils/matrixGrouping';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { MotionPopover } from '../components/KpiMotion';
@@ -89,6 +97,7 @@ interface WeeklyClassMatrixTableProps {
   onDragEndSlot: () => void;
   onOpenCellMenu: (payload: { classId: string; day: Day; jpNo: number; x: number; y: number }) => void;
   swapSource: { classId: string; day: Day; jpNo: number } | null;
+  swapTargetMap: Map<string, SwapTargetEvaluation> | null;
   onExecuteSwapTarget: (clsId: string, day: Day, jpNo: number) => void;
 }
 
@@ -123,6 +132,7 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
   onDragEndSlot,
   onOpenCellMenu,
   swapSource,
+  swapTargetMap,
   onExecuteSwapTarget,
 }: WeeklyClassMatrixTableProps) {
   const [hoveredCoordinate, setHoveredCoordinate] = useState<{ day: Day; jpNo: number } | null>(null);
@@ -268,23 +278,31 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                         </div>
                       )}
                       {(() => {
-                        const isSwapReady = Boolean(swapSource && swapSource.classId === clsId);
+                        const slotKey = `${clsId}|${day}|${jpNo}`;
+                        const isSwapActiveClass = Boolean(swapSource && swapSource.classId === clsId);
+                        const swapEval = isSwapActiveClass ? swapTargetMap?.get(slotKey) : undefined;
+                        const isSwapReady = isSwapActiveClass && (swapEval ? swapEval.valid : true);
+                        const isSwapConflict = isSwapActiveClass && swapEval !== undefined && !swapEval.valid && swapEval.mode !== 'self';
                         return (
                       <button
                         type="button"
-                        data-slot-key={`${clsId}|${day}|${jpNo}`}
+                        data-slot-key={slotKey}
                         className={`master-empty-slot ${assignReady ? 'is-assign-ready' : ''} ${
                           isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
-                        } ${isSwapReady ? 'is-swap-target-ready' : ''}`}
+                        } ${isSwapReady ? 'is-swap-target-ready' : ''} ${
+                          isSwapConflict ? 'is-swap-target-conflict' : ''
+                        }`}
                         aria-label={
-                          isSwapReady
+                          isSwapConflict && swapEval
+                            ? `Tidak dapat dipindah ke ${day} JP ${jpNo}: ${swapEval.reason}`
+                            : isSwapReady
                             ? `Pindahkan slot dari ${swapSource?.day} JP ${swapSource?.jpNo} ke ${day} JP ${jpNo}`
                             : assignReady && selectedUnplaced
                             ? `Pasang ${selectedUnplaced.subjectName} pada Kelas ${clsName} ${day} JP ${jpNo}`
                             : `Isi jadwal Kelas ${clsName} ${day} JP ${jpNo}`
                         }
                         onClick={() => {
-                          if (isSwapReady) {
+                          if (isSwapActiveClass) {
                             onExecuteSwapTarget(clsId, day, jpNo);
                             return;
                           }
@@ -302,15 +320,17 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                           onEditSlot(clsId, day, jpNo);
                         }}
                         title={
-                          isSwapReady
-                            ? `Klik untuk memindahkan jadwal ke ${day}, JP ${jpNo}`
+                          isSwapConflict && swapEval
+                            ? swapEval.reason
+                            : isSwapReady
+                            ? swapEval?.reason || `Klik untuk memindahkan jadwal ke ${day}, JP ${jpNo}`
                             : assignReady && selectedUnplaced
                             ? `Klik untuk memasang ${selectedUnplaced.subjectName} pada ${day}, JP ${jpNo}`
                             : `Klik untuk mengisi jadwal Kelas ${clsName} pada ${day}, JP ${jpNo}`
                         }
                       >
                         <span>
-                          {isSwapReady ? '↳ Pindah Sini' : assignReady && selectedUnplaced ? '+ Pasang' : '+ Isi'}
+                          {isSwapConflict ? '✕ Bentrok' : isSwapReady ? '↳ Pindah Sini' : assignReady && selectedUnplaced ? '+ Pasang' : '+ Isi'}
                         </span>
                       </button>
                         );
@@ -370,12 +390,15 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                       </div>
                     )}
                     {(() => {
+                      const slotKey = `${clsId}|${day}|${jpNo}`;
                       const isSwapSource =
                         swapSource?.classId === clsId &&
                         swapSource?.day === day &&
                         swapSource?.jpNo === jpNo;
-                      const isSwapTargetReady =
-                        Boolean(swapSource && swapSource.classId === clsId && !isSwapSource);
+                      const isSwapActiveClass = Boolean(swapSource && swapSource.classId === clsId && !isSwapSource);
+                      const swapEval = isSwapActiveClass ? swapTargetMap?.get(slotKey) : undefined;
+                      const isSwapTargetReady = isSwapActiveClass && (swapEval ? swapEval.valid : true);
+                      const isSwapTargetConflict = isSwapActiveClass && swapEval !== undefined && !swapEval.valid && swapEval.mode !== 'self';
                       const handlePrimaryActivate = () => {
                         if (swapSource && swapSource.classId === clsId) {
                           onExecuteSwapTarget(clsId, day, jpNo);
@@ -386,12 +409,14 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                       return (
                         <div className="master-slot-wrap">
                           <div
-                            data-slot-key={`${clsId}|${day}|${jpNo}`}
+                            data-slot-key={slotKey}
                             role="button"
                             tabIndex={0}
                             draggable={true}
                             aria-label={
-                              isSwapTargetReady
+                              isSwapTargetConflict && swapEval
+                                ? `Tidak dapat menukar dengan ${subject?.name || 'Mapel'} pada ${day} JP ${jpNo}: ${swapEval.reason}`
+                                : isSwapTargetReady
                                 ? `Tukar posisi dengan ${subject?.name || 'Mapel'} pada ${day} JP ${jpNo}`
                                 : `${subject?.name || 'Mapel'}, ${teacher?.name || 'Guru'}, Kelas ${clsName}, ${day} JP ${jpNo}`
                             }
@@ -407,17 +432,19 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                               isTargetHighlighted ? 'schedule-cell-target-highlight' : ''
                             } ${isSwapSource ? 'is-swap-source' : ''} ${
                               isSwapTargetReady ? 'is-swap-target-ready' : ''
-                            }`}
+                            } ${isSwapTargetConflict ? 'is-swap-target-conflict' : ''}`}
                             onClick={handlePrimaryActivate}
                             style={{
-                              background: cellBg,
-                              borderColor: isHighlighted ? '#bc945e' : cellBorder,
-                              color: cellText,
+                              background: isSwapTargetConflict ? undefined : cellBg,
+                              borderColor: isSwapTargetConflict ? undefined : (isHighlighted ? '#bc945e' : cellBorder),
+                              color: isSwapTargetConflict ? undefined : cellText,
                             }}
                             title={
-                              isSwapTargetReady
-                                ? `Klik untuk menukar dengan ${subject?.name || 'Mapel'} (${day}, JP ${jpNo})`
-                                : `${subject?.name || 'Mapel'} (${teacher?.name || 'Guru'})\nKelas ${clsName} · ${day}, JP ${jpNo} (${timeStr})\nKlik untuk mengedit atau seret untuk memindahkan alokasi`
+                              isSwapTargetConflict && swapEval
+                                ? swapEval.reason
+                                : isSwapTargetReady
+                                ? swapEval?.reason || `Klik untuk menukar dengan ${subject?.name || 'Mapel'} (${day}, JP ${jpNo})`
+                                : `${subject?.name || 'Mapel'} (${teacher?.name || 'Guru'})${subject?.specialRoom ? `\nRuang Khusus: ${subject.specialRoom}` : ''}\nKelas ${clsName} · ${day}, JP ${jpNo} (${timeStr})\nKlik untuk mengedit atau seret untuk memindahkan alokasi`
                             }
                           >
                             <div className="master-slot-subject">{subjLabel}</div>
@@ -425,6 +452,9 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                               {teacher?.code && <span className="teacher-code-badge s5-tnum">{teacher.code}</span>}
                               <span className="teacher-name-text">{teacherLabel}</span>
                             </div>
+                            {subject?.specialRoom && (
+                              <div className="master-slot-room-tag">{subject.specialRoom}</div>
+                            )}
                           </div>
                           <button
                             type="button"
@@ -473,6 +503,7 @@ export function ScheduleScreen({
   isGenerating,
   onPublish,
   onExportCSV,
+  onExportXLSX,
   onOpenPdfModal,
   onOpenValidationModal,
   onLaunchTeachingSk,
@@ -494,6 +525,7 @@ export function ScheduleScreen({
   isGenerating: boolean;
   onPublish: () => void;
   onExportCSV: () => void;
+  onExportXLSX?: () => void;
   onOpenPdfModal: () => void;
   onOpenValidationModal: () => void;
   onLaunchTeachingSk?: (scheduleVersionId?: string | null) => void;
@@ -514,7 +546,8 @@ export function ScheduleScreen({
   const [cellMenu, setCellMenu] = useState<{ classId: string; day: Day; jpNo: number; x: number; y: number } | null>(null);
   const [swapSource, setSwapSource] = useState<{ classId: string; day: Day; jpNo: number } | null>(null);
 
-  const [viewMode, setViewMode] = useState<'all' | 'single'>('all');
+  const [viewMode, setViewMode] = useState<'all' | 'single' | 'teacher'>('all');
+  const [selectedTeacherFilter, setSelectedTeacherFilter] = useState<string>('all');
 
   useEffect(() => {
     if (!highlightedSlot) return;
@@ -680,6 +713,21 @@ export function ScheduleScreen({
     };
   }, [state.classes, state.subjects, state.teachers, state.requirements, state.slots, scheduleEntries]);
 
+  const scheduleLookupIndex = useMemo(
+    () => buildScheduleLookupIndex(state, scheduleEntries),
+    [state, scheduleEntries],
+  );
+
+  const swapTargetMap = useMemo(
+    () => (swapSource ? getValidSwapTargets(state, scheduleEntries, swapSource, scheduleLookupIndex) : null),
+    [state, scheduleEntries, swapSource, scheduleLookupIndex],
+  );
+
+  const dragTargetMap = useMemo(
+    () => (draggedSlot ? getValidSwapTargets(state, scheduleEntries, draggedSlot, scheduleLookupIndex) : null),
+    [state, scheduleEntries, draggedSlot, scheduleLookupIndex],
+  );
+
   const getDropPreviewStatus = useCallback((
     targetClassId: string,
     targetDay: Day,
@@ -690,69 +738,41 @@ export function ScheduleScreen({
     }
 
     if (draggedUnplaced) {
-      const clash = scheduleEntries.find(
-        (e) =>
-          e.day === targetDay &&
-          e.jpNo === targetJpNo &&
-          e.teacherId === draggedUnplaced.teacherId &&
-          e.classId !== targetClassId,
+      const evalPlacement = evaluateSinglePlacementO1(
+        scheduleLookupIndex,
+        {
+          classId: targetClassId,
+          subjectId: draggedUnplaced.subjectId,
+          teacherId: draggedUnplaced.teacherId,
+        },
+        targetDay,
+        targetJpNo,
       );
-      if (clash) {
-        const clsName = classMap.get(clash.classId)?.name || clash.classId;
-        const tch = teacherMap.get(draggedUnplaced.teacherId)?.name || 'Guru';
-        return { status: 'conflict', message: `Bentrok: ${tch} di Kelas ${clsName}` };
+      if (!evalPlacement.valid) {
+        return { status: 'conflict', message: evalPlacement.reason };
       }
-      if (entryByKey.has(`${targetClassId}|${targetDay}|${targetJpNo}`)) {
-        return { status: 'swap', message: 'Gantikan slot terisi' };
-      }
-      return { status: 'safe', message: 'Bebas bentrok · Siap ditempatkan' };
+      return {
+        status: evalPlacement.mode === 'swap' ? 'swap' : 'safe',
+        message: evalPlacement.reason,
+      };
     }
 
-    if (!draggedSlot) return { status: 'safe', message: '' };
-
-    if (draggedSlot.classId === targetClassId && draggedSlot.day === targetDay && draggedSlot.jpNo === targetJpNo) {
+    if (!draggedSlot || !dragTargetMap) return { status: 'safe', message: '' };
+    const evalSwap = dragTargetMap.get(`${targetClassId}|${targetDay}|${targetJpNo}`);
+    if (!evalSwap) {
+      return { status: 'blocked', message: 'Di luar kelas sumber' };
+    }
+    if (evalSwap.mode === 'self') {
       return { status: 'blocked', message: 'Posisi saat ini' };
     }
-
-    const sourceEntry = entryByKey.get(`${draggedSlot.classId}|${draggedSlot.day}|${draggedSlot.jpNo}`);
-    if (!sourceEntry) return { status: 'blocked', message: 'Slot sumber kosong' };
-
-    const teacherClash = scheduleEntries.find(
-      (e) =>
-        e.day === targetDay &&
-        e.jpNo === targetJpNo &&
-        e.teacherId === sourceEntry.teacherId &&
-        e.classId !== targetClassId,
-    );
-    if (teacherClash) {
-      const clashClass = classMap.get(teacherClash.classId)?.name || teacherClash.classId;
-      const tch = teacherMap.get(sourceEntry.teacherId)?.name || 'Guru';
-      return { status: 'conflict', message: `Bentrok: ${tch} di Kelas ${clashClass}` };
+    if (!evalSwap.valid) {
+      return { status: 'conflict', message: evalSwap.reason };
     }
-
-    const targetEntry = entryByKey.get(`${targetClassId}|${targetDay}|${targetJpNo}`);
-    if (targetEntry) {
-      const reverseClash = scheduleEntries.find(
-        (e) =>
-          e.day === draggedSlot.day &&
-          e.jpNo === draggedSlot.jpNo &&
-          e.teacherId === targetEntry.teacherId &&
-          e.classId !== targetClassId,
-      );
-      if (reverseClash) {
-        const revClass = classMap.get(reverseClash.classId)?.name || reverseClash.classId;
-        const targetTch = teacherMap.get(targetEntry.teacherId)?.name || 'Guru';
-        return {
-          status: 'conflict',
-          message: `Bentrok: ${targetTch} di Kelas ${revClass}`,
-        };
-      }
-      const targetSub = subjectMap.get(targetEntry.subjectId)?.code || 'Mapel';
-      return { status: 'swap', message: `Siap ditukar dengan [${targetSub}]` };
-    }
-
-    return { status: 'safe', message: 'Bebas bentrok · Siap dipindahkan' };
-  }, [activeTeachingSlotByKey, scheduleEntries, entryByKey, classMap, teacherMap, subjectMap, draggedSlot, draggedUnplaced]);
+    return {
+      status: evalSwap.mode === 'swap' ? 'swap' : 'safe',
+      message: evalSwap.reason,
+    };
+  }, [activeTeachingSlotByKey, scheduleLookupIndex, draggedSlot, draggedUnplaced, dragTargetMap]);
 
   const handleClearSelectedUnplaced = useCallback(() => setSelectedUnplaced(null), []);
   const handleDragStartSlot = useCallback((clsId: string, day: Day, jpNo: number) => {
@@ -889,9 +909,16 @@ export function ScheduleScreen({
             onClick: onOpenPdfModal,
           },
           {
+            id: 'export-xlsx',
+            label: 'Unduh Excel (.xlsx)',
+            description: 'Matriks Kelas, Matriks Guru & Rekap JTM berformula',
+            icon: <FileSpreadsheet size={15} strokeWidth={1.5} />,
+            onClick: () => (onExportXLSX ? onExportXLSX() : exportScheduleXLSX(state, scheduleEntries)),
+          },
+          {
             id: 'export-csv',
             label: 'Unduh Data CSV',
-            description: 'Format spreadsheet siap olah',
+            description: 'Format spreadsheet datar siap olah',
             icon: <FileSpreadsheet size={15} strokeWidth={1.5} />,
             onClick: onExportCSV,
           },
@@ -941,7 +968,7 @@ export function ScheduleScreen({
           </ViewCounterCapsule>
         }
       >
-        <JewelSegmentedControl<'all' | 'single'>
+        <JewelSegmentedControl<'all' | 'single' | 'teacher'>
           ariaLabel="Mode tampilan jadwal"
           layoutId="scheduleViewPill"
           roleMode="radiogroup"
@@ -963,6 +990,12 @@ export function ScheduleScreen({
               icon: <GraduationCap size={15} />,
               title: 'Tampilan detail per kelas dengan drag-and-drop',
             },
+            {
+              id: 'teacher',
+              label: 'Matriks Per Guru',
+              icon: <Users size={15} />,
+              title: 'Tampilan jadwal mengajar mingguan per guru',
+            },
           ]}
         />
       </JewelSegmentedBar>
@@ -983,6 +1016,26 @@ export function ScheduleScreen({
                   {activeClasses.map((item) => (
                     <option key={item.id} value={item.id}>
                       Kelas {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </div>
+            </div>
+          ) : viewMode === 'teacher' ? (
+            <div className="class-selector-wrap">
+              <div className="select-with-icon">
+                <Users size={16} />
+                <select
+                  id="schedule-teacher-filter"
+                  aria-label="Pilih Guru"
+                  value={selectedTeacherFilter}
+                  onChange={(e) => setSelectedTeacherFilter(e.target.value)}
+                >
+                  <option value="all">Semua Guru ({activeTeachers.length})</option>
+                  {activeTeachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.code} · {t.name}
                     </option>
                   ))}
                 </select>
@@ -1242,6 +1295,7 @@ export function ScheduleScreen({
               onDragEndSlot={handleDragEndSlot}
               onOpenCellMenu={setCellMenu}
               swapSource={swapSource}
+              swapTargetMap={swapTargetMap}
               onExecuteSwapTarget={handleExecuteSwapTarget}
             />
           );
@@ -1384,6 +1438,186 @@ export function ScheduleScreen({
                   <button type="button" className="text-link" onClick={onOpenValidationModal}>
                     Laporan Validasi <ArrowRight size={13} aria-hidden="true" />
                   </button>
+                </div>
+              </div>
+            );
+          }
+
+          if (viewMode === 'teacher') {
+            const visibleTeachers = activeTeachers.filter(
+              (t) => selectedTeacherFilter === 'all' || t.id === selectedTeacherFilter,
+            );
+            const entriesByTeacherDayJp = new Map<string, ScheduleEntry[]>();
+            const countByTeacher = new Map<string, number>();
+            for (const e of scheduleEntries) {
+              const k = `${e.teacherId}|${e.day}|${e.jpNo}`;
+              const list = entriesByTeacherDayJp.get(k) ?? [];
+              list.push(e);
+              entriesByTeacherDayJp.set(k, list);
+              countByTeacher.set(e.teacherId, (countByTeacher.get(e.teacherId) ?? 0) + 1);
+            }
+
+            return visibleTeachers.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="Belum ada guru aktif"
+                description="Tambahkan data guru aktif pada Data Master untuk melihat matriks mengajar per guru."
+                action={<Button onClick={() => onNavigate('master')}>Buka Data Master</Button>}
+              />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="teacher-matrix-grid">
+                  {visibleTeachers.map((teacher) => {
+                    const jpTotal = countByTeacher.get(teacher.id) ?? 0;
+                    const maxJP = teacher.maxWeeklyJP > 0 ? teacher.maxWeeklyJP : (state.settings.maxWeeklyJP ?? 24);
+                    const astro = jpToAstronomical(jpTotal, periodMinutes);
+                    return (
+                      <ScheduleClassViewport
+                        key={teacher.id}
+                        classNameValue={`${teacher.code} · ${teacher.name}`}
+                        levelLabel={`${astro.hours} Jam Efektif`}
+                        filledCount={jpTotal}
+                        requiredCount={maxJP}
+                        variant="matrix"
+                      >
+                        <table className="master-class-weekly-table">
+                          <thead>
+                            <tr>
+                              <th scope="col" className="col-time-th">JP / WAKTU</th>
+                              {activeDays.map((day) => (
+                                <th key={day} scope="col">{day}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {timelineRows.map((tRow) => {
+                              const timeStr = `${tRow.start}-${tRow.end}`;
+                              if (!tRow.isKbm) {
+                                return (
+                                  <tr key={`t-agenda-${teacher.id}-${tRow.order}`}>
+                                    <th scope="row" className="jp-row-header non-kbm">
+                                      <strong>{tRow.defaultLabel}</strong>
+                                      <small className="s5-tnum">{timeStr}</small>
+                                    </th>
+                                    {activeDays.map((day) => {
+                                      const slotDef = agendaSlotByKey.get(`${day}|${tRow.order}`);
+                                      const label = slotDef?.activityName || slotDef?.label || tRow.defaultLabel;
+                                      return (
+                                        <td key={day}>
+                                          <div className="master-non-kbm-slot istirahat">{label}</div>
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              }
+                              const jpNo = tRow.jpNo!;
+                              return (
+                                <tr key={`t-jp-${teacher.id}-${jpNo}`}>
+                                  <th scope="row" className="jp-row-header">
+                                    <strong className="s5-tnum">JP {String(jpNo).padStart(2, '0')}</strong>
+                                    <small className="s5-tnum">{timeStr}</small>
+                                  </th>
+                                  {activeDays.map((day) => {
+                                    const slotDef = teachingSlotByKey.get(`${day}|${jpNo}`);
+                                    if (isSlotBlocked(slotDef)) {
+                                      return (
+                                        <td key={day}>
+                                          <div className="master-non-kbm-slot out-of-kbm">
+                                            {slotDef?.activityName || 'Non-KBM'}
+                                          </div>
+                                        </td>
+                                      );
+                                    }
+                                    const isUnavailDay =
+                                      teacher.availableDays &&
+                                      teacher.availableDays.length > 0 &&
+                                      !teacher.availableDays.includes(day);
+                                    const isUnavailSlot = teacher.unavailableSlots?.some(
+                                      (u) => u.day === day && u.jpNo === jpNo,
+                                    );
+                                    const matched = entriesByTeacherDayJp.get(`${teacher.id}|${day}|${jpNo}`) ?? [];
+                                    if (matched.length === 0) {
+                                      if (isUnavailDay || isUnavailSlot) {
+                                        return (
+                                          <td key={day}>
+                                            <div
+                                              className="master-non-kbm-slot out-of-kbm"
+                                              title={`${teacher.name} tidak tersedia pada ${day} JP ${jpNo}`}
+                                            >
+                                              Libur
+                                            </div>
+                                          </td>
+                                        );
+                                      }
+                                      return (
+                                        <td key={day}>
+                                          <div className="master-empty-slot" style={{ cursor: 'default', opacity: 0.45 }}>
+                                            <span>—</span>
+                                          </div>
+                                        </td>
+                                      );
+                                    }
+                                    const first = matched[0]!;
+                                    const cls = classMap.get(first.classId);
+                                    const sub = subjectMap.get(first.subjectId);
+                                    const hasClash = matched.length > 1;
+                                    let cellBg = '#f5f9f6';
+                                    let cellBorder = '#d7e2da';
+                                    let cellText = '#173637';
+                                    if (!hasClash && colorizeCells && sub?.color) {
+                                      const { bg, text } = getPrintableCellColor(sub.color);
+                                      cellBg = `rgb(${bg.join(',')})`;
+                                      cellBorder = `rgb(${text.map((v) => Math.min(220, v + 80)).join(',')})`;
+                                      cellText = `rgb(${text.join(',')})`;
+                                    }
+                                    const subText = compactLabels
+                                      ? compactSubjectName(sub?.name || '', sub?.code)
+                                      : sub?.name || 'Mapel';
+                                    const clsLabel = matched
+                                      .map((m) => classMap.get(m.classId)?.name || m.classId)
+                                      .join(' & ');
+                                    return (
+                                      <td key={day}>
+                                        <button
+                                          type="button"
+                                          className={`teacher-matrix-slot-cell ${hasClash ? 'is-clash' : ''}`}
+                                          style={
+                                            hasClash
+                                              ? undefined
+                                              : { background: cellBg, borderColor: cellBorder, color: cellText }
+                                          }
+                                          title={
+                                            hasClash
+                                              ? `Bentrok! ${teacher.name} tercatat di ${clsLabel} pada ${day} JP ${jpNo}`
+                                              : `Kelas ${clsLabel} · ${sub?.name || 'Mapel'}${sub?.specialRoom ? ` [${sub.specialRoom}]` : ''}\nKlik untuk membuka di Editor Per-Kelas`
+                                          }
+                                          onClick={() => {
+                                            if (cls) onSelectClass(cls.id);
+                                            setViewMode('single');
+                                          }}
+                                        >
+                                          <div className="master-slot-subject s5-tnum">
+                                            {hasClash ? `Bentrok: ${clsLabel}` : `Kls ${clsLabel}`}
+                                          </div>
+                                          <div className="master-slot-teacher">
+                                            <span className="teacher-name-text">{subText}</span>
+                                          </div>
+                                          {sub?.specialRoom && (
+                                            <div className="master-slot-room-tag">{sub.specialRoom}</div>
+                                          )}
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </ScheduleClassViewport>
+                    );
+                  })}
                 </div>
               </div>
             );

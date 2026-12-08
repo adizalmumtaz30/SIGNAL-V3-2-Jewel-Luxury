@@ -3778,6 +3778,26 @@
     font-size: 0.8125rem;
   }
 
+  @media (max-width: 640px) {
+    .s5-settings-nav-bar .s5-jewel-seg-scroll {
+      width: 100%;
+      overflow: visible;
+    }
+
+    .s5-settings-nav-bar .jewel-seg-track.sakala-porcelain-tabs {
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .s5-settings-nav-bar .jewel-seg-track.sakala-porcelain-tabs .jewel-seg-chip.sakala-porcelain-tab {
+      min-height: 44px;
+      height: auto;
+      padding: 6px 12px;
+      flex: 1 1 auto;
+    }
+  }
+
   .jewel-seg-track.sakala-porcelain-tabs.is-lg .jewel-seg-chip.sakala-porcelain-tab {
     height: 38px;
     min-height: 38px;

@@ -999,6 +999,9 @@ export function MasterScreen({
                             <strong className="teacher-name-text">{t.name}</strong>
                             <span className="teacher-nip-text s5-tnum">
                               {t.nip ? `NIP. ${t.nip}` : `Kode ${t.code}`}
+                              {(t.unavailableSlots?.length ?? 0) > 0
+                                ? ` · ${t.unavailableSlots!.length} slot berhalangan`
+                                : ''}
                             </span>
                           </div>
                         </div>
@@ -1183,7 +1186,19 @@ export function MasterScreen({
                       <td>
                         <div className="subject-jewel-cell">
                           <span className="subject-jewel-swatch" aria-hidden="true" style={{ background: s.color }} />
-                          <strong className="subject-jewel-name">{s.name}</strong>
+                          <div style={{ minWidth: 0 }}>
+                            <strong className="subject-jewel-name">{s.name}</strong>
+                            {(s.specialRoom || s.preferredBlockJP) && (
+                              <div className="s5-tnum" style={{ fontSize: '12px', color: '#526861', marginTop: '1px' }}>
+                                {[
+                                  s.specialRoom ? s.specialRoom : null,
+                                  s.preferredBlockJP ? `Blok ${s.preferredBlockJP} JP` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td><span className="code-pill s5-tnum">{s.code}</span></td>

@@ -28,6 +28,12 @@ export interface PdfExportStudioShellProps<T extends string> {
   exportDone?: boolean;
   exportDisabled?: boolean;
   exportLabel: string;
+  secondaryAction?: {
+    label: string;
+    icon?: ReactNode;
+    onClick: () => void;
+    title?: string;
+  };
 }
 
 /**
@@ -51,6 +57,7 @@ export function PdfExportStudioShell<T extends string>({
   exportDone = false,
   exportDisabled = false,
   exportLabel,
+  secondaryAction,
 }: PdfExportStudioShellProps<T>) {
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -116,6 +123,17 @@ export function PdfExportStudioShell<T extends string>({
           >
             Batal
           </button>
+          {secondaryAction && (
+            <button
+              type="button"
+              className="button button-secondary s5-pdf-footer-btn"
+              onClick={secondaryAction.onClick}
+              title={secondaryAction.title}
+            >
+              {secondaryAction.icon}
+              <span>{secondaryAction.label}</span>
+            </button>
+          )}
           <button
             type="button"
             className={`button button-primary s5-pdf-footer-btn-primary ${exportDone ? 'is-export-done' : ''}`}

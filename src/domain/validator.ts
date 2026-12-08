@@ -37,11 +37,16 @@ export interface ValidateOptions {
   includeSoftWarnings?: boolean;
 }
 
+export function normalizeSpecialRoom(room?: string): string {
+  return (room ?? '').trim().toLowerCase();
+}
+
 export function validateSchedule(state: AppState, entries: ScheduleEntry[], options: ValidateOptions = {}): ValidationReport {
   const strictCoverage = options.strictCoverage ?? true;
   const includeSoftWarnings = options.includeSoftWarnings ?? true;
   const issues: ValidationIssue[] = [];
   const activeClasses = new Set(state.classes.filter((item) => item.isActive).map((item) => item.id));
+  const classById = new Map(state.classes.map((item) => [item.id, item]));
   const activeTeachers = new Map(state.teachers.filter((item) => item.isActive).map((item) => [item.id, item]));
   const activeSubjects = new Map(state.subjects.filter((item) => item.isActive).map((item) => [item.id, item]));
   const periodsByDay = new Map<Day, Set<number>>();
@@ -49,8 +54,19 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
     periodsByDay.set(day, new Set(teachingPeriodsForDay(state.slots, day)));
   }
 
+  const teacherUnavailableMap = new Map<string, Set<string>>();
+  for (const teacher of activeTeachers.values()) {
+    if (teacher.unavailableSlots && teacher.unavailableSlots.length > 0) {
+      teacherUnavailableMap.set(
+        teacher.id,
+        new Set(teacher.unavailableSlots.map((slot) => `${slot.day}|${slot.jpNo}`)),
+      );
+    }
+  }
+
   const classSlot = new Map<string, ScheduleEntry>();
   const teacherSlot = new Map<string, ScheduleEntry>();
+  const roomSlot = new Map<string, ScheduleEntry>();
   const subjectTeacherCounts = new Map<string, number>();
   const subjectClassCounts = new Map<string, number>();
   const teacherWeeklyCounts = new Map<string, number>();
@@ -62,7 +78,7 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
     subjSet.add(entry.subjectId);
     teacherDistinctSubjects.set(entry.teacherId, subjSet);
 
-    const schoolClass = state.classes.find((item) => item.id === entry.classId);
+    const schoolClass = classById.get(entry.classId);
     const teacher = activeTeachers.get(entry.teacherId);
     const subject = activeSubjects.get(entry.subjectId);
     if (!schoolClass || !activeClasses.has(entry.classId)) {
@@ -84,6 +100,9 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
     if (teacher.availableDays && teacher.availableDays.length > 0 && !teacher.availableDays.includes(entry.day)) {
       issues.push(makeIssue('HC-TEACHER-UNAVAILABLE-DAY', 'error', 'Guru tidak tersedia di hari tersebut', `${teacher.name} diatur tidak siap mengajar pada hari ${entry.day}.`, `${schoolClass.name} · ${entry.day} · JP ${entry.jpNo}`, 'Pindahkan ke hari tersedia guru atau perbarui Hari Siap Mengajar di Data Master.', 'schedule', { classId: entry.classId, day: entry.day, jpNo: entry.jpNo }));
     }
+    if (teacherUnavailableMap.get(teacher.id)?.has(`${entry.day}|${entry.jpNo}`)) {
+      issues.push(makeIssue('HC-TEACHER-UNAVAILABLE-SLOT', 'error', 'Guru berhalangan pada jam tersebut', `${teacher.name} ditandai tidak tersedia pada ${entry.day} JP ${entry.jpNo}.`, `${schoolClass.name} · ${entry.day} · JP ${entry.jpNo}`, 'Pindahkan penempatan ke jam lain ketika guru bersedia.', 'schedule', { classId: entry.classId, day: entry.day, jpNo: entry.jpNo }));
+    }
     if (entry.jpNo > state.settings.maxDailyJP) {
       issues.push(makeIssue('HC-DAILY-LIMIT', 'error', 'Batas JP harian terlampaui', `Penempatan berada pada JP ${entry.jpNo}, di atas batas ${state.settings.maxDailyJP} JP/hari.`, `${schoolClass.name} · ${entry.day}`, 'Ubah struktur atau atur ulang pelajaran.', 'schedule', { classId: entry.classId, day: entry.day, jpNo: entry.jpNo }));
     }
@@ -101,9 +120,22 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
     const teacherKey = `${entry.teacherId}|${entry.day}|${entry.jpNo}`;
     if (teacherSlot.has(teacherKey)) {
       const other = teacherSlot.get(teacherKey)!;
-      const otherClass = state.classes.find((item) => item.id === other.classId)?.name ?? other.classId;
+      const otherClass = classById.get(other.classId)?.name ?? other.classId;
       issues.push(makeIssue('HC-TEACHER-COLLISION', 'error', 'Guru bentrok jam mengajar', `${teacher.name} ditempatkan di dua kelas pada waktu yang sama.`, `${entry.day} · JP ${entry.jpNo} · Kelas ${otherClass} & ${schoolClass.name}`, 'Pindahkan salah satu penempatan ke slot lain.', 'schedule', { classId: entry.classId, day: entry.day, jpNo: entry.jpNo }));
     } else teacherSlot.set(teacherKey, entry);
+
+    const normRoom = normalizeSpecialRoom(subject.specialRoom);
+    if (normRoom) {
+      const roomKey = `${normRoom}|${entry.day}|${entry.jpNo}`;
+      const existingRoomEntry = roomSlot.get(roomKey);
+      if (existingRoomEntry && existingRoomEntry.classId !== entry.classId) {
+        const otherClass = classById.get(existingRoomEntry.classId)?.name ?? existingRoomEntry.classId;
+        const otherSub = activeSubjects.get(existingRoomEntry.subjectId)?.name ?? existingRoomEntry.subjectId;
+        issues.push(makeIssue('HC-ROOM-COLLISION', 'error', `Bentrok ruang khusus (${subject.specialRoom})`, `Ruang ${subject.specialRoom} digunakan bersamaan oleh Kelas ${otherClass} (${otherSub}) dan Kelas ${schoolClass.name} (${subject.name}).`, `${entry.day} · JP ${entry.jpNo} · ${subject.specialRoom}`, 'Pindahkan salah satu jadwal ke jam ketika ruang khusus tersedia.', 'schedule', { classId: entry.classId, day: entry.day, jpNo: entry.jpNo }));
+      } else if (!existingRoomEntry) {
+        roomSlot.set(roomKey, entry);
+      }
+    }
 
     const cstKey = `${entry.classId}|${entry.subjectId}|${entry.teacherId}`;
     subjectTeacherCounts.set(cstKey, (subjectTeacherCounts.get(cstKey) ?? 0) + 1);
@@ -126,15 +158,40 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
 
   const maxPeriods = Math.max(0, ...state.settings.activeDays.map((day) => Math.max(0, ...[...(periodsByDay.get(day) ?? [])])));
   const segments = segmentsFromBreaks(maxPeriods, state.settings.breakAfterJP);
+
   for (const [key, dayEntries] of entriesByClassDay) {
     const [classId, day] = key.split('|') as [string, Day];
-    const schoolClass = state.classes.find((item) => item.id === classId);
+    const schoolClass = classById.get(classId);
     const entryAtJP = new Map(dayEntries.map((entry) => [entry.jpNo, entry]));
     const sequence: Array<ScheduleEntry | undefined> = [];
     for (let jp = 1; jp <= maxPeriods; jp++) sequence.push(entryAtJP.get(jp));
 
-    // Hard rule: only one run of exactly three consecutive JP of a subject per class/day.
-    const tripleRuns: Array<{ subjectId: string; start: number; end: number }> = [];
+    // Hard rule 1: Unbroken block integrity across break boundaries
+    for (let segIdx = 0; segIdx < segments.length - 1; segIdx++) {
+      const before = segments[segIdx];
+      const after = segments[segIdx + 1];
+      if (!before?.length || !after?.length) continue;
+      const beforeEnd = before[before.length - 1]!;
+      const afterStart = after[0]!;
+      const left = entryAtJP.get(beforeEnd);
+      const right = entryAtJP.get(afterStart);
+      if (left && right && left.subjectId === right.subjectId) {
+        const subject = activeSubjects.get(left.subjectId);
+        issues.push(makeIssue(
+          'HC-BLOCK-SPLIT-BY-BREAK',
+          'error',
+          'Blok mapel terpotong jam istirahat',
+          `${subject?.name ?? 'Mapel'} pada Kelas ${schoolClass?.name ?? classId} terpotong jeda istirahat antara JP ${beforeEnd} dan JP ${afterStart}.`,
+          `${day} · JP ${beforeEnd}–${afterStart}`,
+          'Tempatkan blok jam berurutan utuh di dalam satu segmen KBM sebelum atau sesudah istirahat.',
+          'schedule',
+          { classId, day, jpNo: beforeEnd },
+        ));
+      }
+    }
+
+    // Hard rule 2: Max consecutive JP block (default 3, or up to subject.maxBlockJP <= 4) and at most one 3+ JP block per class/day.
+    const longRuns: Array<{ subjectId: string; start: number; end: number }> = [];
     let cursor = 0;
     while (cursor < sequence.length) {
       const current = sequence[cursor];
@@ -142,20 +199,22 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
       let end = cursor;
       while (end + 1 < sequence.length && sequence[end + 1]?.subjectId === current.subjectId) end += 1;
       const runLength = end - cursor + 1;
-      if (runLength >= 3) tripleRuns.push({ subjectId: current.subjectId, start: cursor + 1, end: end + 1 });
+      if (runLength >= 3) longRuns.push({ subjectId: current.subjectId, start: cursor + 1, end: end + 1 });
       cursor = end + 1;
     }
     const seenRuns = new Set<string>();
-    for (const run of tripleRuns) {
+    for (const run of longRuns) {
       const subject = activeSubjects.get(run.subjectId);
-      if (run.end - run.start + 1 > 3) {
-        issues.push(makeIssue('HC-SUBJECT-BLOCK-OVERFLOW', 'error', 'Blok mata pelajaran terlalu panjang', `${subject?.name ?? 'Mapel'} berlangsung ${run.end - run.start + 1} JP berturut-turut di ${schoolClass?.name ?? classId}.`, `${day} · JP ${run.start}–${run.end}`, 'Pecah rangkaian menjadi blok maksimal 2–3 JP.', 'schedule', { classId, day, jpNo: run.start }));
+      const maxAllowedBlock = Math.min(4, Math.max(3, subject?.maxBlockJP ?? subject?.preferredBlockJP ?? 3));
+      const len = run.end - run.start + 1;
+      if (len > maxAllowedBlock) {
+        issues.push(makeIssue('HC-SUBJECT-BLOCK-OVERFLOW', 'error', 'Blok mata pelajaran terlalu panjang', `${subject?.name ?? 'Mapel'} berlangsung ${len} JP berturut-turut di ${schoolClass?.name ?? classId} (maksimal ${maxAllowedBlock} JP).`, `${day} · JP ${run.start}–${run.end}`, 'Pecah rangkaian menjadi blok 2–3 JP atau sesuaikan batas blok mapel praktik.', 'schedule', { classId, day, jpNo: run.start }));
       }
       const keyRun = `${run.subjectId}|${run.start}|${run.end}`;
       if (!seenRuns.has(keyRun)) seenRuns.add(keyRun);
     }
-    if (tripleRuns.length > 1) {
-      issues.push(makeIssue('HC-THREE-JP-BLOCK-LIMIT', 'error', 'Batas blok 3 JP terlampaui', `${schoolClass?.name ?? classId} memiliki lebih dari satu blok mapel 3 JP berturut-turut pada hari ${day}.`, tripleRuns.map((run) => `${activeSubjects.get(run.subjectId)?.name ?? run.subjectId} JP ${run.start}–${run.end}`).join('; '), 'Pertahankan maksimal satu blok tiga JP per kelas per hari.', 'schedule', { classId, day, jpNo: tripleRuns[1]?.start ?? 1 }));
+    if (longRuns.length > 1) {
+      issues.push(makeIssue('HC-THREE-JP-BLOCK-LIMIT', 'error', 'Batas blok 3 JP terlampaui', `${schoolClass?.name ?? classId} memiliki lebih dari satu blok mapel >=3 JP berturut-turut pada hari ${day}.`, longRuns.map((run) => `${activeSubjects.get(run.subjectId)?.name ?? run.subjectId} JP ${run.start}–${run.end}`).join('; '), 'Pertahankan maksimal satu blok 3+ JP per kelas per hari.', 'schedule', { classId, day, jpNo: longRuns[1]?.start ?? 1 }));
     }
 
     if (includeSoftWarnings) {
@@ -176,21 +235,21 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
         const before = segments[segmentIndex];
         const after = segments[segmentIndex + 1];
         if (!before?.length || !after?.length) continue;
-        const beforeEnd = before[before.length - 1];
-        const afterStart = after[0];
+        const beforeEnd = before[before.length - 1]!;
+        const afterStart = after[0]!;
         const endEntry = byJP.get(beforeEnd);
         if (!endEntry) continue;
         const teacher = activeTeachersList.find((item) => item.id === endEntry.teacherId);
         const taughtSubjectsCount = teacher ? (teacherDistinctSubjects.get(teacher.id)?.size ?? 0) : 0;
         if (!teacher || taughtSubjectsCount <= 1) continue;
         let runBefore = 0;
-        for (let jp = beforeEnd; jp >= before[0]; jp--) {
+        for (let jp = beforeEnd; jp >= before[0]!; jp--) {
           if (byJP.get(jp)?.teacherId !== teacher.id) break;
           runBefore += 1;
         }
         if (runBefore < 1 || runBefore > 3) continue;
         let runAfter = 0;
-        for (let jp = afterStart; jp <= after[after.length - 1]; jp++) {
+        for (let jp = afterStart; jp <= after[after.length - 1]!; jp++) {
           if (byJP.get(jp)?.teacherId !== teacher.id) break;
           runAfter += 1;
         }
@@ -214,21 +273,20 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
     if (actual !== expected) {
       const severity = strictCoverage ? 'error' : 'warning';
       coveredClassSubjectKeys.add(csKey);
-      const clsName = state.classes.find((item) => item.id === requirement.classId)?.name ?? requirement.classId;
-      const subName = state.subjects.find((item) => item.id === requirement.subjectId)?.name ?? requirement.subjectId;
+      const clsName = classById.get(requirement.classId)?.name ?? requirement.classId;
+      const subName = activeSubjects.get(requirement.subjectId)?.name ?? requirement.subjectId;
       issues.push(makeIssue('HC-REQUIREMENT-COVERAGE', severity, actual < expected ? 'Alokasi JP belum terpenuhi' : 'Alokasi JP berlebih', `${clsName} · ${subName}: ${actual} dari ${expected} JP dialokasikan kepada guru ini.`, `Kelas ${clsName} · ${subName}`, 'Jalankan ulang penyusun jadwal otomatis, atau lengkapi slot kelas secara manual.', 'schedule'));
     }
   }
   for (const [key, actual] of subjectTeacherCounts) {
     if (!expectedKeys.has(key) && actual > 0) {
       const [cId, sId] = key.split('|');
-      const clsName = state.classes.find((item) => item.id === cId)?.name ?? cId;
-      const subName = state.subjects.find((item) => item.id === sId)?.name ?? sId;
+      const clsName = classById.get(cId)?.name ?? cId;
+      const subName = activeSubjects.get(sId)?.name ?? sId;
       issues.push(makeIssue('HC-UNALLOCATED-ENTRY', 'error', 'Penempatan tanpa alokasi', 'Jadwal memuat penempatan guru-mapel yang tidak tercatat dalam alokasi kebutuhan JP.', `${clsName} · ${subName} (${actual} JP)`, 'Tambahkan alokasi yang benar di Kebutuhan & Alokasi JP atau kosongkan slot tersebut.', 'requirements'));
     }
   }
 
-  // Each class-subject total is checked too, guarding accidental duplicate split allocations.
   const checkedClassSubjects = new Set<string>();
   for (const requirement of state.requirements) {
     const key = `${requirement.classId}|${requirement.subjectId}`;
@@ -237,8 +295,8 @@ export function validateSchedule(state: AppState, entries: ScheduleEntry[], opti
     const expected = state.requirements.filter((item) => item.classId === requirement.classId && item.subjectId === requirement.subjectId).reduce((sum, item) => sum + item.requiredJP, 0);
     const actual = subjectClassCounts.get(key) ?? 0;
     if (strictCoverage && actual !== expected && !coveredClassSubjectKeys.has(key)) {
-      const clsName = state.classes.find((item) => item.id === requirement.classId)?.name ?? requirement.classId;
-      const subName = state.subjects.find((item) => item.id === requirement.subjectId)?.name ?? requirement.subjectId;
+      const clsName = classById.get(requirement.classId)?.name ?? requirement.classId;
+      const subName = activeSubjects.get(requirement.subjectId)?.name ?? requirement.subjectId;
       issues.push(makeIssue('HC-SUBJECT-COVERAGE', 'error', 'Kebutuhan mapel belum terpenuhi', `${clsName} · ${subName}: ${actual} dari ${expected} JP.`, `Kelas ${clsName} · ${subName}`, 'Lengkapi alokasi JP mata pelajaran ini.', 'requirements'));
     }
   }
@@ -256,7 +314,7 @@ export function validateMasterData(state: AppState): ValidationIssue[] {
   }
   if (!activeClasses.length) issues.push(makeIssue('DATA-NO-CLASSES', 'error', 'Belum ada kelas aktif', 'Tambahkan setidaknya satu kelas aktif sebelum membuat jadwal.', undefined, 'Buka Data Master → Tab Kelas untuk mengaktifkan rombel.', 'master'));
   if (!state.settings.activeDays.length) issues.push(makeIssue('DATA-NO-DAYS', 'error', 'Belum ada hari aktif', 'Pilih minimal satu hari KBM.', undefined, 'Aktifkan hari belajar di Pengaturan Workspace.', 'settings'));
-  const totalSlots = state.settings.activeDays.reduce((sum, day) => sum + teachingPeriodsForDay(state.slots, day).length, 0);
+  const totalSlots = state.settings.activeDays.reduce((sum, day) => sum + teachingPeriodsForDay(state.slots, day).filter((jp) => jp <= state.settings.maxDailyJP).length, 0);
   for (const schoolClass of activeClasses) {
     const weeklyDemand = state.requirements.filter((item) => item.classId === schoolClass.id).reduce((sum, item) => sum + item.requiredJP, 0);
     if (weeklyDemand > totalSlots) {
@@ -288,16 +346,19 @@ export function validateMasterData(state: AppState): ValidationIssue[] {
     if (teacher && load > teacherMaxWeekly) {
       issues.push(makeIssue('DATA-TEACHER-LOAD-OVER', 'error', 'Beban alokasi guru terlalu tinggi', `${teacher.name} dialokasikan ${load} JP/minggu; batas yang ditetapkan ${teacherMaxWeekly} JP.`, `${teacher.name} (${load}/${teacherMaxWeekly} JP)`, 'Kurangi alokasi mapel guru ini atau naikkan batas kuota JP.', 'requirements'));
     }
-    if (teacher && teacher.availableDays && teacher.availableDays.length > 0) {
-      const effectiveDays = teacher.availableDays.filter((d) => state.settings.activeDays.includes(d));
+    if (teacher && ((teacher.availableDays && teacher.availableDays.length > 0) || (teacher.unavailableSlots && teacher.unavailableSlots.length > 0))) {
+      const effectiveDays = teacher.availableDays && teacher.availableDays.length > 0
+        ? teacher.availableDays.filter((d) => state.settings.activeDays.includes(d))
+        : state.settings.activeDays;
+      const unavail = new Set((teacher.unavailableSlots ?? []).map((u) => `${u.day}|${u.jpNo}`));
       const availableTeacherSlots = effectiveDays.reduce(
-        (sum, d) => sum + teachingPeriodsForDay(state.slots, d).filter((jp) => jp <= state.settings.maxDailyJP).length,
+        (sum, d) => sum + teachingPeriodsForDay(state.slots, d).filter((jp) => jp <= state.settings.maxDailyJP && !unavail.has(`${d}|${jp}`)).length,
         0,
       );
       if (effectiveDays.length === 0) {
         issues.push(makeIssue('DATA-TEACHER-UNAVAILABLE-DAYS', 'error', 'Hari siap mengajar guru kosong', `${teacher.name} memiliki ${load} JP alokasi namun hari siap mengajarnya tidak cocok dengan hari KBM aktif.`, teacher.name, 'Centang minimal satu hari aktif pada profil guru di Data Master.', 'master'));
       } else if (load > availableTeacherSlots) {
-        issues.push(makeIssue('DATA-TEACHER-DAY-CAPACITY', 'error', 'Slot hari mengajar guru tidak cukup', `${teacher.name} mendapat ${load} JP, tetapi slot pada hari siap mengajarnya (${effectiveDays.join(', ')}) hanya ${availableTeacherSlots} JP.`, teacher.name, 'Tambah hari siap mengajar guru atau pindahkan sebagian JP ke guru lain.', 'master'));
+        issues.push(makeIssue('DATA-TEACHER-DAY-CAPACITY', 'error', 'Slot hari mengajar guru tidak cukup', `${teacher.name} mendapat ${load} JP, tetapi slot tersedia pada hari mengajarnya (${effectiveDays.join(', ')}) hanya ${availableTeacherSlots} JP.`, teacher.name, 'Tambah hari siap mengajar, kurangi jam berhalangan guru, atau pindahkan sebagian JP ke guru lain.', 'master'));
       }
     }
   }
@@ -309,15 +370,24 @@ export function scoreScheduleDetailed(state: AppState, entries: ScheduleEntry[])
   let doubleBlockCount = 0;
   let sameDayPenalty = 0;
   let freeSlotPenalty = 0;
+  let splitSessionPenalty = 0;
+  let teacherSpreadPenalty = 0;
 
   const byClassDay = new Map<string, ScheduleEntry[]>();
   const activePeriodsByDay = new Map(state.settings.activeDays.map((day) => [day, teachingPeriodsForDay(state.slots, day)]));
+  const teacherDayCounts = new Map<string, Map<Day, number>>();
+
   for (const entry of entries) {
     const key = `${entry.classId}|${entry.day}`;
     const arr = byClassDay.get(key) ?? [];
     arr.push(entry);
     byClassDay.set(key, arr);
+
+    const tDayMap = teacherDayCounts.get(entry.teacherId) ?? new Map<Day, number>();
+    tDayMap.set(entry.day, (tDayMap.get(entry.day) ?? 0) + 1);
+    teacherDayCounts.set(entry.teacherId, tDayMap);
   }
+
   for (const [key, list] of byClassDay) {
     const day = key.split('|')[1] as Day;
     const periods = activePeriodsByDay.get(day) ?? [];
@@ -329,6 +399,21 @@ export function scoreScheduleDetailed(state: AppState, entries: ScheduleEntry[])
         doubleBlockCount += 1;
       }
     }
+
+    // Count distinct disconnected runs per subject on this day (split-session penalty)
+    const subjectRunsOnDay = new Map<string, number>();
+    let prevSubId: string | null = null;
+    for (const jp of periods) {
+      const subId = byJP.get(jp)?.subjectId ?? null;
+      if (subId && subId !== prevSubId) {
+        subjectRunsOnDay.set(subId, (subjectRunsOnDay.get(subId) ?? 0) + 1);
+      }
+      prevSubId = subId;
+    }
+    for (const runs of subjectRunsOnDay.values()) {
+      if (runs > 1) splitSessionPenalty += (runs - 1) * 2;
+    }
+
     const dayCounts = new Map<string, number>();
     for (const entry of list) dayCounts.set(entry.subjectId, (dayCounts.get(entry.subjectId) ?? 0) + 1);
     const max = Math.max(0, ...dayCounts.values());
@@ -337,14 +422,32 @@ export function scoreScheduleDetailed(state: AppState, entries: ScheduleEntry[])
     freeSlotPenalty += free * 0.5;
   }
 
+  // Soft constraint: even daily teacher load distribution across available days
+  for (const teacher of state.teachers.filter((t) => t.isActive)) {
+    const tMap = teacherDayCounts.get(teacher.id);
+    if (!tMap) continue;
+    const allowedDays = teacher.availableDays && teacher.availableDays.length > 0
+      ? teacher.availableDays.filter((d) => state.settings.activeDays.includes(d))
+      : state.settings.activeDays;
+    if (allowedDays.length <= 1) continue;
+    const counts = allowedDays.map((d) => tMap.get(d) ?? 0);
+    const total = counts.reduce((sum, c) => sum + c, 0);
+    if (total === 0) continue;
+    const avg = total / allowedDays.length;
+    const spreadDiff = counts.reduce((sum, c) => sum + Math.max(0, Math.abs(c - avg) - 1), 0);
+    teacherSpreadPenalty += spreadDiff * 0.5;
+  }
+
   const doubleBlockBonus = doubleBlockCount * 4;
-  const total = Math.round(base + doubleBlockBonus - sameDayPenalty - freeSlotPenalty);
+  const total = Math.round(base + doubleBlockBonus - sameDayPenalty - freeSlotPenalty - splitSessionPenalty - teacherSpreadPenalty);
   return {
     base,
     doubleBlockBonus,
     doubleBlockCount,
     sameDayPenalty: Math.round(sameDayPenalty * 10) / 10,
     freeSlotPenalty: Math.round(freeSlotPenalty * 10) / 10,
+    teacherSpreadPenalty: Math.round(teacherSpreadPenalty * 10) / 10,
+    splitSessionPenalty: Math.round(splitSessionPenalty * 10) / 10,
     total,
   };
 }
@@ -369,4 +472,3 @@ export function buildScheduleFingerprint(entries: ScheduleEntry[]): string {
 export function dayDisplay(day: string): string {
   return DAYS.includes(day as Day) ? day : day;
 }
-

@@ -275,12 +275,17 @@ function SlotDurationInput({
   onCommit: (nextMinutes: number) => void;
 }) {
   const [draft, setDraft] = useState(() => (value > 0 ? String(value) : ''));
+  const skipNextBlurCommitRef = useRef(false);
 
   useEffect(() => {
     setDraft(value > 0 ? String(value) : '');
   }, [value]);
 
   const commitValue = () => {
+    if (skipNextBlurCommitRef.current) {
+      skipNextBlurCommitRef.current = false;
+      return;
+    }
     const parsed = Math.round(Number(draft));
     const fallback = value >= 5 && value <= 180 ? value : 40;
     const clamped =
@@ -306,6 +311,7 @@ function SlotDurationInput({
         if (e.key === 'Enter') {
           e.currentTarget.blur();
         } else if (e.key === 'Escape') {
+          skipNextBlurCommitRef.current = true;
           setDraft(value > 0 ? String(value) : '');
           e.currentTarget.blur();
         }
@@ -581,23 +587,6 @@ export function SettingsScreen({
     }
   };
 
-  const handleApplyDayPreset = (preset: '5days' | '6days') => {
-    const next: Day[] =
-      preset === '5days'
-        ? ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']
-        : ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    setActiveDays(next);
-    if (!next.includes(previewDay)) {
-      setPreviewDay('Senin');
-    }
-    onNotify(
-      preset === '5days'
-        ? 'Hari aktif disetel ke 5 hari kerja (Senin–Jumat).'
-        : 'Hari aktif disetel ke 6 hari KBM (Senin–Sabtu).',
-      'info',
-    );
-  };
-
   const handleUpdateDef = (
     index: number,
     changes: Partial<PeriodDefinition>,
@@ -800,12 +789,6 @@ export function SettingsScreen({
     }
     setDefinitions(alignSequentialSlots(updated, idx, safeMinutes));
     onNotify(`Slot #${idx + 1} dan baris setelahnya dirapikan berurutan.`, 'success');
-  };
-
-  const handleQuickDurationPreset = (mins: number) => {
-    setPeriodMinutes(String(mins));
-    handleCascadeSequentialTimes(mins, true);
-    onNotify(`Durasi standar diatur ke ${mins} menit/JP dan slot KBM disinkronkan.`, 'success');
   };
 
   const handleStepPeriodMinutes = (delta: number) => {
@@ -1337,25 +1320,6 @@ export function SettingsScreen({
                     </p>
                   </div>
                 </div>
-
-                <div className="s5-inline-segment" role="group" aria-label="Preset hari KBM aktif">
-                  <button
-                    type="button"
-                    className={`s5-seg-btn ${activeDays.length === 5 && !activeDays.includes('Sabtu') ? 'is-active' : ''}`}
-                    aria-pressed={activeDays.length === 5 && !activeDays.includes('Sabtu')}
-                    onClick={() => handleApplyDayPreset('5days')}
-                  >
-                    5 Hari (Sen–Jum)
-                  </button>
-                  <button
-                    type="button"
-                    className={`s5-seg-btn ${activeDays.length === 6 ? 'is-active' : ''}`}
-                    aria-pressed={activeDays.length === 6}
-                    onClick={() => handleApplyDayPreset('6days')}
-                  >
-                    6 Hari (Sen–Sab)
-                  </button>
-                </div>
               </div>
 
               <div className="s5-day-row">
@@ -1462,17 +1426,14 @@ export function SettingsScreen({
                   </div>
 
                   <div className="s5-inline-segment" role="group" aria-label="Preset batas beban mingguan guru">
-                    {[18, 24, 30, 36].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        className={`s5-seg-btn ${Number(maxWeeklyJP) === preset ? 'is-active' : ''}`}
-                        aria-pressed={Number(maxWeeklyJP) === preset}
-                        onClick={() => setMaxWeeklyJP(String(preset))}
-                      >
-                        {preset} JP{preset === 24 ? ' Standar' : ''}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      className={`s5-seg-btn ${Number(maxWeeklyJP) === 24 ? 'is-active' : ''}`}
+                      aria-pressed={Number(maxWeeklyJP) === 24}
+                      onClick={() => setMaxWeeklyJP('24')}
+                    >
+                      24 JP Standar
+                    </button>
                   </div>
                 </div>
 
@@ -1623,32 +1584,6 @@ export function SettingsScreen({
                     </button>
                   </div>
 
-                  <div className="s5-inline-segment" role="group" aria-label="Preset durasi JP standar">
-                    <button
-                      type="button"
-                      className={`s5-seg-btn ${Number(periodMinutes) === 35 ? 'is-active' : ''}`}
-                      aria-pressed={Number(periodMinutes) === 35}
-                      onClick={() => handleQuickDurationPreset(35)}
-                    >
-                      35m MI
-                    </button>
-                    <button
-                      type="button"
-                      className={`s5-seg-btn ${Number(periodMinutes) === 40 ? 'is-active' : ''}`}
-                      aria-pressed={Number(periodMinutes) === 40}
-                      onClick={() => handleQuickDurationPreset(40)}
-                    >
-                      40m MTs
-                    </button>
-                    <button
-                      type="button"
-                      className={`s5-seg-btn ${Number(periodMinutes) === 45 ? 'is-active' : ''}`}
-                      aria-pressed={Number(periodMinutes) === 45}
-                      onClick={() => handleQuickDurationPreset(45)}
-                    >
-                      45m MA
-                    </button>
-                  </div>
 
                   {needsMinutesApply && (
                     <button

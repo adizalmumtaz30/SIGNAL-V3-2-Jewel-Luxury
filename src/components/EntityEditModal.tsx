@@ -8,10 +8,12 @@ import {
   CalendarCheck,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Info,
 } from 'lucide-react';
 import type {
   AppState,
+  Day,
   SchoolClass,
   Teacher,
   Subject,
@@ -52,26 +54,53 @@ export function EntityEditModal({
   onSaveSubject,
   onSaveRequirement,
 }: EntityEditModalProps) {
+  const initialClass = target?.kind === 'class' ? (target.item as SchoolClass | undefined) : undefined;
+  const initialTeacher = target?.kind === 'teacher' ? (target.item as Teacher | undefined) : undefined;
+  const initialSubject = target?.kind === 'subject' ? (target.item as Subject | undefined) : undefined;
+  const defaultMaxWeeklyJP =
+    state.settings.maxWeeklyJP && state.settings.maxWeeklyJP > 0
+      ? state.settings.maxWeeklyJP
+      : 24;
+
   // Class state
-  const [className, setClassName] = useState('');
-  const [classLevel, setClassLevel] = useState('VII');
-  const [classIsActive, setClassIsActive] = useState(true);
+  const [className, setClassName] = useState(() => initialClass?.name ?? '');
+  const [classLevel, setClassLevel] = useState(() => initialClass?.level ?? 'VII');
+  const [classIsActive, setClassIsActive] = useState(() => initialClass?.isActive ?? true);
 
   // Teacher state
-  const [teacherName, setTeacherName] = useState('');
-  const [teacherCode, setTeacherCode] = useState('');
-  const [teacherRoleTitle, setTeacherRoleTitle] = useState('Guru Mapel');
-  const [teacherNip, setTeacherNip] = useState('');
-  const [teacherGender, setTeacherGender] = useState<'male' | 'female'>('male');
-  const [teacherSubjectIds, setTeacherSubjectIds] = useState<string[]>([]);
-  const [teacherMaxJP, setTeacherMaxJP] = useState('24');
-  const [teacherIsActive, setTeacherIsActive] = useState(true);
+  const [teacherName, setTeacherName] = useState(() => initialTeacher?.name ?? '');
+  const [teacherCode, setTeacherCode] = useState(() => initialTeacher?.code ?? '');
+  const [teacherRoleTitle, setTeacherRoleTitle] = useState(() => initialTeacher?.roleTitle ?? 'Guru Mapel');
+  const [teacherNip, setTeacherNip] = useState(() => initialTeacher?.nip ?? '');
+  const [teacherGender, setTeacherGender] = useState<'male' | 'female'>(() =>
+    initialTeacher
+      ? (initialTeacher.gender ?? detectTeacherGender(initialTeacher.name, initialTeacher.roleTitle ?? ''))
+      : 'male',
+  );
+  const [teacherSubjectIds, setTeacherSubjectIds] = useState<string[]>(() => initialTeacher?.subjectIds ?? []);
+  const [teacherMaxJP, setTeacherMaxJP] = useState(() =>
+    String(initialTeacher?.maxWeeklyJP && initialTeacher.maxWeeklyJP > 0 ? initialTeacher.maxWeeklyJP : defaultMaxWeeklyJP),
+  );
+  const [teacherIsActive, setTeacherIsActive] = useState(() => initialTeacher?.isActive ?? true);
+  const [teacherAvailableDays, setTeacherAvailableDays] = useState<Day[]>(() =>
+    initialTeacher?.availableDays && initialTeacher.availableDays.length > 0
+      ? initialTeacher.availableDays
+      : [...state.settings.activeDays],
+  );
+  const [teacherUnavailableSlots, setTeacherUnavailableSlots] = useState<Array<{ day: Day; jpNo: number }>>(() =>
+    initialTeacher?.unavailableSlots ? [...initialTeacher.unavailableSlots] : [],
+  );
+  const [showTeacherAvailability, setShowTeacherAvailability] = useState(false);
 
   // Subject state
-  const [subjectName, setSubjectName] = useState('');
-  const [subjectCode, setSubjectCode] = useState('');
-  const [subjectColor, setSubjectColor] = useState('#2f7771');
-  const [subjectIsActive, setSubjectIsActive] = useState(true);
+  const [subjectName, setSubjectName] = useState(() => initialSubject?.name ?? '');
+  const [subjectCode, setSubjectCode] = useState(() => initialSubject?.code ?? '');
+  const [subjectColor, setSubjectColor] = useState(() => initialSubject?.color ?? '#2f7771');
+  const [subjectIsActive, setSubjectIsActive] = useState(() => initialSubject?.isActive ?? true);
+  const [subjectSpecialRoom, setSubjectSpecialRoom] = useState(() => initialSubject?.specialRoom ?? '');
+  const [subjectPreferredBlockJP, setSubjectPreferredBlockJP] = useState(() =>
+    initialSubject?.preferredBlockJP ? String(initialSubject.preferredBlockJP) : '',
+  );
 
   // Requirement state
   const [reqClassId, setReqClassId] = useState('');
@@ -105,12 +134,21 @@ export function EntityEditModal({
       setTeacherSubjectIds(item?.subjectIds ?? []);
       setTeacherMaxJP(String(item?.maxWeeklyJP && item.maxWeeklyJP > 0 ? item.maxWeeklyJP : defaultMaxWeeklyJP));
       setTeacherIsActive(item?.isActive ?? true);
+      setTeacherAvailableDays(
+        item?.availableDays && item.availableDays.length > 0
+          ? item.availableDays
+          : [...state.settings.activeDays],
+      );
+      setTeacherUnavailableSlots(item?.unavailableSlots ? [...item.unavailableSlots] : []);
+      setShowTeacherAvailability(false);
     } else if (target.kind === 'subject') {
       const item = target.item as Subject | undefined;
       setSubjectName(item?.name ?? '');
       setSubjectCode(item?.code ?? '');
       setSubjectColor(item?.color ?? '#2f7771');
       setSubjectIsActive(item?.isActive ?? true);
+      setSubjectSpecialRoom(item?.specialRoom ?? '');
+      setSubjectPreferredBlockJP(item?.preferredBlockJP ? String(item.preferredBlockJP) : '');
     } else if (target.kind === 'requirement') {
       const item = target.item as Requirement | undefined;
       const initialClass = item?.classId ?? state.classes.find((c) => c.isActive)?.id ?? '';
@@ -183,8 +221,25 @@ export function EntityEditModal({
         (activeTarget.item as Teacher)?.code ||
         `T-${state.teachers.length + 1}`;
 
+      const existingTeacher = activeTarget.item as Teacher | undefined;
+      const allActiveSelected =
+        state.settings.activeDays.length > 0 &&
+        state.settings.activeDays.every((d) => teacherAvailableDays.includes(d));
+      const normalizedDays = allActiveSelected
+        ? existingTeacher?.availableDays && existingTeacher.availableDays.length === state.settings.activeDays.length
+          ? existingTeacher.availableDays
+          : undefined
+        : teacherAvailableDays.length > 0
+          ? teacherAvailableDays
+          : existingTeacher?.availableDays;
+      const activeDaySet = new Set(teacherAvailableDays.length > 0 ? teacherAvailableDays : state.settings.activeDays);
+      const cleanedUnavailable = teacherUnavailableSlots.filter(
+        (slot) => activeDaySet.has(slot.day) && slot.jpNo >= 1 && slot.jpNo <= state.settings.teachingPeriodsPerDay,
+      );
+
       const item: Teacher = {
-        id: activeTarget.item?.id ?? `TCH-${Date.now().toString(36)}`,
+        ...existingTeacher,
+        id: existingTeacher?.id ?? `TCH-${Date.now().toString(36)}`,
         name: trimmed,
         code,
         roleTitle: teacherRoleTitle.trim() || 'Guru Mapel',
@@ -193,6 +248,8 @@ export function EntityEditModal({
         subjectIds: teacherSubjectIds,
         maxWeeklyJP: maxJP,
         isActive: teacherIsActive,
+        availableDays: normalizedDays,
+        unavailableSlots: cleanedUnavailable.length > 0 ? cleanedUnavailable : undefined,
       };
       onSaveTeacher(item, activeTarget.isNew);
       onClose();
@@ -209,17 +266,34 @@ export function EntityEditModal({
         setError(`Mata pelajaran "${trimmed}" sudah terdaftar.`);
         return;
       }
+      const existingSubject = activeTarget.item as Subject | undefined;
       const code =
         subjectCode.trim() ||
-        (activeTarget.item as Subject)?.code ||
+        existingSubject?.code ||
         `MAP-${state.subjects.length + 1}`;
+      const trimmedRoom = subjectSpecialRoom.trim();
+      const parsedBlock = subjectPreferredBlockJP ? Number(subjectPreferredBlockJP) : undefined;
+      const validBlock =
+        parsedBlock && Number.isInteger(parsedBlock) && parsedBlock >= 2 && parsedBlock <= 4
+          ? parsedBlock
+          : undefined;
+      const nextMaxBlock =
+        validBlock === 4
+          ? 4
+          : existingSubject?.maxBlockJP && validBlock
+            ? Math.max(existingSubject.maxBlockJP, validBlock)
+            : existingSubject?.maxBlockJP;
 
       const item: Subject = {
-        id: activeTarget.item?.id ?? `SUB-${Date.now().toString(36)}`,
+        ...existingSubject,
+        id: existingSubject?.id ?? `SUB-${Date.now().toString(36)}`,
         name: trimmed,
         code,
         color: subjectColor,
         isActive: subjectIsActive,
+        specialRoom: trimmedRoom || undefined,
+        preferredBlockJP: validBlock,
+        maxBlockJP: nextMaxBlock,
       };
       onSaveSubject(item, activeTarget.isNew);
       onClose();
@@ -544,6 +618,137 @@ export function EntityEditModal({
                   </select>
                 </div>
               </div>
+
+              <section className={`s5-collapsible-section ${showTeacherAvailability ? 'is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="s5-collapsible-trigger"
+                  aria-expanded={showTeacherAvailability}
+                  onClick={() => setShowTeacherAvailability((prev) => !prev)}
+                  style={{ padding: '12px 14px' }}
+                >
+                  <span className="s5-collapsible-trigger-left">
+                    <span>
+                      <span className="s5-collapsible-trigger-title">Ketersediaan Hari &amp; Jam Berhalangan</span>
+                      <span className="s5-collapsible-trigger-summary s5-tnum">
+                        {teacherAvailableDays.length}/{state.settings.activeDays.length} hari siap · {teacherUnavailableSlots.length} slot berhalangan tetap
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronDown size={16} className="s5-collapsible-chevron" aria-hidden="true" />
+                </button>
+                {showTeacherAvailability && (
+                  <div className="s5-collapsible-body" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923', display: 'block', marginBottom: '6px' }}>
+                        Hari Siap Mengajar (Minimal 1 hari)
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {state.settings.activeDays.map((day) => {
+                          const isSelectedDay = teacherAvailableDays.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              aria-pressed={isSelectedDay}
+                              onClick={() => {
+                                if (isSelectedDay) {
+                                  if (teacherAvailableDays.length <= 1) return;
+                                  setTeacherAvailableDays(teacherAvailableDays.filter((d) => d !== day));
+                                } else {
+                                  setTeacherAvailableDays([...teacherAvailableDays, day]);
+                                }
+                              }}
+                              className={`s5-inline-chip ${isSelectedDay ? 'is-active' : ''}`}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923', display: 'block', marginBottom: '4px' }}>
+                        Jam Berhalangan Tetap (Klik sel untuk kunci/buka)
+                      </span>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                          <thead>
+                            <tr>
+                              <th style={{ textAlign: 'left', padding: '4px 6px', color: '#526861' }}>JP</th>
+                              {state.settings.activeDays.map((day) => (
+                                <th key={day} style={{ textAlign: 'center', padding: '4px', color: '#16483f' }}>
+                                  {day.slice(0, 3)}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Array.from({ length: state.settings.teachingPeriodsPerDay }, (_, idx) => idx + 1).map((jpNo) => (
+                              <tr key={jpNo} style={{ borderTop: '1px solid #eef3f0' }}>
+                                <td className="s5-tnum" style={{ padding: '4px 6px', fontWeight: 700, color: '#3b504a' }}>
+                                  JP {jpNo}
+                                </td>
+                                {state.settings.activeDays.map((day) => {
+                                  const dayInactive = !teacherAvailableDays.includes(day);
+                                  const isUnavailable = teacherUnavailableSlots.some(
+                                    (s) => s.day === day && s.jpNo === jpNo,
+                                  );
+                                  return (
+                                    <td key={day} style={{ padding: '3px', textAlign: 'center' }}>
+                                      <button
+                                        type="button"
+                                        disabled={dayInactive}
+                                        aria-pressed={isUnavailable}
+                                        aria-label={`${day} JP ${jpNo} ${isUnavailable ? 'berhalangan' : 'tersedia'}`}
+                                        onClick={() => {
+                                          if (isUnavailable) {
+                                            setTeacherUnavailableSlots(
+                                              teacherUnavailableSlots.filter((s) => !(s.day === day && s.jpNo === jpNo)),
+                                            );
+                                          } else {
+                                            setTeacherUnavailableSlots([...teacherUnavailableSlots, { day, jpNo }]);
+                                          }
+                                        }}
+                                        style={{
+                                          width: '100%',
+                                          minHeight: '28px',
+                                          borderRadius: '6px',
+                                          border: dayInactive
+                                            ? '1px dashed #d8e2dc'
+                                            : isUnavailable
+                                              ? '1px solid #e09f96'
+                                              : '1px solid #d5e2db',
+                                          background: dayInactive
+                                            ? '#f5f7f6'
+                                            : isUnavailable
+                                              ? '#fdf0ee'
+                                              : '#f7fbf9',
+                                          color: dayInactive
+                                            ? '#94a8a1'
+                                            : isUnavailable
+                                              ? '#9e2a21'
+                                              : '#27594e',
+                                          fontWeight: 700,
+                                          fontSize: '11px',
+                                          cursor: dayInactive ? 'not-allowed' : 'pointer',
+                                        }}
+                                      >
+                                        {dayInactive ? 'Libur' : isUnavailable ? 'Tutup' : 'Siap'}
+                                      </button>
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
             </div>
           )}
 
@@ -578,7 +783,46 @@ export function EntityEditModal({
                 </div>
               </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
+                <div className="field-group">
+                  <label htmlFor="eem-subject-room">Ruang Khusus Eksklusif (Opsional)</label>
+                  <input
+                    id="eem-subject-room"
+                    type="text"
+                    list="eem-special-room-list"
+                    placeholder="Contoh: Lab IPA, Lab Komputer, Lapangan"
+                    value={subjectSpecialRoom}
+                    onChange={(e) => setSubjectSpecialRoom(e.target.value)}
+                  />
+                  <datalist id="eem-special-room-list">
+                    <option value="Lab IPA" />
+                    <option value="Lab Komputer" />
+                    <option value="Lapangan Utama" />
+                    <option value="Perpustakaan" />
+                    <option value="Studio Seni" />
+                  </datalist>
+                  <small style={{ color: '#526861', fontSize: '12px' }}>
+                    Mencegah dua kelas memakai ruang yang sama di jam bersamaan.
+                  </small>
+                </div>
 
+                <div className="field-group">
+                  <label htmlFor="eem-subject-block">Preferensi Blok JP</label>
+                  <select
+                    id="eem-subject-block"
+                    value={subjectPreferredBlockJP}
+                    onChange={(e) => setSubjectPreferredBlockJP(e.target.value)}
+                  >
+                    <option value="">Standar (2–3 JP berturut)</option>
+                    <option value="2">Blok 2 JP</option>
+                    <option value="3">Blok 3 JP</option>
+                    <option value="4">Blok 4 JP (Praktik / Khusus)</option>
+                  </select>
+                  <small style={{ color: '#526861', fontSize: '12px' }}>
+                    Penjadwal menjaga keutuhan blok agar tidak terpotong istirahat.
+                  </small>
+                </div>
+              </div>
 
               <div className="field-group">
                 <label htmlFor="eem-subject-status">Status Mapel</label>

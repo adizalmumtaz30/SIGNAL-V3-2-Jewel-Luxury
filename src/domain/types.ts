@@ -30,6 +30,7 @@ export interface Teacher {
   nip?: string; // NIP / NPK / NUPTK
   gender?: 'male' | 'female'; // Gender identitas avatar madrasah (male: asatidz/peci, female: ustadzah/jilbab)
   availableDays?: Day[]; // Hari kesiapan mengajar
+  unavailableSlots?: Array<{ day: Day; jpNo: number }>; // Slot jam spesifik guru berhalangan tetap
 }
 
 export interface Subject {
@@ -38,6 +39,9 @@ export interface Subject {
   name: string;
   color: string;
   isActive: boolean;
+  specialRoom?: string; // Ruang khusus eksklusif (misal: Lab IPA, Lab Komputer, Lapangan)
+  preferredBlockJP?: number; // Preferensi blok JP berturut-turut (2-4 JP)
+  maxBlockJP?: number; // Batas maksimum blok JP berturut-turut (default 3, maks 4)
 }
 
 export interface Requirement {
@@ -115,6 +119,8 @@ export interface ScheduleScoreBreakdown {
   doubleBlockCount: number;
   sameDayPenalty: number;
   freeSlotPenalty: number;
+  teacherSpreadPenalty?: number;
+  splitSessionPenalty?: number;
   total: number;
 }
 

@@ -4,6 +4,7 @@ import {
   User,
   GraduationCap,
   BookOpen,
+  ChevronDown,
   Save,
 } from 'lucide-react';
 import type { AppState, Teacher, SchoolClass, Subject, Day } from '../domain/types';
@@ -27,8 +28,6 @@ interface InspectorSlideDrawerProps {
   onNotify: (message: string, kind?: 'success' | 'warning' | 'error' | 'info') => void;
 }
 
-const ALL_DAYS: Day[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-
 export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
   isOpen,
   onClose,
@@ -36,24 +35,45 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
   state,
   onSaveTeacher,
   onSaveClass: _onSaveClass,
-  onSaveSubject: _onSaveSubject,
+  onSaveSubject,
   onNotify,
 }) => {
-  // Teacher form state
-  const [teacherName, setTeacherName] = useState('');
-  const [teacherCode, setTeacherCode] = useState('');
-  const [teacherNip, setTeacherNip] = useState('');
-  const [teacherRole, setTeacherRole] = useState('');
-  const [teacherMaxJp, setTeacherMaxJp] = useState('24');
-  const [teacherGender, setTeacherGender] = useState<'male' | 'female'>('male');
-  const [teacherDays, setTeacherDays] = useState<Day[]>(ALL_DAYS);
-  const [teacherSubjectIds, setTeacherSubjectIds] = useState<string[]>([]);
-  const [teacherIsActive, setTeacherIsActive] = useState(true);
-
   const defaultMaxWeeklyJP =
     state.settings.maxWeeklyJP && state.settings.maxWeeklyJP > 0
       ? state.settings.maxWeeklyJP
       : 24;
+  const initialTeacher = target?.type === 'teacher' ? target.data : undefined;
+  const initialSubject = target?.type === 'subject' ? target.data : undefined;
+
+  // Teacher form state
+  const [teacherName, setTeacherName] = useState(() => initialTeacher?.name ?? '');
+  const [teacherCode, setTeacherCode] = useState(() => initialTeacher?.code ?? '');
+  const [teacherNip, setTeacherNip] = useState(() => initialTeacher?.nip || '');
+  const [teacherRole, setTeacherRole] = useState(() => initialTeacher?.roleTitle || 'Guru Mapel');
+  const [teacherMaxJp, setTeacherMaxJp] = useState(() =>
+    String(initialTeacher?.maxWeeklyJP && initialTeacher.maxWeeklyJP > 0 ? initialTeacher.maxWeeklyJP : defaultMaxWeeklyJP),
+  );
+  const [teacherGender, setTeacherGender] = useState<'male' | 'female'>(() =>
+    initialTeacher ? detectTeacherGender(initialTeacher.name, initialTeacher.roleTitle, initialTeacher.gender) : 'male',
+  );
+  const [teacherDays, setTeacherDays] = useState<Day[]>(() =>
+    initialTeacher?.availableDays && initialTeacher.availableDays.length > 0
+      ? initialTeacher.availableDays
+      : [...state.settings.activeDays],
+  );
+  const [teacherUnavailableSlots, setTeacherUnavailableSlots] = useState<Array<{ day: Day; jpNo: number }>>(() =>
+    initialTeacher?.unavailableSlots ? [...initialTeacher.unavailableSlots] : [],
+  );
+  const [showUnavailableGrid, setShowUnavailableGrid] = useState(false);
+  const [teacherSubjectIds, setTeacherSubjectIds] = useState<string[]>(() => initialTeacher?.subjectIds || []);
+  const [teacherIsActive, setTeacherIsActive] = useState(() => initialTeacher?.isActive ?? true);
+
+  // Subject form state
+  const [subjectSpecialRoom, setSubjectSpecialRoom] = useState(() => initialSubject?.specialRoom ?? '');
+  const [subjectPreferredBlockJP, setSubjectPreferredBlockJP] = useState(() =>
+    initialSubject?.preferredBlockJP ? String(initialSubject.preferredBlockJP) : '',
+  );
+  const [subjectIsActive, setSubjectIsActive] = useState(() => initialSubject?.isActive ?? true);
 
   // Sync state when target changes
   useEffect(() => {
@@ -67,11 +87,18 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
       setTeacherRole(t.roleTitle || 'Guru Mapel');
       setTeacherMaxJp(String(t.maxWeeklyJP && t.maxWeeklyJP > 0 ? t.maxWeeklyJP : defaultMaxWeeklyJP));
       setTeacherGender(detectTeacherGender(t.name, t.roleTitle, t.gender));
-      setTeacherDays(t.availableDays || ALL_DAYS);
+      setTeacherDays(t.availableDays && t.availableDays.length > 0 ? t.availableDays : [...state.settings.activeDays]);
+      setTeacherUnavailableSlots(t.unavailableSlots ? [...t.unavailableSlots] : []);
+      setShowUnavailableGrid(false);
       setTeacherSubjectIds(t.subjectIds || []);
       setTeacherIsActive(t.isActive);
+    } else if (target.type === 'subject') {
+      const s = target.data;
+      setSubjectSpecialRoom(s.specialRoom ?? '');
+      setSubjectPreferredBlockJP(s.preferredBlockJP ? String(s.preferredBlockJP) : '');
+      setSubjectIsActive(s.isActive);
     }
-  }, [target, defaultMaxWeeklyJP]);
+  }, [target, defaultMaxWeeklyJP, state.settings.activeDays]);
 
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -93,6 +120,11 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
       return;
     }
 
+    const activeDaySet = new Set(teacherDays);
+    const cleanedUnavailable = teacherUnavailableSlots.filter(
+      (slot) => activeDaySet.has(slot.day) && slot.jpNo >= 1 && slot.jpNo <= state.settings.teachingPeriodsPerDay,
+    );
+
     const updated: Teacher = {
       ...activeTarget.data,
       name: teacherName.trim(),
@@ -102,12 +134,39 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
       maxWeeklyJP: parsedMaxJp,
       gender: teacherGender,
       availableDays: teacherDays,
+      unavailableSlots: cleanedUnavailable.length > 0 ? cleanedUnavailable : undefined,
       subjectIds: teacherSubjectIds,
       isActive: teacherIsActive,
     };
 
     onSaveTeacher(updated);
     onNotify(`Data ustadz/ustadzah ${updated.name} berhasil diperbarui!`, 'success');
+    onClose();
+  };
+
+  const handleSaveSubject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (activeTarget.type !== 'subject' || !onSaveSubject) return;
+    const trimmedRoom = subjectSpecialRoom.trim();
+    const parsedBlock = subjectPreferredBlockJP ? Number(subjectPreferredBlockJP) : undefined;
+    const validBlock =
+      parsedBlock && Number.isInteger(parsedBlock) && parsedBlock >= 2 && parsedBlock <= 4
+        ? parsedBlock
+        : undefined;
+    const updated: Subject = {
+      ...activeTarget.data,
+      isActive: subjectIsActive,
+      specialRoom: trimmedRoom || undefined,
+      preferredBlockJP: validBlock,
+      maxBlockJP:
+        validBlock === 4
+          ? 4
+          : activeTarget.data.maxBlockJP && validBlock
+            ? Math.max(activeTarget.data.maxBlockJP, validBlock)
+            : activeTarget.data.maxBlockJP,
+    };
+    onSaveSubject(updated);
+    onNotify(`Pengaturan mapel ${updated.name} diperbarui!`, 'success');
     onClose();
   };
 
@@ -490,7 +549,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                   Hari Siap Mengajar (Senin - Sabtu)
                 </span>
                 <div role="group" aria-labelledby="inspector-teacher-days-label" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {ALL_DAYS.map((day) => {
+                  {state.settings.activeDays.map((day) => {
                     const isAvailable = teacherDays.includes(day);
                     return (
                       <button
@@ -514,6 +573,105 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Jam Berhalangan Tetap (Opsional) */}
+              <div style={{ marginBottom: '18px' }}>
+                <section className={`s5-collapsible-section ${showUnavailableGrid ? 'is-open' : ''}`}>
+                  <button
+                    type="button"
+                    className="s5-collapsible-trigger"
+                    aria-expanded={showUnavailableGrid}
+                    onClick={() => setShowUnavailableGrid((v) => !v)}
+                    style={{ padding: '10px 12px' }}
+                  >
+                    <span className="s5-collapsible-trigger-left">
+                      <span>
+                        <span className="s5-collapsible-trigger-title" style={{ fontSize: '12.5px' }}>
+                          Jam Berhalangan Tetap (Opsional)
+                        </span>
+                        <span className="s5-collapsible-trigger-summary s5-tnum" style={{ fontSize: '11.5px' }}>
+                          {teacherUnavailableSlots.length} slot dikunci dari penjadwalan
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronDown size={15} className="s5-collapsible-chevron" aria-hidden="true" />
+                  </button>
+                  {showUnavailableGrid && (
+                    <div className="s5-collapsible-body" style={{ padding: '10px 12px', overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: 'left', padding: '4px', color: '#526861' }}>JP</th>
+                            {state.settings.activeDays.map((day) => (
+                              <th key={day} style={{ textAlign: 'center', padding: '4px', color: '#16483f' }}>
+                                {day.slice(0, 3)}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Array.from({ length: state.settings.teachingPeriodsPerDay }, (_, idx) => idx + 1).map((jpNo) => (
+                            <tr key={jpNo} style={{ borderTop: '1px solid #eef3f0' }}>
+                              <td className="s5-tnum" style={{ padding: '3px 4px', fontWeight: 700 }}>
+                                {jpNo}
+                              </td>
+                              {state.settings.activeDays.map((day) => {
+                                const dayDisabled = !teacherDays.includes(day);
+                                const isBlockedSlot = teacherUnavailableSlots.some(
+                                  (s) => s.day === day && s.jpNo === jpNo,
+                                );
+                                return (
+                                  <td key={day} style={{ padding: '2px', textAlign: 'center' }}>
+                                    <button
+                                      type="button"
+                                      disabled={dayDisabled}
+                                      aria-pressed={isBlockedSlot}
+                                      onClick={() => {
+                                        if (isBlockedSlot) {
+                                          setTeacherUnavailableSlots(
+                                            teacherUnavailableSlots.filter((s) => !(s.day === day && s.jpNo === jpNo)),
+                                          );
+                                        } else {
+                                          setTeacherUnavailableSlots([...teacherUnavailableSlots, { day, jpNo }]);
+                                        }
+                                      }}
+                                      style={{
+                                        width: '100%',
+                                        minHeight: '26px',
+                                        borderRadius: '5px',
+                                        border: dayDisabled
+                                          ? '1px dashed #d8e2dc'
+                                          : isBlockedSlot
+                                            ? '1px solid #e09f96'
+                                            : '1px solid #d5e2db',
+                                        background: dayDisabled
+                                          ? '#f5f7f6'
+                                          : isBlockedSlot
+                                            ? '#fdf0ee'
+                                            : '#f7fbf9',
+                                        color: dayDisabled
+                                          ? '#94a8a1'
+                                          : isBlockedSlot
+                                            ? '#9e2a21'
+                                            : '#27594e',
+                                        fontWeight: 700,
+                                        fontSize: '10.5px',
+                                        cursor: dayDisabled ? 'not-allowed' : 'pointer',
+                                      }}
+                                    >
+                                      {dayDisabled ? '—' : isBlockedSlot ? 'Tutup' : 'Siap'}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
               </div>
 
               {/* Kualifikasi Mata Pelajaran */}
@@ -593,7 +751,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
           )}
 
           {activeTarget.type === 'subject' && (
-            <div>
+            <form id="inspector-subject-form" onSubmit={handleSaveSubject}>
               <div
                 style={{
                   padding: '16px',
@@ -620,11 +778,47 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                     {activeTarget.data.name} ({activeTarget.data.code})
                   </strong>
                   <span style={{ fontSize: '12px', color: '#526861' }}>
-                    Mata Pelajaran KBM Aktif
+                    {subjectIsActive ? 'Mata Pelajaran KBM Aktif' : 'Nonaktif'}
                   </span>
                 </div>
               </div>
-            </div>
+
+              {onSaveSubject && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div className="field-group">
+                    <label htmlFor="inspector-subject-room">Ruang Khusus Eksklusif (Opsional)</label>
+                    <input
+                      id="inspector-subject-room"
+                      type="text"
+                      placeholder="Contoh: Lab IPA, Lab Komputer, Lapangan"
+                      value={subjectSpecialRoom}
+                      onChange={(e) => setSubjectSpecialRoom(e.target.value)}
+                    />
+                  </div>
+                  <div className="field-group">
+                    <label htmlFor="inspector-subject-block">Preferensi Blok JP</label>
+                    <select
+                      id="inspector-subject-block"
+                      value={subjectPreferredBlockJP}
+                      onChange={(e) => setSubjectPreferredBlockJP(e.target.value)}
+                    >
+                      <option value="">Standar (2–3 JP berturut)</option>
+                      <option value="2">Blok 2 JP</option>
+                      <option value="3">Blok 3 JP</option>
+                      <option value="4">Blok 4 JP (Praktik / Khusus)</option>
+                    </select>
+                  </div>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', cursor: 'pointer', color: '#0B2923' }}>
+                    <input
+                      type="checkbox"
+                      checked={subjectIsActive}
+                      onChange={(e) => setSubjectIsActive(e.target.checked)}
+                    />
+                    <span>Mapel aktif di kurikulum</span>
+                  </label>
+                </div>
+              )}
+            </form>
           )}
         </div>
 
@@ -641,6 +835,16 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
             <button
               type="submit"
               form="inspector-teacher-form"
+              className="button button-primary"
+            >
+              <Save size={14} aria-hidden="true" />
+              <span>Simpan Perubahan</span>
+            </button>
+          )}
+          {activeTarget.type === 'subject' && onSaveSubject && (
+            <button
+              type="submit"
+              form="inspector-subject-form"
               className="button button-primary"
             >
               <Save size={14} aria-hidden="true" />

@@ -38,6 +38,7 @@ import { DEFAULT_MADRASAH_IDENTITY, type KopRenderMode } from '../domain/kopIden
 import { OfficialKopSuratPreview } from './OfficialKopSuratPreview';
 import { LivePreviewViewport } from './LivePreviewViewport';
 import { groupClassesForMasterMatrix } from '../utils/matrixGrouping';
+import { exportScheduleXLSX } from '../utils/scheduleXlsxExport';
 import { useTransientConfirm } from './KpiMotion';
 
 interface SchedulePdfExportModalProps {
@@ -504,6 +505,15 @@ export function SchedulePdfExportModal({
       isExporting={isExporting}
       exportDone={exportDone}
       exportLabel={`Unduh Dokumen PDF Resmi (${paperSize.toUpperCase()})`}
+      secondaryAction={{
+        label: 'Unduh Excel (.xlsx)',
+        icon: <FileSpreadsheet size={15} aria-hidden="true" />,
+        title: 'Ekspor jadwal kelas, jadwal guru, dan rekap beban JTM ke Excel',
+        onClick: () => {
+          exportScheduleXLSX(state, liveEntries);
+          onNotify('Workbook Excel (.xlsx) jadwal & rekap JTM berhasil diunduh.', 'success');
+        },
+      }}
       leftPaneContent={
         studioTab === 'layout' ? (
           <>

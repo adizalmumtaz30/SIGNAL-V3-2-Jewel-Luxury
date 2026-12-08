@@ -13,10 +13,11 @@ Dokumen ini menetapkan urutan eksekusi **6 fase terpadu (Fase 0 sampai Fase 5)**
 
 ## Fase 1 — Institutional Rules, Anti-Clash Proof & Neon Sync
 1. `docs/skills/signal-institutional-standards/SKILL.md` — Kunci konstitusi domain SIGNAL V3.2 (beban kelas **40 JP/minggu** jenjang VII–IX, batas JTM guru, invarian anti-bentrok, Kop Surat resmi, penomoran agenda bulan Romawi `I–XII`, serta cetak **A4** & **F4 Landscape**).
-2. `docs/skills/ecc-architect/SKILL.md` — Batas arsitektur modul domain, penyimpanan, dan pemisahan UI.
-3. `docs/skills/ecc-tdd/SKILL.md` — Alur pengujian red-green-refactor dan proteksi regresi.
-4. `docs/skills/trailofbits-testing/SKILL.md` — Uji berbasis properti (property-based testing) untuk membuktikan invarian anti-bentrok penjadwalan.
-5. `docs/skills/trailofbits-review/SKILL.md` — Audit perubahan diferensial agar modifikasi UI tidak menggeser logika domain atau skema penyimpanan.
+2. `docs/skills/signal-anti-clash-scheduler/SKILL.md` — Konstitusi mesin jadwal otomatis deterministik (MRV, backtracking, swap repair, eksklusivitas ruang khusus, keutuhan blok istirahat) dan validasi tukar manual $O(1)$.
+3. `docs/skills/ecc-architect/SKILL.md` — Batas arsitektur modul domain, penyimpanan, dan pemisahan UI.
+4. `docs/skills/ecc-tdd/SKILL.md` — Alur pengujian red-green-refactor dan proteksi regresi.
+5. `docs/skills/trailofbits-testing/SKILL.md` — Uji berbasis properti (property-based testing) untuk membuktikan invarian anti-bentrok penjadwalan.
+6. `docs/skills/trailofbits-review/SKILL.md` — Audit perubahan diferensial agar modifikasi UI tidak menggeser logika domain atau skema penyimpanan.
 6. `docs/skills/neon-official/` — Optimasi Neon PostgreSQL, Data API, auth, realtime, dan object storage bucket `signal-documents`:
    - `docs/skills/neon-official/neon/SKILL.md`
    - `docs/skills/neon-official/neon-postgres/SKILL.md`
