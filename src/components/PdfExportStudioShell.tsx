@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Download, RotateCcw, X } from 'lucide-react';
 import type { KopRenderMode } from '../domain/kopIdentity';
 import { MotionModalDialog } from './KpiMotion';
@@ -59,20 +59,11 @@ export function PdfExportStudioShell<T extends string>({
   exportLabel,
   secondaryAction,
 }: PdfExportStudioShellProps<T>) {
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
-
   return (
     <MotionModalDialog
       panelClassName="modal-panel s5-export-studio-panel"
       ariaLabel={ariaLabel}
+      onClose={onClose}
       onBackdropMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

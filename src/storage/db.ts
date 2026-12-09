@@ -553,11 +553,11 @@ export async function loadAppState(): Promise<AppState> {
           if (!state.settings.phone) state.settings.phone = DEFAULT_MADRASAH_IDENTITY.phone;
           if (!state.settings.kopImageUrl) state.settings.kopImageUrl = DEFAULT_MADRASAH_IDENTITY.kopImageUrl;
         }
-        if (!state.settings.headmasterName) state.settings.headmasterName = 'Drs. H. M. Zainuddin, M.Pd.I';
-        if (!state.settings.headmasterNip) state.settings.headmasterNip = '197405101999031003';
+        if (state.settings.headmasterName === undefined) state.settings.headmasterName = '';
+        if (state.settings.headmasterNip === undefined) state.settings.headmasterNip = '';
         if (!state.settings.headmasterTitle) state.settings.headmasterTitle = 'Kepala Madrasah';
-        if (!state.settings.curriculumLeaderName) state.settings.curriculumLeaderName = 'Ahmad Fauzi, S.Pd.';
-        if (!state.settings.curriculumLeaderNip) state.settings.curriculumLeaderNip = '198204122008011015';
+        if (state.settings.curriculumLeaderName === undefined) state.settings.curriculumLeaderName = '';
+        if (state.settings.curriculumLeaderNip === undefined) state.settings.curriculumLeaderNip = '';
         if (!state.settings.curriculumLeaderTitle) state.settings.curriculumLeaderTitle = 'Waka Bidang Kurikulum';
       }
 

@@ -38,7 +38,7 @@ function setPageResetIfNeeded(setter: (page: number) => void) {
   setter(1);
 }
 
-function NumericJpInput({
+export function NumericJpInput({
   value,
   ariaLabel,
   onCommit,
@@ -78,12 +78,6 @@ function NumericJpInput({
       onChange={(e) => {
         const cleaned = e.target.value.replace(/[^0-9]/g, '').slice(0, 2);
         setDraft(cleaned);
-        if (cleaned.length > 0) {
-          const parsed = Number.parseInt(cleaned, 10);
-          if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 50) {
-            onCommit(parsed);
-          }
-        }
       }}
       onBlur={() => commitDraft(draft)}
       onKeyDown={(e) => {
@@ -133,17 +127,6 @@ export function RequirementsScreen({
   const [copySourceClassId, setCopySourceClassId] = useState<string>(() => state.classes[0]?.id ?? '');
   const [copyTargetClassId, setCopyTargetClassId] = useState<string>(() => state.classes[1]?.id ?? state.classes[0]?.id ?? '');
   const [pendingDeleteReq, setPendingDeleteReq] = useState<Requirement | null>(null);
-
-  useEffect(() => {
-    if (!pendingDeleteReq) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPendingDeleteReq(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingDeleteReq]);
 
   useEffect(() => {
     setReqPage(1);

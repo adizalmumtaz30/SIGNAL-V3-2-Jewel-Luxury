@@ -590,7 +590,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                         <span className="s5-collapsible-trigger-title" style={{ fontSize: '12.5px' }}>
                           Jam Berhalangan Tetap (Opsional)
                         </span>
-                        <span className="s5-collapsible-trigger-summary s5-tnum" style={{ fontSize: '11.5px' }}>
+                        <span className="s5-collapsible-trigger-summary s5-tnum" style={{ fontSize: '12px' }}>
                           {teacherUnavailableSlots.length} slot dikunci dari penjadwalan
                         </span>
                       </span>
@@ -599,7 +599,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                   </button>
                   {showUnavailableGrid && (
                     <div className="s5-collapsible-body" style={{ padding: '10px 12px', overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                         <thead>
                           <tr>
                             <th style={{ textAlign: 'left', padding: '4px', color: '#526861' }}>JP</th>
@@ -656,7 +656,7 @@ export const InspectorSlideDrawer: React.FC<InspectorSlideDrawerProps> = ({
                                             ? '#9e2a21'
                                             : '#27594e',
                                         fontWeight: 700,
-                                        fontSize: '10.5px',
+                                        fontSize: '12px',
                                         cursor: dayDisabled ? 'not-allowed' : 'pointer',
                                       }}
                                     >

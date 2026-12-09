@@ -175,19 +175,19 @@ export function AttendancePdfExportModal({
     () => state.settings.headmasterTitle || 'Kepala Madrasah',
   );
   const [principalName, setPrincipalName] = useState<string>(
-    () => state.settings.headmasterName || 'H. Ahmad Fauzi, S.Ag., M.Pd.I.',
+    () => (state.settings.headmasterName ?? '').trim(),
   );
   const [principalNip, setPrincipalNip] = useState<string>(
-    () => state.settings.headmasterNip || '19750812 200212 1 003',
+    () => (state.settings.headmasterNip ?? '').trim(),
   );
   const [officerTitle, setOfficerTitle] = useState<string>(
     () => state.settings.curriculumLeaderTitle || 'Koordinator Akademik & Kurikulum',
   );
   const [officerName, setOfficerName] = useState<string>(
-    () => state.settings.curriculumLeaderName || 'Siti Aminah, S.Pd.I., M.Pd.',
+    () => (state.settings.curriculumLeaderName ?? '').trim(),
   );
   const [officerNip, setOfficerNip] = useState<string>(
-    () => state.settings.curriculumLeaderNip || '19820315 200901 2 008',
+    () => (state.settings.curriculumLeaderNip ?? '').trim(),
   );
 
   const [teacherSearch, setTeacherSearch] = useState<string>('');
@@ -276,13 +276,13 @@ export function AttendancePdfExportModal({
     setDocumentTitle(isMultiMonth ? DEFAULT_MULTI_TITLE : DEFAULT_SINGLE_TITLE);
     setSignerCity(state.settings.city || DEFAULT_MADRASAH_IDENTITY.city);
     setPrincipalTitle(state.settings.headmasterTitle || 'Kepala Madrasah');
-    setPrincipalName(state.settings.headmasterName || 'H. Ahmad Fauzi, S.Ag., M.Pd.I.');
-    setPrincipalNip(state.settings.headmasterNip || '19750812 200212 1 003');
+    setPrincipalName((state.settings.headmasterName ?? '').trim());
+    setPrincipalNip((state.settings.headmasterNip ?? '').trim());
     setOfficerTitle(
       state.settings.curriculumLeaderTitle || 'Koordinator Akademik & Kurikulum',
     );
-    setOfficerName(state.settings.curriculumLeaderName || 'Siti Aminah, S.Pd.I., M.Pd.');
-    setOfficerNip(state.settings.curriculumLeaderNip || '19820315 200901 2 008');
+    setOfficerName((state.settings.curriculumLeaderName ?? '').trim());
+    setOfficerNip((state.settings.curriculumLeaderNip ?? '').trim());
     onNotify('Seluruh teks dokumen resmi dikembalikan sesuai Pengaturan Madrasah.', 'info');
   };
 
@@ -1025,6 +1025,20 @@ export function AttendancePdfExportModal({
                   Periode {activePeriodLabel} belum memiliki catatan presensi. Isi di tab Harian atau Massal agar persentase terhitung otomatis.
                 </div>
               )}
+
+              {includeSignature && (!principalName.trim() || !officerName.trim()) && (
+                <div className="lpv-conflict-warning-banner" role="status">
+                  <span>
+                    <strong>Penandatangan Belum Lengkap:</strong> Nama{' '}
+                    {!principalName.trim() && !officerName.trim()
+                      ? 'Kepala Madrasah & Pemeriksa'
+                      : !principalName.trim()
+                      ? 'Kepala Madrasah'
+                      : 'Pemeriksa / Koordinator'}{' '}
+                    kosong — garis tanda tangan akan dicetak tanpa nama.
+                  </span>
+                </div>
+              )}
             </div>
           }
         >
@@ -1071,7 +1085,7 @@ export function AttendancePdfExportModal({
                           <div style={{ fontWeight: 600, color: '#0F201C' }}>{officerTitle}</div>
                           <div style={{ height: '34px' }} />
                           <div style={{ fontWeight: 700, color: '#0B2923', textDecoration: 'underline' }}>
-                            {officerName}
+                            {officerName.trim() || '_________________________'}
                           </div>
                           <div className="s5-tnum">
                             {formatCleanNip(officerNip) ? `NIP. ${formatCleanNip(officerNip)}` : 'NIP. —'}
@@ -1086,7 +1100,7 @@ export function AttendancePdfExportModal({
                           </div>
                           <div style={{ height: '34px' }} />
                           <div style={{ fontWeight: 700, color: '#0B2923', textDecoration: 'underline' }}>
-                            {principalName}
+                            {principalName.trim() || '_________________________'}
                           </div>
                           <div className="s5-tnum">
                             {formatCleanNip(principalNip) ? `NIP. ${formatCleanNip(principalNip)}` : 'NIP. —'}

@@ -904,8 +904,12 @@ export function TemplateManager({
                     <div key={i}>• {err}</div>
                   ))}
                   {draftValidation.warnings.map((w, i) => (
-                    <div key={i} style={{ color: '#855318' }}>
-                      ⚠ {w}
+                    <div
+                      key={i}
+                      style={{ color: '#855318', display: 'flex', alignItems: 'flex-start', gap: '6px' }}
+                    >
+                      <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+                      <span>{w}</span>
                     </div>
                   ))}
                 </div>

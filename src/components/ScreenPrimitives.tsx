@@ -253,8 +253,8 @@ export function EmptyState({
 }) {
   return (
     <div className="empty-state">
-      <div className="empty-icon">
-        <Icon size={25} />
+      <div className="empty-icon" aria-hidden="true">
+        <Icon size={25} aria-hidden="true" />
       </div>
       <h3>{title}</h3>
       <p>{description}</p>
@@ -279,20 +279,21 @@ export function Modal({
   return (
     <MotionModalDialog
       ariaLabel={title}
+      onClose={onClose}
       onBackdropMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="modal-head">
-        <div className="modal-title-icon">
-          <Icon size={20} />
+        <div className="modal-title-icon" aria-hidden="true">
+          <Icon size={20} aria-hidden="true" />
         </div>
         <div>
           <h2>{title}</h2>
           <p>{subtitle}</p>
         </div>
-        <button className="icon-button" onClick={onClose} aria-label="Tutup dialog">
-          <X size={17} />
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Tutup dialog">
+          <X size={17} aria-hidden="true" />
         </button>
       </div>
       {children}

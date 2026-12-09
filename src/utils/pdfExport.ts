@@ -510,14 +510,24 @@ function addSignatureBlock(
 
   const city = customSigners?.city || s.city || 'Kota Madrasah';
   const leftTitle = (customSigners?.leftTitle || s.curriculumLeaderTitle || 'Waka Bidang Kurikulum').trim();
-  const leftName = (customSigners?.leftName || s.curriculumLeaderName || 'Ahmad Fauzi, S.Pd.').trim();
+  const rawLeftName = (
+    customSigners?.leftName !== undefined
+      ? customSigners.leftName
+      : (s.curriculumLeaderName ?? '')
+  ).trim();
+  const leftName = rawLeftName || '_________________________';
   const leftNip = formatCleanNip(customSigners?.leftNip ?? s.curriculumLeaderNip);
 
   const rightTitle = (
     customSigners?.rightTitle ||
     buildRightSignerTitle(s.headmasterTitle, s.schoolName)
   ).trim();
-  const rightName = (customSigners?.rightName || s.headmasterName || 'Drs. H. M. Zainuddin, M.Pd.I').trim();
+  const rawRightName = (
+    customSigners?.rightName !== undefined
+      ? customSigners.rightName
+      : (s.headmasterName ?? '')
+  ).trim();
+  const rightName = rawRightName || '_________________________';
   const rightNip = formatCleanNip(customSigners?.rightNip ?? s.headmasterNip);
 
   const bodyFontSize = forceCurrentPage ? 7.4 : 8.0;

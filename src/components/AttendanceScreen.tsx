@@ -69,6 +69,7 @@ interface AttendanceScreenProps {
   state: AppState;
   onUpdateState: (updater: (prev: AppState) => AppState) => void;
   onNotify: (message: string, kind?: 'success' | 'warning' | 'error' | 'info') => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type AttendanceTab = 'daily' | 'monthly' | 'teacher' | 'recap' | 'holidays';
@@ -279,7 +280,7 @@ const DailyAttendanceRow = memo(function DailyAttendanceRow({
   );
 });
 
-export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceScreenProps) {
+export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange }: AttendanceScreenProps) {
   const [activeTab, setActiveTab] = useState<AttendanceTab>('daily');
   const [currentDate, setCurrentDate] = useState(() => getLocalIsoDate());
   const [currentMonth, setCurrentMonth] = useState(() => getLocalYearMonth());
@@ -294,6 +295,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
     Record<string, { status: AttendanceStatus; notes: string }>
   >({});
   const [dailyInitializedDate, setDailyInitializedDate] = useState<string>('');
+  const [dailyDirty, setDailyDirty] = useState(false);
   const [dailySearch, setDailySearch] = useState('');
   const [dailyStatusFilter, setDailyStatusFilter] = useState<string>('all');
   const [dailyPage, setDailyPage] = useState(1);
@@ -415,6 +417,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       }
       setDailyEntries(map);
       setDailyInitializedDate(currentDate);
+      setDailyDirty(false);
       return;
     }
 
@@ -435,6 +438,16 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       return changed ? next : prev;
     });
   }, [currentDate, dailyInitializedDate, attendanceList, activeTeachers]);
+
+  useEffect(() => {
+    onDirtyChange?.(dailyDirty);
+  }, [dailyDirty, onDirtyChange]);
+
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false);
+    };
+  }, [onDirtyChange]);
 
   // Toggle official calendar event in 1 click (add if absent, remove if already registered)
   const handleQuickToggleOfficialEvent = (event: OfficialCalendarEvent) => {
@@ -516,6 +529,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
         attendance: [...withoutCurrentDate, ...newRecords],
       };
     });
+    setDailyDirty(false);
     onNotify(`Presensi harian ${formatLocalDate(currentDate)} berhasil disimpan.`, 'success');
   };
 
@@ -525,6 +539,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       updated[t.id] = { ...(updated[t.id] ?? { notes: '' }), status: 'HADIR' };
     }
     setDailyEntries(updated);
+    setDailyDirty(true);
     onNotify('Seluruh guru disetel Hadir untuk tanggal aktif.', 'info');
   };
 
@@ -553,6 +568,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
         attendance: [...withoutCurrentDate, ...newRecords],
       };
     });
+    setDailyDirty(false);
     onNotify(`Seluruh ${activeTeachers.length} guru ditandai Hadir & disimpan (${formatLocalDate(currentDate)}).`, 'success');
   };
 
@@ -1267,6 +1283,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       ...prev,
       [teacherId]: { ...(prev[teacherId] ?? { status: 'HADIR', notes: '' }), status },
     }));
+    setDailyDirty(true);
   }, []);
 
   const handleDailyNoteChange = useCallback((teacherId: string, notes: string) => {
@@ -1274,6 +1291,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       ...prev,
       [teacherId]: { ...(prev[teacherId] ?? { status: 'HADIR', notes: '' }), notes },
     }));
+    setDailyDirty(true);
   }, []);
 
   const handleDailyBulkStatus = (status: AttendanceStatus) => {
@@ -1298,6 +1316,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
       }));
       return { ...prev, attendance: [...remaining, ...updatedRecords] };
     });
+    setDailyDirty(false);
     onNotify(
       `Status ${validDailySelectedIds.length} pendidik terpilih diubah ke "${STATUS_CONFIG[status].label}" (${formatCompactDate(currentDate)}).`,
       'success',
@@ -1344,6 +1363,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify }: AttendanceS
         (a) => !(a.date === currentDate && idSet.has(a.teacherId)),
       ),
     }));
+    setDailyDirty(false);
     onNotify(
       `Catatan presensi ${validDailySelectedIds.length} pendidik pada ${formatCompactDate(currentDate)} berhasil dihapus.`,
       'info',

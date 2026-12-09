@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, HardDrive, Search, ShieldCheck, X, type LucideIcon } from 'lucide-react';
@@ -32,6 +32,7 @@ export interface SovereignSidebarProps {
   onCloseMobile: () => void;
   onOpenCommandPalette: () => void;
   onClickVault: () => void;
+  mobileTriggerRef?: RefObject<HTMLButtonElement | null>;
 }
 
 const RAIL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -66,11 +67,18 @@ function SidebarPortalTooltip({
     }
     if (!coords) return;
     const hide = () => setCoords(null);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCoords(null);
+      }
+    };
     window.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('scroll', hide, true);
       window.removeEventListener('resize', hide);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [enabled, coords]);
 
@@ -166,9 +174,66 @@ export function SovereignSidebar({
   onCloseMobile,
   onOpenCommandPalette,
   onClickVault,
+  mobileTriggerRef,
 }: SovereignSidebarProps) {
   const shouldReduceMotion = useReducedMotion();
   const effectiveCollapsed = sidebarCollapsed && !sidebarOpen;
+  const asideRef = useRef<HTMLElement | null>(null);
+  const wasMobileOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (sidebarOpen) {
+      wasMobileOpenRef.current = true;
+      const timer = window.setTimeout(() => {
+        const aside = asideRef.current;
+        if (aside && !aside.contains(document.activeElement)) {
+          const firstBtn = aside.querySelector<HTMLElement>(
+            'button:not([disabled]), a[href]',
+          );
+          firstBtn?.focus();
+        }
+      }, 25);
+
+      const handleDrawerTab = (e: KeyboardEvent) => {
+        if (e.key !== 'Tab' || !asideRef.current) return;
+        if (document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 0) return;
+        const focusables = Array.from(
+          asideRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => !el.hasAttribute('hidden') && el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !asideRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !asideRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      };
+
+      window.addEventListener('keydown', handleDrawerTab);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener('keydown', handleDrawerTab);
+      };
+    }
+
+    if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      window.requestAnimationFrame(() => {
+        if (mobileTriggerRef?.current?.isConnected) {
+          mobileTriggerRef.current.focus();
+        }
+      });
+    }
+  }, [sidebarOpen, mobileTriggerRef]);
 
   return (
     <>
@@ -179,6 +244,7 @@ export function SovereignSidebar({
       />
 
       <aside
+        ref={asideRef}
         className={`sidebar ${sidebarOpen ? 'is-open' : ''} ${effectiveCollapsed ? 'sidebar-collapsed' : ''}`}
         aria-label="Navigasi utama"
       >

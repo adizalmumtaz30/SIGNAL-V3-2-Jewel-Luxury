@@ -27,6 +27,7 @@ import {
   Undo2,
   Users,
   WandSparkles,
+  XCircle,
 } from 'lucide-react';
 import type { AppState, Day, ScheduleEntry, SchoolClass, Subject, Teacher, TimeSlot } from '../domain/types';
 import { getTimelineRows, isSlotBlocked, jpToAstronomical, type TimelineRow } from '../domain/time';
@@ -329,8 +330,22 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                             : `Klik untuk mengisi jadwal Kelas ${clsName} pada ${day}, JP ${jpNo}`
                         }
                       >
-                        <span>
-                          {isSwapConflict ? '✕ Bentrok' : isSwapReady ? '↳ Pindah Sini' : assignReady && selectedUnplaced ? '+ Pasang' : '+ Isi'}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          {isSwapConflict ? (
+                            <>
+                              <XCircle size={12} aria-hidden="true" />
+                              <span>Bentrok</span>
+                            </>
+                          ) : isSwapReady ? (
+                            <>
+                              <ArrowLeftRight size={12} aria-hidden="true" />
+                              <span>Pindah Sini</span>
+                            </>
+                          ) : assignReady && selectedUnplaced ? (
+                            '+ Pasang'
+                          ) : (
+                            '+ Isi'
+                          )}
                         </span>
                       </button>
                         );
@@ -495,6 +510,7 @@ export function ScheduleScreen({
   onSelectClass,
   highlightedSlot,
   onClearHighlightedSlot,
+  onJumpToSlot,
   onEditSlot,
   onClearSlot,
   onAssignSlot,
@@ -517,6 +533,7 @@ export function ScheduleScreen({
   onSelectClass: (value: string) => void;
   highlightedSlot?: { classId: string; day: Day; jpNo: number } | null;
   onClearHighlightedSlot?: () => void;
+  onJumpToSlot?: (classId: string, day: Day, jpNo: number) => void;
   onEditSlot: (classId: string, day: Day, jpNo: number) => void;
   onClearSlot?: (classId: string, day: Day, jpNo: number) => void;
   onAssignSlot?: (classId: string, day: Day, jpNo: number, subjectId: string, teacherId: string) => void;
@@ -601,6 +618,9 @@ export function ScheduleScreen({
     (filterTeacherId ? 1 : 0) +
     (filterSubjectId ? 1 : 0);
 
+  const cellMenuRef = useRef<HTMLDivElement | null>(null);
+  const cellMenuTriggerRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!viewOptionsOpen && !filterPopoverOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -617,7 +637,12 @@ export function ScheduleScreen({
       }
     };
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0
+      ) {
+        e.stopPropagation();
         setViewOptionsOpen(false);
         setFilterPopoverOpen(false);
       }
@@ -631,15 +656,47 @@ export function ScheduleScreen({
   }, [viewOptionsOpen, filterPopoverOpen, filterFloating.refs.floating, viewFloating.refs.floating]);
 
   useEffect(() => {
-    if (!cellMenu) return;
+    if (!cellMenu) {
+      if (cellMenuTriggerRef.current?.isConnected) {
+        cellMenuTriggerRef.current.focus();
+      }
+      cellMenuTriggerRef.current = null;
+      return;
+    }
+    if (!cellMenuTriggerRef.current && document.activeElement instanceof HTMLElement) {
+      cellMenuTriggerRef.current = document.activeElement;
+    }
+    const focusTimer = window.setTimeout(() => {
+      const firstItem = cellMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+      firstItem?.focus();
+    }, 15);
     const handleClose = () => setCellMenu(null);
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCellMenu(null);
+      if (document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 0) return;
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setCellMenu(null);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const items = Array.from(
+          cellMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+        );
+        if (items.length === 0) return;
+        e.preventDefault();
+        const cur = items.indexOf(document.activeElement as HTMLButtonElement);
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? (cur + 1) % items.length
+            : (cur - 1 + items.length) % items.length;
+        items[nextIdx]?.focus();
+      }
     };
     window.addEventListener('click', handleClose);
     window.addEventListener('scroll', handleClose, true);
     window.addEventListener('keydown', handleKey);
     return () => {
+      window.clearTimeout(focusTimer);
       window.removeEventListener('click', handleClose);
       window.removeEventListener('scroll', handleClose, true);
       window.removeEventListener('keydown', handleKey);
@@ -649,7 +706,14 @@ export function ScheduleScreen({
   useEffect(() => {
     if (!swapSource) return;
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSwapSource(null);
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0
+      ) {
+        e.stopPropagation();
+        setSwapSource(null);
+      }
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
@@ -1255,6 +1319,19 @@ export function ScheduleScreen({
             </MotionPopover>
           </div>
 
+          {lastMove && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={onUndoMove}
+              title={`Urungkan: ${lastMove.description}`}
+              aria-label={`Urungkan perubahan terakhir: ${lastMove.description}`}
+            >
+              <Undo2 size={14} aria-hidden="true" />
+              <span>Urungkan</span>
+            </button>
+          )}
+
           <Button onClick={onPublish} disabled={!hasEntries || !report.valid}>
             <Check size={15} aria-hidden="true" /> Terbitkan Jadwal
           </Button>
@@ -1593,8 +1670,12 @@ export function ScheduleScreen({
                                               : `Kelas ${clsLabel} · ${sub?.name || 'Mapel'}${sub?.specialRoom ? ` [${sub.specialRoom}]` : ''}\nKlik untuk membuka di Editor Per-Kelas`
                                           }
                                           onClick={() => {
-                                            if (cls) onSelectClass(cls.id);
-                                            setViewMode('single');
+                                            if (cls && onJumpToSlot) {
+                                              onJumpToSlot(cls.id, day, jpNo);
+                                            } else {
+                                              if (cls) onSelectClass(cls.id);
+                                              setViewMode('single');
+                                            }
                                           }}
                                         >
                                           <div className="master-slot-subject s5-tnum">
@@ -1799,6 +1880,7 @@ export function ScheduleScreen({
 
       {cellMenu && (
         <div
+          ref={cellMenuRef}
           className="quick-cell-popover"
           role="menu"
           aria-label={`Aksi cepat slot ${cellMenu.day} JP ${cellMenu.jpNo}`}

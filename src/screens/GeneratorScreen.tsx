@@ -28,7 +28,7 @@ import {
 import { getActionLabelForIssue, getTargetScreenForIssue } from '../domain/validationLabels';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { KpiAnimatedNumber, KpiMotionCard, MotionModalDialog } from '../components/KpiMotion';
-import { Button, Card, EmptyState, StatusPill, TelemetrySpecPill, type ScreenId } from '../components/ScreenPrimitives';
+import { Button, Card, EmptyState, Modal, StatusPill, TelemetrySpecPill, type ScreenId } from '../components/ScreenPrimitives';
 
 export function GeneratorScreen({
   state,
@@ -58,6 +58,7 @@ export function GeneratorScreen({
   const [autoOpenSchedule, setAutoOpenSchedule] = useState<boolean>(false);
   const [showPreflightDetails, setShowPreflightDetails] = useState<boolean>(false);
   const [previewCandidate, setPreviewCandidate] = useState<ScheduleCandidate | null>(null);
+  const [pendingDeleteCandidate, setPendingDeleteCandidate] = useState<ScheduleCandidate | null>(null);
 
   const statuses: Record<GeneratorStatus, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' | 'info' }> = {
     QUEUED: { label: 'Menunggu', tone: 'neutral' },
@@ -361,18 +362,7 @@ export function GeneratorScreen({
                 value={seedInput}
                 disabled={isGenerating}
                 onChange={(e) => setSeedInput(e.target.value.replace(/[^\d]/g, ''))}
-                className="s5-tnum"
-                style={{
-                  width: '140px',
-                  height: '38px',
-                  padding: '0 12px',
-                  borderRadius: '10px',
-                  border: '1px solid #C9D7D0',
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                  color: '#163830',
-                  background: '#FFFFFF',
-                }}
+                className="s5-gen-seed-input s5-tnum"
               />
             </div>
           </div>
@@ -593,8 +583,8 @@ export function GeneratorScreen({
                             <button
                               type="button"
                               className="s5-dock-btn is-icon-only is-danger s5-tooltip-end"
-                              onClick={() => onDeleteCandidate(cand.id)}
-                              aria-label="Hapus kandidat dari riwayat"
+                              onClick={() => setPendingDeleteCandidate(cand)}
+                              aria-label={`Hapus kandidat ${cand.label} dari riwayat`}
                               data-s5-tooltip="Hapus kandidat"
                             >
                               <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -622,6 +612,7 @@ export function GeneratorScreen({
           <MotionModalDialog
             ariaLabel={`Pratinjau ${previewCandidate.label}`}
             panelStyle={{ maxWidth: '640px', width: '92vw' }}
+            onClose={() => setPreviewCandidate(null)}
             onBackdropMouseDown={(e) => e.target === e.currentTarget && setPreviewCandidate(null)}
           >
             <div className="modal-head" style={{ borderBottom: '1px solid #e7e5da', paddingBottom: '14px' }}>
@@ -640,22 +631,22 @@ export function GeneratorScreen({
             </div>
 
             <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))', gap: '10px' }}>
-                <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #DCE6E0', background: '#F8FAF7' }}>
+              <div className="s5-cand-kpi-grid">
+                <div className="s5-cand-kpi-box">
                   <span style={{ fontSize: '12px', color: '#526861', display: 'block', fontWeight: 600 }}>Skor Total</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#0B2923' }}>{previewCandidate.score}</strong>
                 </div>
-                <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #B4DEC9', background: '#F6FBF8' }}>
+                <div className="s5-cand-kpi-box is-ok">
                   <span style={{ fontSize: '12px', color: '#166534', display: 'block', fontWeight: 600 }}>Bonus Blok 2 JP</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#166534' }}>+{bd.doubleBlockBonus}</strong>
                   <small style={{ fontSize: '12px', color: '#526861', display: 'block' }}>{bd.doubleBlockCount} blok berurutan</small>
                 </div>
-                <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EAD39C', background: '#FFFDF5' }}>
+                <div className="s5-cand-kpi-box is-warn">
                   <span style={{ fontSize: '12px', color: '#92400E', display: 'block', fontWeight: 600 }}>Penalti Tumpuk</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#92400E' }}>-{bd.sameDayPenalty}</strong>
                   <small style={{ fontSize: '12px', color: '#78350F', display: 'block' }}>Mapel sama terpisah</small>
                 </div>
-                <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #F3C4BE', background: '#FFF8F7' }}>
+                <div className="s5-cand-kpi-box is-danger">
                   <span style={{ fontSize: '12px', color: '#9E2A21', display: 'block', fontWeight: 600 }}>Penalti Kosong</span>
                   <strong className="s5-tnum" style={{ fontSize: '20px', color: '#9E2A21' }}>-{bd.freeSlotPenalty}</strong>
                   <small style={{ fontSize: '12px', color: '#7E1E16', display: 'block' }}>Celah kosong kelas</small>
@@ -674,16 +665,7 @@ export function GeneratorScreen({
                     return (
                       <div
                         key={cls.id}
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: '8px',
-                          border: `1px solid ${isExact ? '#B4DEC9' : '#EAD39C'}`,
-                          background: isExact ? '#F6FBF8' : '#FFFDF5',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          fontSize: '12px',
-                        }}
+                        className={`s5-cand-class-pill ${isExact ? '' : 'is-warn'}`.trim()}
                       >
                         <strong style={{ color: '#0B2923' }}>Kelas {cls.name}</strong>
                         <span className={`s5-inline-badge ${isExact ? 'tone-ok' : 'tone-warn'}`}>
@@ -719,6 +701,63 @@ export function GeneratorScreen({
           </MotionModalDialog>
         );
       })()}
+
+      {pendingDeleteCandidate && (
+        <Modal
+          title="Konfirmasi Hapus Kandidat"
+          subtitle="Kandidat solusi jadwal akan dihapus dari daftar perbandingan."
+          icon={AlertTriangle}
+          onClose={() => setPendingDeleteCandidate(null)}
+        >
+          <div className="s5-bulk-confirm-body">
+            <div className="s5-bulk-confirm-callout is-danger" role="alert">
+              <div className="s5-bulk-confirm-callout-icon" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </div>
+              <div className="s5-bulk-confirm-callout-copy">
+                <strong>Hapus {pendingDeleteCandidate.label}?</strong>
+                <p>
+                  Kandidat ini tidak dapat dikembalikan setelah dihapus. Draf atau jadwal resmi yang sedang aktif tetap aman.
+                </p>
+              </div>
+            </div>
+
+            <div className="s5-bulk-confirm-preview">
+              <span className="s5-bulk-confirm-preview-title">Detail Kandidat Terpilih</span>
+              <div className="s5-bulk-confirm-chips">
+                <span className="s5-bulk-confirm-chip">
+                  <span>{pendingDeleteCandidate.label}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>Skor {pendingDeleteCandidate.score}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>Seed #{pendingDeleteCandidate.seed}</span>
+                </span>
+                <span className="s5-bulk-confirm-chip">
+                  <span>{pendingDeleteCandidate.entries.length} penempatan</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <Button variant="quiet" onClick={() => setPendingDeleteCandidate(null)}>
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                icon={Trash2}
+                onClick={() => {
+                  onDeleteCandidate(pendingDeleteCandidate.id);
+                  setPendingDeleteCandidate(null);
+                }}
+              >
+                Ya, Hapus Kandidat
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

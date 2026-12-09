@@ -130,13 +130,25 @@ export function resolveElementBoundText(
       const idVal = (recipient.nisn || recipient.primaryIdValue || '0123456789')
         .replace(/[^A-Z0-9-]/gi, '')
         .slice(0, 14);
-      const prefix = institutionProfile.institutionName.toLowerCase().includes('darut')
-        ? 'MTSDTAH'
-        : 'SAKALA';
+      const words = institutionProfile.institutionName
+        .replace(/[^A-Za-z0-9\s]/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const prefix =
+        words.length > 0
+          ? words
+              .map((w) => w[0])
+              .join('')
+              .toUpperCase()
+              .slice(0, 7)
+          : 'SAKALA';
       return `${prefix}-${idVal || '2026'}`;
     }
     case 'institutionAddress':
-      return `${institutionProfile.institutionName}\n${institutionProfile.subHeader || 'Depok - Jawa Barat'}`;
+      return [institutionProfile.institutionName, institutionProfile.subHeader]
+        .filter((part) => Boolean(part && part.trim()))
+        .join('\n');
     default:
       return el.content;
   }

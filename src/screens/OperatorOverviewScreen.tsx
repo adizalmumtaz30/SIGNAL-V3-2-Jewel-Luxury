@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
@@ -58,6 +59,7 @@ export function OperatorOverviewScreen({
   onLaunchPersuratan?: (request: PersuratanLaunchRequest) => void;
   onLaunchTeachingSk?: () => void;
 }) {
+  const shouldReduceMotion = useReducedMotion();
   const activeClasses = state.classes.filter((c) => c.isActive);
   const activeTeachers = state.teachers.filter((t) => t.isActive);
   const classCount = activeClasses.length;
@@ -187,7 +189,11 @@ export function OperatorOverviewScreen({
                   strokeDasharray={251.2}
                   strokeDashoffset={251.2 - (Math.max(0, Math.min(100, readiness)) / 100) * 251.2}
                   strokeLinecap="round"
-                  style={{ transition: 'stroke-dashoffset 0.7s cubic-bezier(0.16, 1, 0.3, 1)' }}
+                  style={{
+                    transition: shouldReduceMotion
+                      ? 'none'
+                      : 'stroke-dashoffset 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
+                  }}
                 />
               </svg>
               <span className="s5-header-readiness-pct s5-tnum">{readiness}%</span>

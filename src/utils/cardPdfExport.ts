@@ -174,7 +174,7 @@ export function resolveInstitutionProfileFromSettings(
   return {
     id: profile?.id ?? 'default',
     institutionName:
-      profile?.institutionName?.trim() || settings.schoolName?.trim() || 'MTs Daruttafsir Al-Husaini',
+      profile?.institutionName?.trim() || settings.schoolName?.trim() || 'Madrasah',
     subHeader:
       profile?.subHeader?.trim() ||
       [settings.address, settings.city].filter(Boolean).join(', ') ||

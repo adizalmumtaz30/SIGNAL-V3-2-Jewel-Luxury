@@ -317,14 +317,14 @@ export function ValidationScreen({
       )}
 
       {combined.length === 0 ? (
-        <div className="surface-card" style={{ padding: '32px 24px', textAlign: 'center', background: '#f5faf7', border: '1px solid #c3e5d0' }}>
-          <div aria-hidden="true" style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#d1fae5', color: '#065f46', display: 'grid', placeItems: 'center', margin: '0 auto 12px' }}>
+        <div className="surface-card s5-validation-success-card">
+          <div aria-hidden="true" className="s5-validation-success-icon">
             <CheckCircle2 size={26} aria-hidden="true" />
           </div>
-          <h3 style={{ margin: '0 0 6px', fontSize: '17px', color: '#065f46', fontWeight: 700 }}>
+          <h3>
             Audit Kepatuhan: 100% Bebas Bentrok
           </h3>
-          <p style={{ margin: '0 0 16px', color: '#16483f', fontSize: '13px', maxWidth: '520px', marginLeft: 'auto', marginRight: 'auto' }}>
+          <p>
             Seluruh jadwal KBM, kuota rombel &amp; beban guru terverifikasi bebas konflik.
           </p>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>

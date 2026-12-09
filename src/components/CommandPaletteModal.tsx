@@ -17,6 +17,10 @@ import {
   Award,
   CreditCard,
   Database,
+  Home,
+  BookOpen,
+  WandSparkles,
+  Settings,
   X,
 } from 'lucide-react';
 import type { AppState, Teacher } from '../domain/types';
@@ -32,8 +36,24 @@ export interface CommandPaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
   state: AppState;
-  onNavigate: (view: 'schedule' | 'master' | 'workload' | 'attendance' | 'settings' | 'persuratan' | 'cards' | 'history' | 'backup') => void;
+  onNavigate: (
+    view:
+      | 'overview'
+      | 'requirements'
+      | 'validation'
+      | 'generator'
+      | 'schedule'
+      | 'master'
+      | 'workload'
+      | 'attendance'
+      | 'settings'
+      | 'persuratan'
+      | 'cards'
+      | 'history'
+      | 'backup',
+  ) => void;
   onOpenStudentsMaster?: () => void;
+  onOpenSubjectsMaster?: () => void;
   onLaunchPersuratan?: (request: PersuratanLaunchRequest) => void;
   onLaunchTeachingSk?: () => void;
   onSelectTeacher?: (teacher: Teacher) => void;
@@ -65,6 +85,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   state,
   onNavigate,
   onOpenStudentsMaster,
+  onOpenSubjectsMaster,
   onLaunchPersuratan,
   onLaunchTeachingSk,
   onSelectTeacher,
@@ -77,6 +98,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -90,7 +112,11 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       const timer = setTimeout(() => inputRef.current?.focus(), 30);
       return () => clearTimeout(timer);
     }
-    if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+    if (
+      previousFocusRef.current &&
+      previousFocusRef.current.isConnected &&
+      typeof previousFocusRef.current.focus === 'function'
+    ) {
       previousFocusRef.current.focus();
       previousFocusRef.current = null;
     }
@@ -270,6 +296,54 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         },
       },
       {
+        id: 'nav-overview',
+        category: 'Aksi Cepat',
+        title: 'Buka Ringkasan Beranda',
+        subtitle: 'Pantau status persiapan jadwal, rombel, beban guru, dan validasi',
+        searchTokens: 'beranda home ringkasan overview dashboard',
+        icon: <Home size={16} color="#124037" aria-hidden="true" />,
+        action: () => {
+          onNavigate('overview');
+          onClose();
+        },
+      },
+      {
+        id: 'nav-requirements',
+        category: 'Aksi Cepat',
+        title: 'Kelola Kebutuhan & Alokasi JP',
+        subtitle: 'Atur target jam pelajaran per kelas, guru, dan mata pelajaran',
+        searchTokens: 'kebutuhan jp alokasi kurikulum jam pelajaran requirements',
+        icon: <BookOpen size={16} color="#124037" aria-hidden="true" />,
+        action: () => {
+          onNavigate('requirements');
+          onClose();
+        },
+      },
+      {
+        id: 'nav-generator',
+        category: 'Aksi Cepat',
+        title: 'Buka Generator Jadwal Otomatis',
+        subtitle: 'Jalankan penyusunan jadwal otomatis anti-bentrok & bandingkan kandidat',
+        searchTokens: 'generator otomatis susun jadwal solver anti bentrok',
+        icon: <WandSparkles size={16} color="#124037" aria-hidden="true" />,
+        action: () => {
+          onNavigate('generator');
+          onClose();
+        },
+      },
+      {
+        id: 'nav-settings',
+        category: 'Aksi Cepat',
+        title: 'Buka Pengaturan Workspace',
+        subtitle: 'Identitas madrasah, pejabat penandatangan, hari aktif, dan slot KBM',
+        searchTokens: 'pengaturan settings workspace identitas madrasah hari aktif slot jp',
+        icon: <Settings size={16} color="#124037" aria-hidden="true" />,
+        action: () => {
+          onNavigate('settings');
+          onClose();
+        },
+      },
+      {
         id: 'act-export',
         category: 'Aksi Cepat',
         title: 'Ekspor Dokumen PDF Resmi',
@@ -389,8 +463,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             />
           ),
           action: () => {
-            onNavigate('master');
             onClose();
+            if (onOpenSubjectsMaster) {
+              onOpenSubjectsMaster();
+            } else {
+              onNavigate('master');
+            }
           },
         });
       });
@@ -402,6 +480,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     skBasis,
     onNavigate,
     onOpenStudentsMaster,
+    onOpenSubjectsMaster,
     onLaunchPersuratan,
     onLaunchTeachingSk,
     onClose,
@@ -414,7 +493,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
   // Filter items based on query
   const filteredItems = useMemo(() => {
-    if (!query.trim()) return allItems.slice(0, 18);
+    if (!query.trim()) return allItems.slice(0, 24);
     const q = query.toLowerCase();
     return allItems
       .filter(
@@ -426,14 +505,46 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       .slice(0, 28);
   }, [allItems, query]);
 
-  // Keyboard navigation
+  // Keyboard navigation + Tab focus trap
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
 
+      const panel = modalRef.current;
+      const openDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+      );
+      const isTopmost =
+        openDialogs.length === 0 || openDialogs[openDialogs.length - 1] === panel;
+
       if (e.key === 'Escape') {
+        if (e.defaultPrevented || !isTopmost) return;
         e.preventDefault();
+        e.stopPropagation();
         onClose();
+      } else if (e.key === 'Tab' && panel && isTopmost) {
+        const focusables = Array.from(
+          panel.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => !el.hasAttribute('hidden') && el.offsetParent !== null);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          panel.focus();
+          return;
+        }
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !panel.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !panel.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (filteredItems.length === 0) return;
@@ -483,6 +594,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: MICRO_EASE }}
     >
       <motion.div
+        ref={modalRef}
+        tabIndex={-1}
         className="s5-palette-modal"
         role="dialog"
         aria-modal="true"

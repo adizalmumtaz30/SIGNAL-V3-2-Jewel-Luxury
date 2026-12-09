@@ -267,9 +267,36 @@ export async function loadWorkspaceFromNeon(rawWorkspaceId?: unknown): Promise<N
   };
 }
 
+export class NeonConflictError extends Error {
+  serverUpdatedAt: string | null;
+
+  constructor(message: string, serverUpdatedAt: string | null = null) {
+    super(message);
+    this.name = 'NeonConflictError';
+    this.serverUpdatedAt = serverUpdatedAt;
+  }
+}
+
+export interface SaveWorkspaceOptions {
+  expectedUpdatedAt?: string | null;
+  forceOverwrite?: boolean;
+}
+
+export function isRevisionConflict(
+  serverUpdatedAt: string | null,
+  expectedUpdatedAt: string | null,
+): boolean {
+  if (!expectedUpdatedAt || !serverUpdatedAt) return false;
+  const serverMs = Date.parse(serverUpdatedAt);
+  const expectedMs = Date.parse(expectedUpdatedAt);
+  if (Number.isNaN(serverMs) || Number.isNaN(expectedMs)) return false;
+  return serverMs !== expectedMs;
+}
+
 export async function saveWorkspaceToNeon(
   rawState: unknown,
-  rawWorkspaceId?: unknown
+  rawWorkspaceId?: unknown,
+  options?: SaveWorkspaceOptions,
 ): Promise<{ updatedAt: string }> {
   const workspaceId = normalizeWorkspaceId(rawWorkspaceId);
   const validatedState = validateWorkspacePayload(rawState);
@@ -277,6 +304,19 @@ export async function saveWorkspaceToNeon(
   const sql = getSqlClient();
   if (!sql || !url) {
     throw new Error('DATABASE_URL belum dikonfigurasi pada server.');
+  }
+
+  let expectedIso: string | null = null;
+  if (
+    options?.expectedUpdatedAt !== undefined &&
+    options.expectedUpdatedAt !== null &&
+    String(options.expectedUpdatedAt).trim() !== ''
+  ) {
+    const parsedExpected = new Date(String(options.expectedUpdatedAt).trim());
+    if (Number.isNaN(parsedExpected.getTime())) {
+      throw new Error('Format expectedUpdatedAt tidak valid.');
+    }
+    expectedIso = parsedExpected.toISOString();
   }
 
   await ensureSchema(sql, url);
@@ -290,15 +330,72 @@ export async function saveWorkspaceToNeon(
       : 2;
 
   const serializedPayload = JSON.stringify(validatedState);
+
+  if (expectedIso && !options?.forceOverwrite) {
+    const updatedRows = await sql`
+      UPDATE sakala_workspaces
+      SET
+        school_name = ${schoolName},
+        data_mode = ${dataMode},
+        schema_version = ${schemaVersion},
+        payload = ${serializedPayload}::jsonb,
+        updated_at = clock_timestamp()
+      WHERE id = ${workspaceId}
+        AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', ${expectedIso}::timestamptz)
+      RETURNING updated_at
+    `;
+    if (updatedRows.length > 0) {
+      const updatedAt = toIsoStringOrNull(updatedRows[0]?.updated_at) ?? new Date().toISOString();
+      return { updatedAt };
+    }
+
+    const existingRows = await sql`
+      SELECT updated_at
+      FROM sakala_workspaces
+      WHERE id = ${workspaceId}
+      LIMIT 1
+    `;
+    if (existingRows.length > 0) {
+      const serverUpdatedAt = toIsoStringOrNull(existingRows[0]?.updated_at);
+      throw new NeonConflictError(
+        'Data workspace di Neon PostgreSQL telah diubah oleh sesi atau tab lain. Muat ulang data terbaru atau pilih timpa.',
+        serverUpdatedAt,
+      );
+    }
+
+    const insertedRows = await sql`
+      INSERT INTO sakala_workspaces (id, school_name, data_mode, schema_version, payload, updated_at)
+      VALUES (${workspaceId}, ${schoolName}, ${dataMode}, ${schemaVersion}, ${serializedPayload}::jsonb, clock_timestamp())
+      ON CONFLICT (id) DO NOTHING
+      RETURNING updated_at
+    `;
+    if (insertedRows.length > 0) {
+      const updatedAt = toIsoStringOrNull(insertedRows[0]?.updated_at) ?? new Date().toISOString();
+      return { updatedAt };
+    }
+
+    const raceRows = await sql`
+      SELECT updated_at
+      FROM sakala_workspaces
+      WHERE id = ${workspaceId}
+      LIMIT 1
+    `;
+    const raceUpdatedAt = toIsoStringOrNull(raceRows[0]?.updated_at);
+    throw new NeonConflictError(
+      'Data workspace di Neon PostgreSQL telah diubah oleh sesi atau tab lain. Muat ulang data terbaru atau pilih timpa.',
+      raceUpdatedAt,
+    );
+  }
+
   const rows = await sql`
     INSERT INTO sakala_workspaces (id, school_name, data_mode, schema_version, payload, updated_at)
-    VALUES (${workspaceId}, ${schoolName}, ${dataMode}, ${schemaVersion}, ${serializedPayload}::jsonb, NOW())
+    VALUES (${workspaceId}, ${schoolName}, ${dataMode}, ${schemaVersion}, ${serializedPayload}::jsonb, clock_timestamp())
     ON CONFLICT (id) DO UPDATE SET
       school_name = EXCLUDED.school_name,
       data_mode = EXCLUDED.data_mode,
       schema_version = EXCLUDED.schema_version,
       payload = EXCLUDED.payload,
-      updated_at = NOW()
+      updated_at = clock_timestamp()
     RETURNING updated_at
   `;
 

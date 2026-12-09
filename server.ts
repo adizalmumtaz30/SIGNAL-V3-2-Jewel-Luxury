@@ -17,6 +17,7 @@ import {
   listCardTemplatesFromNeon,
   listStudentsFromNeon,
   loadWorkspaceFromNeon,
+  NeonConflictError,
   saveCardProjectToNeon,
   saveWorkspaceToNeon,
   updateStudentPhotoCropInNeon,
@@ -274,9 +275,27 @@ app.put('/api/workspace', syncRateLimit, workspaceJsonParser, async (req: Reques
   }
 
   try {
-    const result = await saveWorkspaceToNeon(req.body?.state);
+    const expectedUpdatedAt =
+      typeof req.body?.expectedUpdatedAt === 'string' || req.body?.expectedUpdatedAt === null
+        ? req.body.expectedUpdatedAt
+        : null;
+    const forceOverwrite = Boolean(req.body?.forceOverwrite);
+    const result = await saveWorkspaceToNeon(req.body?.state, undefined, {
+      expectedUpdatedAt,
+      forceOverwrite,
+    });
     res.json({ ok: true, configured: true, updatedAt: result.updatedAt });
   } catch (error) {
+    if (error instanceof NeonConflictError) {
+      res.status(409).json({
+        ok: false,
+        configured: true,
+        conflict: true,
+        serverUpdatedAt: error.serverUpdatedAt,
+        error: error.message,
+      });
+      return;
+    }
     const message = error instanceof Error ? error.message : 'Gagal menyimpan data ke database Neon.';
     const isClientError =
       message.includes('Payload') ||

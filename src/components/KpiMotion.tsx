@@ -444,6 +444,40 @@ export async function copyTextSafe(text: string): Promise<boolean> {
   }
 }
 
+function isTopmostDialog(panel: HTMLElement | null): boolean {
+  if (typeof document === 'undefined') return true;
+  const openDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'),
+  );
+  return openDialogs.length === 0 || openDialogs[openDialogs.length - 1] === panel;
+}
+
+function trapTabFocus(panel: HTMLElement, e: KeyboardEvent) {
+  const focusables = Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => !el.hasAttribute('hidden') && el.offsetParent !== null);
+
+  if (focusables.length === 0) {
+    e.preventDefault();
+    panel.focus();
+    return;
+  }
+  const first = focusables[0]!;
+  const last = focusables[focusables.length - 1]!;
+  const active = document.activeElement as HTMLElement | null;
+  if (e.shiftKey) {
+    if (!active || active === first || !panel.contains(active)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (!active || active === last || !panel.contains(active)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 /**
  * Crisp 210ms enter / 180ms exit modal overlay + dialog surface.
  * Supports optional `isOpen` so callers can animate both mount & unmount via AnimatePresence.
@@ -487,26 +521,39 @@ export function MotionModalDialog({
         }
       }, 20);
       return () => window.clearTimeout(timerId);
-    } else if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
+    } else if (
+      prevFocusRef.current &&
+      prevFocusRef.current.isConnected &&
+      typeof prevFocusRef.current.focus === 'function'
+    ) {
       prevFocusRef.current.focus();
       prevFocusRef.current = null;
     }
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || !onClose || typeof window === 'undefined') return;
-    const handleWindowEscape = (e: KeyboardEvent) => {
+    if (!visible || typeof window === 'undefined') return;
+    const handleWindowKeyDown = (e: KeyboardEvent) => {
+      const panel = panelRef.current;
+      const isTopmost = isTopmostDialog(panel);
+
       if (e.key === 'Escape') {
+        if (!onClose || e.defaultPrevented || !isTopmost) return;
         e.stopPropagation();
         onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && panel && isTopmost) {
+        trapTabFocus(panel, e);
       }
     };
-    window.addEventListener('keydown', handleWindowEscape);
-    return () => window.removeEventListener('keydown', handleWindowEscape);
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => window.removeEventListener('keydown', handleWindowKeyDown);
   }, [visible, onClose]);
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (e) => {
-    if (e.key === 'Escape' && onClose) {
+    if (e.key === 'Escape' && onClose && !e.defaultPrevented) {
       e.stopPropagation();
       onClose();
       return;
@@ -647,21 +694,35 @@ export function MotionSlideDrawer({
         }
       }, 20);
       return () => window.clearTimeout(timerId);
-    } else if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
+    } else if (
+      prevFocusRef.current &&
+      prevFocusRef.current.isConnected &&
+      typeof prevFocusRef.current.focus === 'function'
+    ) {
       prevFocusRef.current.focus();
       prevFocusRef.current = null;
     }
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || !onClose || typeof window === 'undefined') return;
-    const handleEscape = (e: KeyboardEvent) => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const handleDrawerKeyDown = (e: KeyboardEvent) => {
+      const panel = internalPanelRef.current;
+      const isTopmost = isTopmostDialog(panel);
+
       if (e.key === 'Escape') {
+        if (!onClose || e.defaultPrevented || !isTopmost) return;
+        e.stopPropagation();
         onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && panel && isTopmost) {
+        trapTabFocus(panel, e);
       }
     };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    window.addEventListener('keydown', handleDrawerKeyDown);
+    return () => window.removeEventListener('keydown', handleDrawerKeyDown);
   }, [isOpen, onClose]);
 
   if (shouldReduceMotion) {

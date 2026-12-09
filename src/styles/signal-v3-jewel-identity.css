@@ -682,6 +682,11 @@
   border-radius: 8px;
   background: #FFFFFF;
   overflow: hidden;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.s5-req-stepper:focus-within {
+  border-color: #0d4b3e;
+  box-shadow: 0 0 0 2px rgba(13, 75, 62, 0.2);
 }
 .s5-req-stepper button {
   width: 30px;
@@ -790,4 +795,9 @@
   .master-summary-icon { width: 36px; height: 36px; flex-basis: 36px; }
   .master-summary-item strong { font-size: 1.375rem; }
   .master-summary-item small { font-size: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schedule-cell-target-highlight {
+    animation: none !important;
+  }
 }

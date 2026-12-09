@@ -293,8 +293,5 @@ export function resolveWebsiteDisplay(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 24);
-  if (slug.includes('darut') || slug.includes('husaini')) {
-    return 'www.mts-daruttafsir.sch.id';
-  }
   return `www.${slug || 'madrasah'}.sch.id`;
 }

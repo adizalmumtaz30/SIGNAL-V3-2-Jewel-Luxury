@@ -35,7 +35,7 @@ function colLetter(colIndexZeroBased: number): string {
   return result;
 }
 
-type CellStyleIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type CellStyleIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 interface XlsxCell {
   value?: string | number;
@@ -95,26 +95,30 @@ function buildSheetXml(sheet: XlsxSheetSpec): string {
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/relationships">
+  <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
   ${sheetViews}
   <sheetFormatPr defaultRowHeight="20"/>
   <cols>${colDefs}</cols>
   <sheetData>${rowsXml}</sheetData>
   ${mergesXml}
-  <pageSetup paperSize="9" orientation="landscape"/>
+  <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 </worksheet>`;
 }
 
 function buildStylesXml(): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1">
+    <numFmt numFmtId="164" formatCode="0.0"/>
+  </numFmts>
   <fonts count="7">
-    <font><sz val="10"/><color rgb="FF1E293B"/><name val="Calibri"/></font>
-    <font><b/><sz val="13"/><color rgb="FF16483F"/><name val="Calibri"/></font>
-    <font><i/><sz val="9"/><color rgb="FF475569"/><name val="Calibri"/></font>
-    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
-    <font><b/><sz val="10"/><color rgb="FF16483F"/><name val="Calibri"/></font>
-    <font><sz val="9"/><color rgb="FF8A5A12"/><name val="Calibri"/></font>
-    <font><b/><sz val="10"/><color rgb="FF9F1239"/><name val="Calibri"/></font>
+    <font><sz val="10"/><color rgb="FF1E293B"/><name val="Arial"/></font>
+    <font><b/><sz val="13"/><color rgb="FF16483F"/><name val="Arial"/></font>
+    <font><i/><sz val="9"/><color rgb="FF475569"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF16483F"/><name val="Arial"/></font>
+    <font><sz val="9"/><color rgb="FF8A5A12"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><color rgb="FF9F1239"/><name val="Arial"/></font>
   </fonts>
   <fills count="7">
     <fill><patternFill patternType="none"/></fill>
@@ -136,7 +140,7 @@ function buildStylesXml(): string {
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="10">
+  <cellXfs count="11">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>
@@ -147,6 +151,7 @@ function buildStylesXml(): string {
     <xf numFmtId="0" fontId="5" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
   </cellXfs>
 </styleSheet>`;
 }
@@ -432,7 +437,7 @@ export function buildScheduleXlsxBytes(state: AppState, entriesOverride?: Schedu
       { value: teacher.name, style: 5 },
       { value: subjectNames || '—', style: 5 },
       { value: jpTotal, style: overloaded ? 9 : 6 },
-      { formula: `ROUND(E${r}*${periodMinutes}/60,1)`, style: 6 },
+      { formula: `ROUND(E${r}*${periodMinutes}/60,1)`, style: 10 },
       { value: maxJP, style: 6 },
       { formula: `IF(E${r}>G${r},"Melebihi Kuota",IF(E${r}=0,"Belum Ada Jam","Memenuhi"))`, style: overloaded ? 9 : 6 },
     ]);

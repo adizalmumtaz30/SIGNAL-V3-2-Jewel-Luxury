@@ -8,10 +8,17 @@ export interface RemoteWorkspaceResult {
   error?: string;
 }
 
+export interface RemoteSaveOptions {
+  expectedUpdatedAt?: string | null;
+  forceOverwrite?: boolean;
+}
+
 export interface RemoteSaveResult {
   ok: boolean;
   configured: boolean;
   updatedAt?: string;
+  conflict?: boolean;
+  serverUpdatedAt?: string | null;
   error?: string;
 }
 
@@ -72,7 +79,10 @@ export async function fetchWorkspaceFromNeon(): Promise<RemoteWorkspaceResult | 
   }
 }
 
-export async function pushWorkspaceToNeon(state: AppState): Promise<RemoteSaveResult | null> {
+export async function pushWorkspaceToNeon(
+  state: AppState,
+  options?: RemoteSaveOptions,
+): Promise<RemoteSaveResult | null> {
   if (!canUseBackendSync()) return null;
   try {
     const response = await fetch('/api/workspace', {
@@ -81,13 +91,19 @@ export async function pushWorkspaceToNeon(state: AppState): Promise<RemoteSaveRe
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ state }),
+      body: JSON.stringify({
+        state,
+        expectedUpdatedAt: options?.expectedUpdatedAt ?? null,
+        forceOverwrite: Boolean(options?.forceOverwrite),
+      }),
     });
     const data = (await response.json().catch(() => ({}))) as Partial<RemoteSaveResult>;
     return {
       ok: response.ok && Boolean(data.ok),
       configured: Boolean(data.configured),
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+      conflict: response.status === 409 || Boolean(data.conflict),
+      serverUpdatedAt: typeof data.serverUpdatedAt === 'string' ? data.serverUpdatedAt : null,
       error:
         typeof data.error === 'string' && data.error.trim()
           ? data.error

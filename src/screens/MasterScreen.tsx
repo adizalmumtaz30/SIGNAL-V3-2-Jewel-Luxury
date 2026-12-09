@@ -129,11 +129,10 @@ export function MasterScreen({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (bulkConfirmMode !== null) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          setBulkConfirmMode(null);
-        }
+      if (
+        bulkConfirmMode !== null ||
+        document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 0
+      ) {
         return;
       }
 

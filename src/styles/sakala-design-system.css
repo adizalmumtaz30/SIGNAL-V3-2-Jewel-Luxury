@@ -4176,9 +4176,112 @@
   @media (prefers-reduced-motion: reduce) {
     .s5-qual-item,
     .s5-load-meter-fill,
-    .s5-chevron-toggle {
+    .s5-chevron-toggle,
+    .spinning,
+    .s5-radar-pulse,
+    .s5-live-pulse-dot {
       transition: none;
+      animation: none !important;
     }
   }
 }
+
+/* ===== P2 Shared Polish: Validation & Generator Utility Classes + Focus Parity ===== */
+.s5-validation-success-card {
+  padding: 32px 24px;
+  text-align: center;
+  background: #f5faf7;
+  border: 1px solid #c3e5d0;
+}
+
+.s5-validation-success-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #d1fae5;
+  color: #065f46;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+}
+
+.s5-validation-success-card h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  color: #065f46;
+  font-weight: 700;
+}
+
+.s5-validation-success-card p {
+  margin: 0 auto 16px;
+  color: #16483f;
+  font-size: 13px;
+  max-width: 520px;
+}
+
+.s5-gen-seed-input {
+  width: 140px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #c9d7d0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #163830;
+  background: #ffffff;
+}
+
+.s5-cand-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 10px;
+}
+
+.s5-cand-kpi-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #dce6e0;
+  background: #f8faf7;
+}
+
+.s5-cand-kpi-box.is-ok {
+  border-color: #b4dec9;
+  background: #f6fbf8;
+}
+
+.s5-cand-kpi-box.is-warn {
+  border-color: #ead39c;
+  background: #fffdf5;
+}
+
+.s5-cand-kpi-box.is-danger {
+  border-color: #f3c4be;
+  background: #fff8f7;
+}
+
+.s5-cand-class-pill {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #b4dec9;
+  background: #f6fbf8;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.s5-cand-class-pill.is-warn {
+  border-color: #ead39c;
+  background: #fffdf5;
+}
+
+.quick-cell-trigger:focus-visible,
+.s5-dock-btn:focus-visible,
+.s5-info-icon-trigger:focus-visible,
+.s5-live-retry-btn:focus-visible,
+.s5-gen-seed-input:focus-visible {
+  outline: 2px solid #0d4b3e;
+  outline-offset: 2px;
+}
+
 

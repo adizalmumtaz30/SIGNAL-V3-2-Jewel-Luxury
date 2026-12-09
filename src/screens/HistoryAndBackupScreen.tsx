@@ -60,17 +60,6 @@ export function HistoryAndBackupScreen({
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  useEffect(() => {
-    if (!pendingRestoreVersion) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPendingRestoreVersion(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingRestoreVersion]);
-
   return (
     <>
       <EditorialPageHeader
@@ -272,7 +261,7 @@ export function HistoryAndBackupScreen({
                 </span>
               </div>
               <label className="button button-secondary file-pick-button">
-                <Upload size={15} /> Pilih Berkas JSON
+                <Upload size={15} aria-hidden="true" /> Pilih Berkas JSON
                 <input
                   type="file"
                   accept="application/json,.json"

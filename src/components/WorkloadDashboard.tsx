@@ -857,7 +857,7 @@ export function WorkloadDashboard({
                         />
                         <YAxis
                           allowDecimals={false}
-                          tick={{ fill: '#526861', fontSize: 11, fontWeight: 600 }}
+                          tick={{ fill: '#465D56', fontSize: 12, fontWeight: 600 }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -904,7 +904,7 @@ export function WorkloadDashboard({
 
                 <div className="s5-day-insight-box">
                   <div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#465D56', letterSpacing: '0.02em' }}>
                       Sorotan Keseimbangan Harian
                     </div>
                     <div className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
@@ -967,13 +967,13 @@ export function WorkloadDashboard({
                         <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
                         <XAxis
                           dataKey="code"
-                          tick={{ fill: '#0B2923', fontSize: 11.5, fontWeight: 600 }}
+                          tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
                           axisLine={{ stroke: '#BCCBC3' }}
                           tickLine={false}
                         />
                         <YAxis
                           allowDecimals={false}
-                          tick={{ fill: '#526861', fontSize: 11, fontWeight: 600 }}
+                          tick={{ fill: '#465D56', fontSize: 12, fontWeight: 600 }}
                           axisLine={false}
                           tickLine={false}
                         />

@@ -329,7 +329,7 @@ export function SchoolCardsScreen({
     }.`,
     mottoText: 'Berilmu\nBerakhlak\nBerprestasi',
     secondaryMotto: 'Menuntut Ilmu\nMeraih Masa Depan',
-    websiteUrl: 'www.mts-daruttafsir.sch.id',
+    websiteUrl: (state.settings.website ?? '').trim(),
     showLanyardSlot: true,
     frontBackgroundUrl: '',
     backBackgroundUrl: '',
@@ -2930,7 +2930,7 @@ export function SchoolCardsScreen({
                       <span>Website Sekolah (Footer Belakang)</span>
                       <input
                         value={customization.websiteUrl ?? ''}
-                        placeholder="www.mts-daruttafsir.sch.id"
+                        placeholder="www.madrasah.sch.id"
                         onChange={(e) =>
                           setCustomization((prev) => ({ ...prev, websiteUrl: e.target.value }))
                         }

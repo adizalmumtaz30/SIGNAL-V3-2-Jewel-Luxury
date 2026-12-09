@@ -43,7 +43,7 @@ export function CardVisualRenderer({
       institutionName:
         institutionProfile?.institutionName?.trim() ||
         settings.schoolName?.trim() ||
-        'MTs Daruttafsir Al-Husaini',
+        'Madrasah',
       subHeader:
         institutionProfile?.subHeader?.trim() ||
         [settings.address, settings.city].filter(Boolean).join(', ') ||

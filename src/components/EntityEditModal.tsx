@@ -673,7 +673,7 @@ export function EntityEditModal({
                         Jam Berhalangan Tetap (Klik sel untuk kunci/buka)
                       </span>
                       <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                           <thead>
                             <tr>
                               <th style={{ textAlign: 'left', padding: '4px 6px', color: '#526861' }}>JP</th>
@@ -731,7 +731,7 @@ export function EntityEditModal({
                                               ? '#9e2a21'
                                               : '#27594e',
                                           fontWeight: 700,
-                                          fontSize: '11px',
+                                          fontSize: '12px',
                                           cursor: dayInactive ? 'not-allowed' : 'pointer',
                                         }}
                                       >

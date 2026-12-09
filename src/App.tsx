@@ -68,6 +68,8 @@ import { SettingsScreen } from './components/SettingsScreen';
 import { QuickValidationModal } from './components/QuickValidationModal';
 import { SchedulePdfExportModal } from './components/SchedulePdfExportModal';
 import { EntityEditModal, type EntityEditTarget } from './components/EntityEditModal';
+import { SlotEditorModal } from './components/SlotEditorModal';
+import { NeonConflictModal } from './components/NeonConflictModal';
 import { detectTeacherGender } from './components/MadrasahTeacherAvatar';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { TimeMachineDrawer } from './components/TimeMachineDrawer';
@@ -195,9 +197,11 @@ export default function App() {
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [persuratanDirty, setPersuratanDirty] = useState(false);
+  const [attendanceDirty, setAttendanceDirty] = useState(false);
   const [persuratanDirtySource, setPersuratanDirtySource] = useState<'intake' | 'studio' | null>(null);
   const [pendingNavScreen, setPendingNavScreen] = useState<ScreenId | null>(null);
   const settingsSaveRef = useRef<(() => void) | null>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   // Quick Validation Modal state
   const [quickValidationOpen, setQuickValidationOpen] = useState(false);
@@ -228,6 +232,11 @@ export default function App() {
     label: string;
   } | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [neonConflict, setNeonConflict] = useState<{
+    serverUpdatedAt: string | null;
+    expectedUpdatedAt: string | null;
+  } | null>(null);
+  const [neonConflictBusy, setNeonConflictBusy] = useState(false);
 
   // Global Command Palette listener: Ctrl/Cmd+Shift+P everywhere, Ctrl/Cmd+K outside inputs & Document Studio S04
   useEffect(() => {
@@ -263,7 +272,12 @@ export default function App() {
     if (!sidebarOpen) return;
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setSidebarOpen(false);
+        if (
+          !e.defaultPrevented &&
+          document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0
+        ) {
+          setSidebarOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', handleEscape);
@@ -281,6 +295,25 @@ export default function App() {
 
   const skipNextNeonPushRef = useRef(false);
   const neonSyncTimerRef = useRef<number | null>(null);
+  const lastKnownNeonUpdatedAtRef = useRef<string | null>(null);
+  const neonConflictRef = useRef(false);
+  neonConflictRef.current = Boolean(neonConflict);
+
+  useEffect(() => {
+    const hasUnsavedWork =
+      settingsDirty ||
+      persuratanDirty ||
+      attendanceDirty ||
+      Boolean(editingSlot) ||
+      Boolean(neonConflict);
+    if (!hasUnsavedWork) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [settingsDirty, persuratanDirty, attendanceDirty, editingSlot, neonConflict]);
 
   useEffect(() => {
     let mounted = true;
@@ -330,6 +363,8 @@ export default function App() {
           validateAppStateStructure(remote.state);
           const { state: migratedRemote } = migrateAppStateSchema(remote.state);
           skipNextNeonPushRef.current = true;
+          lastKnownNeonUpdatedAtRef.current = remote.updatedAt ?? null;
+          setNeonConflict(null);
           setStorageError(null);
           applyHydratedState(migratedRemote);
           return;
@@ -353,6 +388,8 @@ export default function App() {
           seedSave?.error ?? 'Gagal menginisialisasi workspace awal pada database Neon PostgreSQL.'
         );
       } else {
+        lastKnownNeonUpdatedAtRef.current = seedSave.updatedAt ?? null;
+        setNeonConflict(null);
         setStorageError(null);
       }
     })();
@@ -381,12 +418,30 @@ export default function App() {
       return;
     }
 
+    if (neonConflictRef.current) return;
+
     if (neonSyncTimerRef.current !== null) {
       window.clearTimeout(neonSyncTimerRef.current);
     }
     neonSyncTimerRef.current = window.setTimeout(async () => {
       neonSyncTimerRef.current = null;
-      const res = await pushWorkspaceToNeon(workspace);
+      if (neonConflictRef.current) return;
+      const expectedAt = lastKnownNeonUpdatedAtRef.current;
+      const res = await pushWorkspaceToNeon(workspace, {
+        expectedUpdatedAt: expectedAt,
+      });
+      if (res?.conflict) {
+        const msg =
+          res.error ??
+          'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
+        setNeonConflict({
+          serverUpdatedAt: res.serverUpdatedAt ?? null,
+          expectedUpdatedAt: expectedAt,
+        });
+        setStorageError(msg);
+        sonnerToast.warning('Konflik revisi database Neon terdeteksi. Pilih tindakan sinkronisasi.');
+        return;
+      }
       if (!res || !res.ok) {
         const msg =
           res?.error ??
@@ -394,6 +449,10 @@ export default function App() {
         setStorageError(msg);
         sonnerToast.warning('Koneksi database Neon PostgreSQL bermasalah. Segera ekspor backup JSON.');
       } else {
+        if (res.updatedAt) {
+          lastKnownNeonUpdatedAtRef.current = res.updatedAt;
+        }
+        setNeonConflict(null);
         setStorageError(null);
       }
     }, 650);
@@ -418,8 +477,25 @@ export default function App() {
       notify('Koneksi database Neon PostgreSQL berhasil dipulihkan.', 'success');
       return;
     }
-    void pushWorkspaceToNeon(workspace).then((res) => {
+    const expectedAt = lastKnownNeonUpdatedAtRef.current;
+    void pushWorkspaceToNeon(workspace, { expectedUpdatedAt: expectedAt }).then((res) => {
+      if (res?.conflict) {
+        const msg =
+          res.error ??
+          'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
+        setNeonConflict({
+          serverUpdatedAt: res.serverUpdatedAt ?? null,
+          expectedUpdatedAt: expectedAt,
+        });
+        setStorageError(msg);
+        notify('Konflik revisi Neon terdeteksi. Pilih resolusi pada dialog yang muncul.', 'warning');
+        return;
+      }
       if (res && res.ok) {
+        if (res.updatedAt) {
+          lastKnownNeonUpdatedAtRef.current = res.updatedAt;
+        }
+        setNeonConflict(null);
         setStorageError(null);
         notify('Data berhasil disinkronkan ke database Neon PostgreSQL.', 'success');
       } else {
@@ -455,7 +531,20 @@ export default function App() {
       return;
     }
     skipNextNeonPushRef.current = true;
-    const res = await pushWorkspaceToNeon(normalized);
+    const expectedAt = lastKnownNeonUpdatedAtRef.current;
+    const res = await pushWorkspaceToNeon(normalized, { expectedUpdatedAt: expectedAt });
+    if (res?.conflict) {
+      skipNextNeonPushRef.current = false;
+      const msg =
+        res.error ??
+        'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
+      setNeonConflict({
+        serverUpdatedAt: res.serverUpdatedAt ?? null,
+        expectedUpdatedAt: expectedAt,
+      });
+      setStorageError(msg);
+      throw new Error(msg);
+    }
     if (!res || !res.ok) {
       skipNextNeonPushRef.current = false;
       const msg =
@@ -464,9 +553,75 @@ export default function App() {
       setStorageError(msg);
       throw new Error(msg);
     }
+    if (res.updatedAt) {
+      lastKnownNeonUpdatedAtRef.current = res.updatedAt;
+    }
+    setNeonConflict(null);
     setStorageError(null);
     setWorkspace(normalized);
   }, []);
+
+  const handleResolveNeonConflictReload = useCallback(async () => {
+    if (isTestRuntime()) return;
+    setNeonConflictBusy(true);
+    try {
+      const remote = await fetchWorkspaceFromNeon();
+      if (!remote || !remote.configured || remote.error || !remote.exists || !remote.state) {
+        notify(
+          remote?.error ?? 'Gagal memuat data terbaru dari database Neon PostgreSQL.',
+          'error',
+        );
+        return;
+      }
+      validateAppStateStructure(remote.state);
+      const { state: migratedRemote } = migrateAppStateSchema(remote.state);
+      const normalized: AppState = {
+        ...migratedRemote,
+        settings: {
+          ...migratedRemote.settings,
+          databaseMode: 'neon',
+          cloudSyncEnabled: true,
+        },
+      };
+      skipNextNeonPushRef.current = true;
+      lastKnownNeonUpdatedAtRef.current = remote.updatedAt ?? null;
+      setNeonConflict(null);
+      setStorageError(null);
+      setWorkspace(normalized);
+      setSettingsDirty(false);
+      setPersuratanDirty(false);
+      setAttendanceDirty(false);
+      setEditingSlot(null);
+      notify('Data terbaru dari database Neon berhasil dimuat ke tab ini.', 'success');
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : 'Gagal memvalidasi data terbaru dari Neon.',
+        'error',
+      );
+    } finally {
+      setNeonConflictBusy(false);
+    }
+  }, [notify]);
+
+  const handleResolveNeonConflictOverwrite = useCallback(async () => {
+    if (!workspace || isTestRuntime()) return;
+    setNeonConflictBusy(true);
+    try {
+      const res = await pushWorkspaceToNeon(workspace, { forceOverwrite: true });
+      if (!res || !res.ok) {
+        notify(res?.error ?? 'Gagal menimpa data di database Neon PostgreSQL.', 'error');
+        return;
+      }
+      if (res.updatedAt) {
+        lastKnownNeonUpdatedAtRef.current = res.updatedAt;
+      }
+      setNeonConflict(null);
+      setStorageError(null);
+      notify('Data tab ini berhasil disimpan dan menjadi revisi terbaru di Neon.', 'success');
+    } finally {
+      setNeonConflictBusy(false);
+    }
+  }, [workspace, notify]);
 
   const currentEntries = workspace?.draft ?? workspace?.activeSchedule ?? [];
   const report = useMemo(() => (workspace ? validateSchedule(workspace, currentEntries, { strictCoverage: true, includeSoftWarnings: true }) : null), [workspace, currentEntries]);
@@ -501,6 +656,10 @@ export default function App() {
       setPendingNavScreen(next);
       return;
     }
+    if (screen === 'attendance' && attendanceDirty && next !== 'attendance') {
+      setPendingNavScreen(next);
+      return;
+    }
     applyNavigation(next);
   };
 
@@ -508,14 +667,14 @@ export default function App() {
     (request: PersuratanLaunchRequest) => {
       setPersuratanLaunch(request);
       if (screen !== 'persuratan') {
-        if (screen === 'settings' && settingsDirty) {
+        if ((screen === 'settings' && settingsDirty) || (screen === 'attendance' && attendanceDirty)) {
           setPendingNavScreen('persuratan');
           return;
         }
         applyNavigation('persuratan');
       }
     },
-    [screen, settingsDirty, applyNavigation]
+    [screen, settingsDirty, attendanceDirty, applyNavigation]
   );
 
   const handleLaunchTeachingSk = useCallback(
@@ -842,7 +1001,12 @@ export default function App() {
     }
 
     let targetTeacherId = editingTeacher;
-    let nextTeachers = [...workspace.teachers];
+    const nextTeachers = [...workspace.teachers];
+
+    if (editingSubject && !targetTeacherId) {
+      notify('Pilih guru pengampu untuk mata pelajaran tersebut.', 'warning');
+      return;
+    }
 
     if (editingTeacher === '__NEW_CUSTOM__') {
       if (!customTeacherName.trim()) {
@@ -878,12 +1042,59 @@ export default function App() {
       }
     }
 
+    const previous = workspace.draft ?? workspace.activeSchedule ?? [];
+    const without = previous.filter(
+      (entry) => !(entry.classId === classId && entry.day === day && entry.jpNo === jpNo),
+    );
+
+    if (editingSubject && targetTeacherId) {
+      const workspaceForValidation: AppState = {
+        ...workspace,
+        teachers: nextTeachers,
+      };
+      const lookupIndex = buildScheduleLookupIndex(workspaceForValidation, without);
+      const placementEval = evaluateSinglePlacementO1(
+        lookupIndex,
+        { classId, subjectId: editingSubject, teacherId: targetTeacherId },
+        day,
+        jpNo,
+      );
+      if (!placementEval.valid) {
+        notify(placementEval.reason, 'error');
+        return;
+      }
+
+      const subName = getSubject(workspaceForValidation, editingSubject)?.name || 'Pelajaran';
+      setLastMoveHistory({
+        entries: [...previous],
+        description: `Menempatkan ${subName} di ${day} JP ${jpNo}`,
+      });
+    } else if (previous.length !== without.length) {
+      setLastMoveHistory({
+        entries: [...previous],
+        description: `Mengosongkan slot ${day} JP ${jpNo}`,
+      });
+    }
+
     updateWorkspace((current) => {
-      const previous = current.draft ?? current.activeSchedule ?? [];
-      const without = previous.filter((entry) => !(entry.classId === classId && entry.day === day && entry.jpNo === jpNo));
-      const next = editingSubject && targetTeacherId ? [...without, {
-        id: `MAN-${Date.now().toString(36)}`, classId, day, jpNo, subjectId: editingSubject, teacherId: targetTeacherId,
-      }] : without;
+      const currPrev = current.draft ?? current.activeSchedule ?? [];
+      const currWithout = currPrev.filter(
+        (entry) => !(entry.classId === classId && entry.day === day && entry.jpNo === jpNo),
+      );
+      const next =
+        editingSubject && targetTeacherId
+          ? [
+              ...currWithout,
+              {
+                id: `MAN-${Date.now().toString(36)}`,
+                classId,
+                day,
+                jpNo,
+                subjectId: editingSubject,
+                teacherId: targetTeacherId,
+              },
+            ]
+          : currWithout;
       return {
         ...current,
         teachers: nextTeachers,
@@ -1429,6 +1640,7 @@ export default function App() {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setSidebarOpen(false)}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        mobileTriggerRef={mobileMenuTriggerRef}
         onClickVault={() => {
           navigate('history');
           notify(
@@ -1442,6 +1654,7 @@ export default function App() {
         <header className="sakala-topbar">
           <div className="sakala-header-greeting s5-topbar-left">
             <button
+              ref={mobileMenuTriggerRef}
               type="button"
               className={`icon-button mobile-menu-trigger ${sidebarOpen ? 'is-open' : ''}`}
               aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'}
@@ -1579,6 +1792,10 @@ export default function App() {
                 onSelectClass={setSelectedClass}
                 highlightedSlot={highlightedSlot}
                 onClearHighlightedSlot={() => setHighlightedSlot(null)}
+                onJumpToSlot={(classId, day, jpNo) => {
+                  setSelectedClass(classId);
+                  setHighlightedSlot({ classId, day, jpNo });
+                }}
                 onEditSlot={openSlotEditor}
                 onClearSlot={handleClearSlot}
                 onAssignSlot={handleAssignSlot}
@@ -1615,6 +1832,7 @@ export default function App() {
                 state={workspace}
                 onUpdateState={updateWorkspace}
                 onNotify={notify}
+                onDirtyChange={setAttendanceDirty}
               />
             )}
 
@@ -1813,204 +2031,30 @@ export default function App() {
       </main>
 
       {/* Manual Slot Editor Modal */}
-      {editingSlot && (() => {
-        const slotKbmDef = workspace.slots.find(
-          (s) => s.day === editingSlot.day && s.kind === 'TEACHING' && s.active && s.jpNo === editingSlot.jpNo
-        );
-        const activeSched = workspace.draft ?? workspace.activeSchedule ?? [];
-        const currentSlotEntry = getEntry(workspace, editingSlot.classId, editingSlot.day, editingSlot.jpNo);
-        const teacherLoadById = new Map<string, number>();
-        for (const e of activeSched) {
-          teacherLoadById.set(e.teacherId, (teacherLoadById.get(e.teacherId) ?? 0) + 1);
-        }
-        const defaultMaxWeeklyJP = workspace.settings.maxWeeklyJP ?? 24;
-        const selectedTeacherObj = editingTeacher && editingTeacher !== '__NEW_CUSTOM__'
-          ? workspace.teachers.find((t) => t.id === editingTeacher)
-          : undefined;
-        const selectedTeacherCurrentLoad = selectedTeacherObj ? (teacherLoadById.get(selectedTeacherObj.id) ?? 0) : 0;
-        const selectedTeacherMax = selectedTeacherObj?.maxWeeklyJP ?? defaultMaxWeeklyJP;
-        const willAddTeacherSlot = Boolean(
-          selectedTeacherObj &&
-          editingSubject &&
-          currentSlotEntry?.teacherId !== selectedTeacherObj.id
-        );
-        const projectedTeacherLoad = selectedTeacherCurrentLoad + (willAddTeacherSlot ? 1 : 0);
-        const teacherOverloaded = Boolean(selectedTeacherObj && projectedTeacherLoad > selectedTeacherMax);
+      <SlotEditorModal
+        workspace={workspace}
+        editingSlot={editingSlot}
+        editingSubject={editingSubject}
+        editingTeacher={editingTeacher}
+        customTeacherName={customTeacherName}
+        onChangeSubject={setEditingSubject}
+        onChangeTeacher={setEditingTeacher}
+        onChangeCustomTeacherName={setCustomTeacherName}
+        onClearSlot={handleClearSlot}
+        onClose={() => setEditingSlot(null)}
+        onSubmit={saveSlotEditor}
+      />
 
-        const teacherConflict = editingTeacher && editingTeacher !== '__NEW_CUSTOM__'
-          ? activeSched.find(
-              (e: ScheduleEntry) => e.day === editingSlot.day && e.jpNo === editingSlot.jpNo && e.teacherId === editingTeacher && e.classId !== editingSlot.classId
-            )
-          : null;
-        const conflictClass = teacherConflict ? getClass(workspace, teacherConflict.classId) : null;
-
-        return (
-        <Modal
-          title="Penempatan Pelajaran Jam KBM"
-          subtitle={`Kelas ${getClass(workspace, editingSlot.classId)?.name ?? ''} · ${editingSlot.day} · JP ke-${editingSlot.jpNo}`}
-          onClose={() => setEditingSlot(null)}
-          icon={CalendarDays}
-        >
-          <div style={{ padding: '14px 20px 0 20px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 14px',
-                background: '#edf6f2',
-                borderRadius: '10px',
-                border: '1px solid #c2ded0',
-                gap: '10px',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Clock size={16} color="#16483f" aria-hidden="true" />
-                <div>
-                  <strong className="s5-tnum" style={{ color: '#103f3e', fontSize: '13px', display: 'block' }}>
-                    Alokasi Jam KBM: {slotKbmDef ? `${slotKbmDef.start} – ${slotKbmDef.end} WIB` : `JP ${editingSlot.jpNo}`}
-                  </strong>
-                  <span className="s5-tnum" style={{ color: '#4a6b62', fontSize: '12px' }}>
-                    Hari {editingSlot.day} · JP ke-{editingSlot.jpNo} (Durasi {workspace.settings.periodMinutes || 40} menit/JP)
-                  </span>
-                </div>
-              </div>
-              <span
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: '#1f6952',
-                  background: '#d4eedf',
-                  padding: '3px 8px',
-                  borderRadius: '6px',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                Jam KBM Aktif
-              </span>
-            </div>
-
-            {teacherConflict && (
-              <div className="s5-inline-callout is-danger" role="alert" style={{ marginTop: '10px' }}>
-                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                <span>
-                  <strong>Peringatan Bentrok:</strong> Guru ini sudah terjadwal mengajar di <strong>Kelas {conflictClass?.name || 'Lain'}</strong> pada Jam KBM yang sama ({editingSlot.day}, JP {editingSlot.jpNo} {slotKbmDef ? `· ${slotKbmDef.start}–${slotKbmDef.end}` : ''}).
-                </span>
-              </div>
-            )}
-
-            {!teacherConflict && teacherOverloaded && selectedTeacherObj && (
-              <div className="s5-inline-callout is-warning" role="status" style={{ marginTop: '10px' }}>
-                <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                <span className="s5-tnum">
-                  <strong>Beban Guru Penuh:</strong> Menambahkan slot ini membuat beban <strong>{selectedTeacherObj.name}</strong> menjadi <strong>{projectedTeacherLoad}/{selectedTeacherMax} JP</strong> per minggu.
-                </span>
-              </div>
-            )}
-          </div>
-          <form className="modal-form" onSubmit={saveSlotEditor}>
-            <div className="field-group">
-              <label htmlFor="slot-editor-subject">Mata pelajaran</label>
-              <select
-                id="slot-editor-subject"
-                value={editingSubject}
-                onChange={(e) => {
-                  setEditingSubject(e.target.value);
-                  const firstTeacher = workspace.teachers.find((teacher) => teacher.isActive && teacher.subjectIds.includes(e.target.value));
-                  setEditingTeacher(firstTeacher?.id ?? '');
-                }}
-              >
-                <option value="">— Kosongkan slot —</option>
-                {workspace.subjects.filter((subject) => subject.isActive).map((subject) => (
-                  <option key={subject.id} value={subject.id}>{subject.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field-group">
-              <label htmlFor="slot-editor-teacher">Guru pengampu</label>
-              <select
-                id="slot-editor-teacher"
-                value={editingTeacher}
-                onChange={(e) => setEditingTeacher(e.target.value)}
-                disabled={!editingSubject}
-              >
-                <option value="">Pilih guru</option>
-                <option value="__NEW_CUSTOM__">+ Input Guru Baru / Tamu / Pengganti (Luar Master)</option>
-                {workspace.teachers.filter((teacher) => teacher.isActive && editingSubject && teacher.subjectIds.includes(editingSubject)).length > 0 && (
-                  <optgroup label="Guru Sesuai Kualifikasi Mapel">
-                    {workspace.teachers
-                      .filter((teacher) => teacher.isActive && editingSubject && teacher.subjectIds.includes(editingSubject))
-                      .map((teacher) => {
-                        const used = teacherLoadById.get(teacher.id) ?? 0;
-                        const max = teacher.maxWeeklyJP ?? defaultMaxWeeklyJP;
-                        return (
-                          <option key={teacher.id} value={teacher.id}>
-                            {teacher.name} ({teacher.code} · {used}/{max} JP)
-                          </option>
-                        );
-                      })}
-                  </optgroup>
-                )}
-                <optgroup label="Semua Guru Terdaftar Lainnya (Lintas Mapel)">
-                  {workspace.teachers
-                    .filter((teacher) => !editingSubject || !teacher.subjectIds.includes(editingSubject))
-                    .map((teacher) => {
-                      const used = teacherLoadById.get(teacher.id) ?? 0;
-                      const max = teacher.maxWeeklyJP ?? defaultMaxWeeklyJP;
-                      return (
-                        <option key={teacher.id} value={teacher.id}>
-                          {teacher.name} ({teacher.code} · {used}/{max} JP)
-                        </option>
-                      );
-                    })}
-                </optgroup>
-              </select>
-            </div>
-
-            {editingTeacher === '__NEW_CUSTOM__' && (
-              <div className="field-group s5-inline-callout is-success" style={{ flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
-                <label htmlFor="slot-editor-custom-teacher" style={{ color: '#16483f' }}>Nama Guru Baru / Tamu / Pengganti</label>
-                <input
-                  id="slot-editor-custom-teacher"
-                  type="text"
-                  required
-                  placeholder="Misal: Ustadz M. Syamsul Huda, S.Pd.I (Guru Tamu)"
-                  value={customTeacherName}
-                  onChange={(e) => setCustomTeacherName(e.target.value)}
-                  autoFocus
-                />
-                <small style={{ color: '#27594e' }}>
-                  Guru ini akan otomatis didaftarkan dan dapat langsung dijadwalkan.
-                </small>
-              </div>
-            )}
-            <div className="modal-note">
-              <ShieldCheck size={16} aria-hidden="true" />
-              <span>Perubahan disimpan ke draft dan diperiksa otomatis agar bebas bentrok.</span>
-            </div>
-            <div className="modal-actions" style={{ justifyContent: currentSlotEntry ? 'space-between' : 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
-              {currentSlotEntry && (
-                <button
-                  type="button"
-                  className="button button-danger"
-                  onClick={() => {
-                    handleClearSlot(editingSlot.classId, editingSlot.day, editingSlot.jpNo);
-                    setEditingSlot(null);
-                  }}
-                >
-                  Kosongkan Slot
-                </button>
-              )}
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
-                <button type="button" className="button button-secondary" onClick={() => setEditingSlot(null)}>Batal</button>
-                <button className="button button-primary" type="submit"><Save size={15} /> Simpan Draft</button>
-              </div>
-            </div>
-          </form>
-        </Modal>
-        );
-      })()}
+      {/* Neon Optimistic Concurrency Conflict Modal */}
+      <NeonConflictModal
+        isOpen={Boolean(neonConflict)}
+        busy={neonConflictBusy}
+        serverUpdatedAt={neonConflict?.serverUpdatedAt ?? null}
+        expectedUpdatedAt={neonConflict?.expectedUpdatedAt ?? null}
+        onReloadLatest={handleResolveNeonConflictReload}
+        onForceOverwrite={handleResolveNeonConflictOverwrite}
+        onClose={() => setNeonConflict(null)}
+      />
 
       {/* Quick Validation Report Modal */}
       <QuickValidationModal
@@ -2067,6 +2111,10 @@ export default function App() {
         }}
         onOpenStudentsMaster={() => {
           setMasterTab('students');
+          navigate('master');
+        }}
+        onOpenSubjectsMaster={() => {
+          setMasterTab('subjects');
           navigate('master');
         }}
         onLaunchPersuratan={launchPersuratan}
@@ -2130,7 +2178,7 @@ export default function App() {
         onNotify={notify}
       />
 
-      {/* Unsaved Settings / S03 Intake Changes Guard Modal */}
+      {/* Unsaved Changes Guard Modal */}
       {pendingNavScreen && (
         <Modal
           title="Perubahan Belum Disimpan"
@@ -2139,6 +2187,8 @@ export default function App() {
               ? persuratanDirtySource === 'studio'
                 ? 'Editor Naskah memiliki suntingan surat yang belum disimpan sebagai draf.'
                 : 'Formulir Data Awal memiliki isian yang belum disimpan sebagai draf.'
+              : screen === 'attendance'
+              ? 'Daftar presensi harian memiliki perubahan yang belum disimpan.'
               : 'Pengaturan ruang kerja memiliki suntingan yang belum diterapkan.'
           }
           icon={AlertTriangle}
@@ -2150,6 +2200,8 @@ export default function App() {
                 ? persuratanDirtySource === 'studio'
                   ? `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Kembali ke Editor Naskah untuk menyimpan draf, atau abaikan perubahan tersebut.`
                   : `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Kembali ke Formulir Data Awal untuk menyimpan draf, atau abaikan isian sementara tersebut.`
+                : screen === 'attendance'
+                ? `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Kembali ke Presensi Guru untuk menyimpan presensi harian, atau abaikan perubahan sementara.`
                 : `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Simpan perubahan pengaturan terlebih dahulu atau abaikan agar perubahan dikembalikan seperti semula.`}
             </p>
             <div className="modal-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
@@ -2162,6 +2214,8 @@ export default function App() {
                   ? persuratanDirtySource === 'studio'
                     ? 'Kembali ke Editor Naskah'
                     : 'Lanjutkan Mengisi Form'
+                  : screen === 'attendance'
+                  ? 'Kembali ke Presensi'
                   : 'Tetap di Pengaturan'}
               </button>
               <button
@@ -2171,6 +2225,7 @@ export default function App() {
                   const target = pendingNavScreen;
                   setSettingsDirty(false);
                   setPersuratanDirty(false);
+                  setAttendanceDirty(false);
                   setPersuratanDirtySource(null);
                   setPendingNavScreen(null);
                   applyNavigation(target);

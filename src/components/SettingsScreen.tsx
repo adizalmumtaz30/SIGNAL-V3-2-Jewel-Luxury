@@ -413,19 +413,19 @@ export function SettingsScreen({
 
   // Official Signatories
   const [headmasterName, setHeadmasterName] = useState(
-    state.settings.headmasterName ?? 'H. Ahmad Fauzi, S.Ag., M.Pd.I.',
+    state.settings.headmasterName ?? '',
   );
   const [headmasterNip, setHeadmasterNip] = useState(
-    state.settings.headmasterNip ?? '19750812 200212 1 003',
+    state.settings.headmasterNip ?? '',
   );
   const [headmasterTitle, setHeadmasterTitle] = useState(
     state.settings.headmasterTitle ?? 'Kepala Madrasah',
   );
   const [curriculumLeaderName, setCurriculumLeaderName] = useState(
-    state.settings.curriculumLeaderName ?? 'Siti Aminah, S.Pd.I., M.Pd.',
+    state.settings.curriculumLeaderName ?? '',
   );
   const [curriculumLeaderNip, setCurriculumLeaderNip] = useState(
-    state.settings.curriculumLeaderNip ?? '19820315 200901 2 008',
+    state.settings.curriculumLeaderNip ?? '',
   );
   const [curriculumLeaderTitle, setCurriculumLeaderTitle] = useState(
     state.settings.curriculumLeaderTitle ?? 'Waka Bidang Kurikulum',
@@ -477,11 +477,11 @@ export function SettingsScreen({
     setKopMode(nextSettings.kopMode ?? DEFAULT_MADRASAH_IDENTITY.kopMode);
     setKopImageUrl(nextSettings.kopImageUrl ?? DEFAULT_MADRASAH_IDENTITY.kopImageUrl);
     setKopBannerError(null);
-    setHeadmasterName(nextSettings.headmasterName ?? 'H. Ahmad Fauzi, S.Ag., M.Pd.I.');
-    setHeadmasterNip(nextSettings.headmasterNip ?? '19750812 200212 1 003');
+    setHeadmasterName(nextSettings.headmasterName ?? '');
+    setHeadmasterNip(nextSettings.headmasterNip ?? '');
     setHeadmasterTitle(nextSettings.headmasterTitle ?? 'Kepala Madrasah');
-    setCurriculumLeaderName(nextSettings.curriculumLeaderName ?? 'Siti Aminah, S.Pd.I., M.Pd.');
-    setCurriculumLeaderNip(nextSettings.curriculumLeaderNip ?? '19820315 200901 2 008');
+    setCurriculumLeaderName(nextSettings.curriculumLeaderName ?? '');
+    setCurriculumLeaderNip(nextSettings.curriculumLeaderNip ?? '');
     setCurriculumLeaderTitle(nextSettings.curriculumLeaderTitle ?? 'Waka Bidang Kurikulum');
     const syncedNum = normalizeDocumentNumberingConfig(
       nextSettings.documentNumbering,
@@ -551,7 +551,14 @@ export function SettingsScreen({
       }
     };
     const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0
+      ) {
+        if (nonKbmMenuOpen || insertMenuState) {
+          event.stopPropagation();
+        }
         setNonKbmMenuOpen(false);
         setInsertMenuState(null);
       }
@@ -966,11 +973,11 @@ export function SettingsScreen({
       logoUrl: logoUrl.trim() || undefined,
       kopMode,
       kopImageUrl: kopImageUrl.trim() || OFFICIAL_KOP_ASSET_PATH,
-      headmasterName: headmasterName.trim() || 'H. Ahmad Fauzi, S.Ag., M.Pd.I.',
-      headmasterNip: headmasterNip.trim() || '19750812 200212 1 003',
+      headmasterName: headmasterName.trim(),
+      headmasterNip: headmasterNip.trim(),
       headmasterTitle: headmasterTitle.trim() || 'Kepala Madrasah',
-      curriculumLeaderName: curriculumLeaderName.trim() || 'Siti Aminah, S.Pd.I., M.Pd.',
-      curriculumLeaderNip: curriculumLeaderNip.trim() || '19820315 200901 2 008',
+      curriculumLeaderName: curriculumLeaderName.trim(),
+      curriculumLeaderNip: curriculumLeaderNip.trim(),
       curriculumLeaderTitle: curriculumLeaderTitle.trim() || 'Waka Bidang Kurikulum',
       academicYear: academicYear.trim() || '2026/2027',
       semester,
@@ -1040,12 +1047,11 @@ export function SettingsScreen({
     if (logoUrl !== (s.logoUrl ?? '')) return true;
     if (kopMode !== (s.kopMode ?? DEFAULT_MADRASAH_IDENTITY.kopMode)) return true;
     if (kopImageUrl !== (s.kopImageUrl ?? DEFAULT_MADRASAH_IDENTITY.kopImageUrl)) return true;
-    if (headmasterName !== (s.headmasterName ?? 'H. Ahmad Fauzi, S.Ag., M.Pd.I.')) return true;
-    if (headmasterNip !== (s.headmasterNip ?? '19750812 200212 1 003')) return true;
+    if (headmasterName !== (s.headmasterName ?? '')) return true;
+    if (headmasterNip !== (s.headmasterNip ?? '')) return true;
     if (headmasterTitle !== (s.headmasterTitle ?? 'Kepala Madrasah')) return true;
-    if (curriculumLeaderName !== (s.curriculumLeaderName ?? 'Siti Aminah, S.Pd.I., M.Pd.'))
-      return true;
-    if (curriculumLeaderNip !== (s.curriculumLeaderNip ?? '19820315 200901 2 008')) return true;
+    if (curriculumLeaderName !== (s.curriculumLeaderName ?? '')) return true;
+    if (curriculumLeaderNip !== (s.curriculumLeaderNip ?? '')) return true;
     if (curriculumLeaderTitle !== (s.curriculumLeaderTitle ?? 'Waka Bidang Kurikulum')) return true;
     const savedNum = normalizeDocumentNumberingConfig(s.documentNumbering, s);
     if (numberingMadrasahCode !== savedNum.madrasahCode) return true;

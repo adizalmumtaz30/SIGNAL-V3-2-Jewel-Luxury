@@ -41,6 +41,9 @@ export function ScheduleClassViewport({
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const blockRef = useRef<HTMLDivElement | null>(null);
+  const maxBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasMaximizedRef = useRef(false);
 
   useLayoutEffect(() => {
     const el = canvasRef.current;
@@ -85,17 +88,65 @@ export function ScheduleClassViewport({
   }, [tableBaseWidth, isMaximized, children]);
 
   useEffect(() => {
-    if (!isMaximized) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        e.preventDefault();
-        setIsMaximized(false);
-        setZoomMode('fit');
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
+    if (isMaximized) {
+      wasMaximizedRef.current = true;
+      const focusTimer = window.setTimeout(() => {
+        const block = blockRef.current;
+        if (block && !block.contains(document.activeElement)) {
+          block.focus();
+        }
+      }, 20);
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          e.preventDefault();
+          setIsMaximized(false);
+          setZoomMode('fit');
+          return;
+        }
+        if (e.key === 'Tab' && blockRef.current) {
+          const panel = blockRef.current;
+          const focusables = Array.from(
+            panel.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((el) => !el.hasAttribute('hidden') && el.offsetParent !== null);
+
+          if (focusables.length === 0) {
+            e.preventDefault();
+            panel.focus();
+            return;
+          }
+          const first = focusables[0]!;
+          const last = focusables[focusables.length - 1]!;
+          const active = document.activeElement as HTMLElement | null;
+          if (e.shiftKey) {
+            if (!active || active === first || !panel.contains(active)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (!active || active === last || !panel.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown, true);
+      return () => {
+        window.clearTimeout(focusTimer);
+        window.removeEventListener('keydown', handleKeyDown, true);
+      };
+    }
+
+    if (wasMaximizedRef.current) {
+      wasMaximizedRef.current = false;
+      window.requestAnimationFrame(() => {
+        if (maxBtnRef.current?.isConnected) {
+          maxBtnRef.current.focus();
+        }
+      });
+    }
   }, [isMaximized]);
 
   const rawFitScale = innerAvailableWidth / tableBaseWidth;
@@ -141,6 +192,11 @@ export function ScheduleClassViewport({
 
   const blockNode = (
     <div
+      ref={blockRef}
+      tabIndex={isMaximized ? -1 : undefined}
+      role={isMaximized ? 'dialog' : undefined}
+      aria-modal={isMaximized ? 'true' : undefined}
+      aria-label={isMaximized ? `Tampilan diperbesar jadwal Kelas ${classNameValue}` : undefined}
       className={`master-class-weekly-block scv-class-block ${
         variant === 'single' ? 'is-single-full' : 'is-matrix-card'
       } ${isMaximized ? 'is-maximized' : ''}`}
@@ -156,6 +212,7 @@ export function ScheduleClassViewport({
           </span>
           {headerExtra}
           <button
+            ref={maxBtnRef}
             type="button"
             className={`lpv-max-btn scv-max-btn s5-tooltip-end s5-tooltip-bottom ${isMaximized ? 'is-active' : ''}`}
             onClick={handleToggleMaximize}
