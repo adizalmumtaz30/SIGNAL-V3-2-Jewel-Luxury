@@ -1435,7 +1435,8 @@ table.s5-figma-table tbody tr.s5-row-selected:hover td {
   border: 0.75px solid rgba(18, 64, 55, 0.08);
 }
 
-.sakala-header-greeting h1 {
+.sakala-header-greeting h1,
+.sakala-header-greeting .s5-topbar-route-title {
   font-family: var(--font-sans);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -1993,14 +1994,14 @@ table.s5-figma-table tbody td.s5-checkbox-col {
 .s5-att-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
   background: #FFFFFF;
   border: 1px solid #D5E0DA;
-  border-radius: 16px;
-  padding: 20px 24px;
+  border-radius: 14px;
+  padding: 14px 18px;
   box-shadow: var(--s5-shadow-card), var(--s5-bevel-top);
 }
 
@@ -2009,7 +2010,7 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 10px;
   margin-bottom: 0;
 }
 
@@ -2017,11 +2018,11 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 10px;
+  padding: 9px 12px;
   background: #F8FAF8;
   border: 1px solid #DCE6E0;
-  border-radius: 12px;
+  border-radius: 10px;
   margin-bottom: 0;
 }
 
@@ -2269,9 +2270,9 @@ table.s5-figma-table tbody td.s5-checkbox-col {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: 12px;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
   margin-bottom: 0;
   border: 0.75px solid rgba(166, 58, 46, 0.25);
   background: linear-gradient(135deg, #FFF7F5 0%, #FFFDFB 100%);
@@ -3464,7 +3465,7 @@ kbd {
 }
 
 .s5-minute-unit {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--s5-ink-tertiary);
   padding-right: 4px;
 }
@@ -3529,7 +3530,7 @@ table.s5-calm-table {
 table.s5-calm-table thead th {
   background: linear-gradient(180deg, #F9FBFA 0%, #F2F6F4 100%);
   color: var(--s5-ink-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
   padding: 10px 10px;
@@ -3636,7 +3637,7 @@ table.s5-calm-table tbody tr:hover .s5-order-arrows {
 }
 
 .s5-dur-unit {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--s5-ink-tertiary);
 }
 
@@ -3817,7 +3818,7 @@ table.s5-calm-table tbody tr:hover .s5-slot-delete-btn:not(:disabled) {
 }
 
 .s5-agenda-tag {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   min-width: 52px;
   flex-shrink: 0;
@@ -3837,7 +3838,7 @@ table.s5-calm-table tbody tr:hover .s5-slot-delete-btn:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--s5-ink-tertiary);
   white-space: nowrap;
   flex-shrink: 0;
@@ -3932,7 +3933,7 @@ table.s5-calm-table tbody tr:hover .s5-slot-delete-btn:not(:disabled) {
 .s5-calm-reset-box span {
   display: block;
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: #825651;
   line-height: 1.4;
 }
@@ -4114,7 +4115,7 @@ table.s5-calm-table tbody tr:hover .s5-slot-delete-btn:not(:disabled) {
 
 .s5-emblem-copy span {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--s5-ink-tertiary);
   margin-top: 2px;
 }
@@ -4493,7 +4494,7 @@ table.s5-calm-table tbody tr:hover .s5-slot-insert-btn,
   min-width: 0;
   box-sizing: border-box;
   margin: 0;
-  padding: clamp(20px, 2vw, 28px) clamp(20px, 2.5vw, 38px) 32px;
+  padding: 14px clamp(18px, 2.2vw, 30px) 24px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -4508,12 +4509,12 @@ table.s5-calm-table tbody tr:hover .s5-slot-insert-btn,
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
 }
 
 @media (max-width: 640px) {
   .content-scroll {
-    padding: 16px 14px 26px;
+    padding: 12px 12px 22px;
   }
 }
 
@@ -4682,7 +4683,7 @@ table.s5-calm-table tbody tr:hover .s5-slot-insert-btn,
 }
 
 .s5-panel-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -4714,7 +4715,7 @@ table.s5-rombel-table {
 table.s5-rombel-table thead th {
   background: #F6F9F7;
   color: var(--s5-ink-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -4880,7 +4881,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 
 .s5-pulse-item small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--s5-ink-tertiary);
 }
@@ -4914,7 +4915,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   border: 0.75px solid rgba(203, 216, 209, 0.42);
   color: #DCECE4;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -4984,8 +4985,8 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 
 .s5-priority-copy small {
   display: block;
-  font-size: 11.5px;
-  color: rgba(215, 231, 223, 0.78);
+  font-size: 12px;
+  color: rgba(215, 231, 223, 0.82);
   margin-top: 2px;
 }
 
@@ -8379,7 +8380,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   table.s5-rombel-table thead th,
   table.s5-calm-table thead th {
     padding: 10px 10px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   table.data-table tbody td,
@@ -8439,3 +8440,26 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   LENIS SMOOTH SCROLL — CONTAINER ISOLATION & OVERSCROLL CONTAINMENT
+   ========================================================================== */
+[data-lenis-prevent],
+.scv-scroll-canvas,
+.lpv-scroll-canvas,
+.s5-drawer-body,
+.s5-palette-results,
+.s5-recipient-checklist,
+.s5-kaldik-scroll,
+.s5-holiday-table-scroll {
+  overscroll-behavior: contain;
+}
+
+[data-lenis-prevent-horizontal] {
+  overscroll-behavior-x: contain;
+}
+
+html[data-lenis-motion="reduced"] {
+  scroll-behavior: auto !important;
+}
+

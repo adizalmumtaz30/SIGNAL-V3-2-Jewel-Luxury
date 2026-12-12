@@ -113,6 +113,11 @@ export function Button({
   type = 'button',
   className = '',
   title,
+  'aria-expanded': ariaExpanded,
+  'aria-pressed': ariaPressed,
+  'aria-controls': ariaControls,
+  'aria-label': ariaLabel,
+  'data-s5-tooltip': dataS5Tooltip,
 }: {
   children: ReactNode;
   variant?: 'primary' | 'secondary' | 'quiet' | 'danger' | 'hero-ghost';
@@ -123,6 +128,11 @@ export function Button({
   type?: 'button' | 'submit';
   className?: string;
   title?: string;
+  'aria-expanded'?: boolean;
+  'aria-pressed'?: boolean;
+  'aria-controls'?: string;
+  'aria-label'?: string;
+  'data-s5-tooltip'?: string;
 }) {
   const sizeClass = size === 'sm' ? 'button-sm' : size === 'lg' ? 'button-lg' : '';
   const iconSize = size === 'sm' ? 13 : size === 'lg' ? 17 : 15;
@@ -131,6 +141,11 @@ export function Button({
       type={type}
       disabled={disabled}
       title={title}
+      aria-expanded={ariaExpanded}
+      aria-pressed={ariaPressed}
+      aria-controls={ariaControls}
+      aria-label={ariaLabel}
+      data-s5-tooltip={dataS5Tooltip}
       className={`button button-${variant} ${sizeClass} ${className}`.trim()}
       onClick={onClick}
     >

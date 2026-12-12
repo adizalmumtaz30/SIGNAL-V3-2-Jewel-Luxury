@@ -1796,6 +1796,7 @@ export function CorrespondenceCenter({
       {isCreateModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeCreateModal();
@@ -1886,6 +1887,7 @@ export function CorrespondenceCenter({
       {isIncomingModalOpen && onPersistState && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSavingIncoming) setIsIncomingModalOpen(false);
@@ -2094,11 +2096,13 @@ export function CorrespondenceCenter({
           <>
             <div
               className="s5-drawer-overlay"
+              data-lenis-prevent="true"
               aria-hidden="true"
               onClick={closeDetailModal}
             />
             <aside
               className="s5-drawer-panel s01-inspector-drawer"
+              data-lenis-prevent="true"
               role="dialog"
               aria-modal="true"
               aria-labelledby="s01-detail-drawer-title"
@@ -2425,6 +2429,7 @@ export function CorrespondenceCenter({
       {pendingDeleteDoc && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isDeleting) setPendingDeleteDoc(null);

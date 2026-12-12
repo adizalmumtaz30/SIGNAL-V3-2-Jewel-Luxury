@@ -203,7 +203,7 @@
     background: var(--s5-canvas-base, #f8faf7);
     font-weight: 700;
     color: var(--s5-emerald-primary, #124037);
-    font-size: 11.5px;
+    font-size: 12px;
     position: sticky;
     top: 0;
     z-index: 1;
@@ -211,7 +211,7 @@
 
   .s5-preview-more {
     padding: 6px 10px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--s5-ink-tertiary, #526861);
     background: var(--s5-canvas-base, #f8faf7);
     text-align: center;
@@ -467,7 +467,7 @@
   }
 
   .s5-template-card-meta small {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--s5-ink-tertiary, #526861);
     white-space: nowrap;
     overflow: hidden;
@@ -475,7 +475,7 @@
   }
 
   .s5-template-orient-tag {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--s5-emerald-primary, #124037);
     margin-top: 2px;
@@ -559,7 +559,7 @@
   }
 
   .s5-recipient-chip-meta {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--s5-ink-tertiary, #526861);
     white-space: nowrap;
     overflow: hidden;
@@ -657,7 +657,7 @@
   }
 
   .s5-custom-member-info small {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--s5-ink-tertiary, #526861);
     display: block;
     white-space: nowrap;
@@ -913,7 +913,7 @@
     flex-wrap: wrap;
     padding-top: 4px;
     border-top: 1px solid rgba(11, 41, 35, 0.08);
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--s5-ink-tertiary, #526861);
   }
 
@@ -927,7 +927,7 @@
     border: 1px solid #c9d7d0;
     background: var(--s5-surface-card, #ffffff);
     color: var(--s5-emerald-primary, #124037);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -982,7 +982,7 @@
 
   .s5-export-hint {
     margin: 4px 0 0;
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.45;
     color: var(--s5-ink-tertiary, #526861);
     text-wrap: pretty;
@@ -2528,7 +2528,7 @@
   }
 
   .s5-switcher-meta {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: #46635a;
     white-space: nowrap;
@@ -2560,7 +2560,7 @@
   }
 
   .s5-stage-spec-badge {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: #4d6b61;
   }
@@ -2621,7 +2621,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: #1e4238;
   }
@@ -2648,12 +2648,12 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: #203d34;
   }
 
   .s5-nudge-info span {
-    font-size: 11px;
+    font-size: 12px;
     color: #5a746b;
   }
 
@@ -2673,7 +2673,7 @@
   .s5-nudge-step-toggle button {
     border: 0;
     padding: 5px 8px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     background: #ffffff;
     color: #46635a;
@@ -2767,6 +2767,14 @@
     padding: 14px;
   }
 
+  @media (min-width: 1021px) {
+    .s5-studio-panel-card {
+      max-height: calc(100vh - 210px);
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+    }
+  }
+
   .s5-studio-panel-stack {
     display: flex;
     flex-direction: column;
@@ -2790,7 +2798,7 @@
 
   .s5-panel-section-head p {
     margin: 2px 0 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: #546e66;
   }
 
@@ -2802,6 +2810,30 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .s5-details-summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .s5-details-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .s5-details-summary:focus-visible {
+    outline: 2px solid #064e3b;
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+
+  .s5-chevron-toggle {
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .s5-chevron-toggle.is-open {
+    transform: rotate(180deg);
   }
 
   .s5-template-thumb-center {
@@ -2822,7 +2854,7 @@
   }
 
   .s5-template-style-tag {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     color: #064e3b;
     background: #e6f2ec;
@@ -2874,7 +2906,7 @@
   }
 
   .s5-saved-tpl-load-btn span {
-    font-size: 11px;
+    font-size: 12px;
     color: #546e66;
   }
 
@@ -2929,7 +2961,7 @@
     border: 0;
     background: transparent;
     padding: 2px 4px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     color: #064e3b;
     cursor: pointer;
@@ -2985,7 +3017,7 @@
   }
 
   .s5-recipient-row-text span {
-    font-size: 11px;
+    font-size: 12px;
     color: #546e66;
   }
 
@@ -3057,7 +3089,7 @@
 
   .s5-layer-type-badge {
     font-family: var(--font-mono, monospace);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 5px;
@@ -3091,7 +3123,7 @@
   }
 
   .s5-field-inline-label {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     color: #3d5b51;
   }
@@ -3104,7 +3136,7 @@
     border-radius: 8px;
     border: 1px solid #cfdcd5;
     background: #ffffff;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: #17382f;
     cursor: pointer;
@@ -3153,7 +3185,7 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    font-size: 11px;
+    font-size: 12px;
     color: #657d75;
     padding: 6px;
   }
@@ -3201,7 +3233,7 @@
 
   .s5-preflight-status span {
     display: block;
-    font-size: 11.5px;
+    font-size: 12px;
     color: #46635a;
   }
 
@@ -3219,7 +3251,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 11.5px;
+    font-size: 12px;
     padding: 6px 9px;
     border-radius: 7px;
   }
@@ -3254,7 +3286,7 @@
   .s5-export-progress-text {
     display: flex;
     justify-content: space-between;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: #064e3b;
   }
@@ -3512,7 +3544,7 @@
     border-radius: 7px;
     border: 1px solid #c9d9d1;
     background: #f8faf7;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: #2f443e;
   }
@@ -3540,7 +3572,7 @@
   }
 
   .s5-align-pop-title {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     color: #4b675e;
     margin-bottom: 6px;
@@ -3563,7 +3595,7 @@
     border: 1px solid #d5e2db;
     background: #f8faf7;
     color: #124037;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -3621,7 +3653,7 @@
     border: 1px solid #cfe0d7;
     background: #ffffff;
     color: #124037;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     transition: background-color 140ms ease, border-color 140ms ease;
@@ -3714,6 +3746,7 @@
     .s5-switcher-arrow,
     .s5-nudge-arrows button,
     .s5-nudge-step-toggle button,
+    .s5-chevron-toggle,
     .s5-canvas-handle {
       transition: none;
       animation: none;

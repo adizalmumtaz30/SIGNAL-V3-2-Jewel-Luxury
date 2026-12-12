@@ -1662,7 +1662,7 @@ export function SettingsScreen({
               </div>
 
               {/* Luxury Slots Table (@dnd-kit/sortable accessible reordering) */}
-              <div className="s5-calm-table-wrap" ref={tableWrapRef}>
+              <div className="s5-calm-table-wrap" data-lenis-prevent-horizontal="true" ref={tableWrapRef}>
                 <DndContext
                   sensors={slotSensors}
                   collisionDetection={closestCenter}
@@ -2219,7 +2219,7 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Identitas &amp; Legalitas Kop Surat</h3>
-                    <p className="s5-calm-panel-desc">Terintegrasi otomatis ke seluruh dokumen PDF, Jadwal, Presensi, dan Persuratan.</p>
+                    <p className="s5-calm-panel-desc">Terintegrasi otomatis ke seluruh dokumen PDF &amp; persuratan.</p>
                   </div>
                 </div>
                 <button
@@ -2355,7 +2355,7 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Domisili &amp; Kontak</h3>
-                    <p className="s5-calm-panel-desc">Ditampilkan pada pita alamat kop surat dan titimangsa kota pengesahan.</p>
+                    <p className="s5-calm-panel-desc">Pita alamat kop surat dan titimangsa pengesahan.</p>
                   </div>
                 </div>
               </div>
@@ -2435,7 +2435,7 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Pejabat Pengesah Dokumen Resmi</h3>
-                    <p className="s5-calm-panel-desc">Blok tanda tangan pengesahan pada cetak PDF jadwal &amp; presensi.</p>
+                    <p className="s5-calm-panel-desc">Blok tanda tangan pengesahan pada cetak PDF resmi.</p>
                   </div>
                 </div>
               </div>
@@ -2862,32 +2862,20 @@ export function SettingsScreen({
               </div>
             </section>
 
-            <section className="s5-lux-panel">
-              <div className="s5-panel-title-group" style={{ alignItems: 'flex-start' }}>
-                <div className="s5-panel-crest" style={{ width: '40px', height: '40px' }}>
-                  <Database size={18} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <h3 className="s5-calm-panel-title">Database Utama: Neon PostgreSQL</h3>
-                  <p className="s5-calm-panel-desc" style={{ marginTop: '4px', lineHeight: 1.55 }}>
-                    Seluruh data jadwal, master madrasah, presensi, dan persuratan disimpan secara terpusat di database server <strong>Neon PostgreSQL</strong> tanpa penyimpanan lokal browser.
-                  </p>
-                </div>
-              </div>
-
-              <div className="s5-db-model-grid" role="status" aria-label="Status Database Neon PostgreSQL">
-                <div className="s5-db-model-card is-selected">
-                  <div className="s5-db-model-card-head">
-                    <span className="s5-db-model-title">
-                      <Database size={15} />
-                      <span>Neon PostgreSQL</span>
-                    </span>
-                    <span className="s5-db-model-tag">Aktif · Database Tunggal</span>
+            <section className="s5-lux-panel" role="status" aria-label="Status Database Neon PostgreSQL">
+              <div className="s5-panel-title-group" style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 260px' }}>
+                  <div className="s5-panel-crest" style={{ width: '40px', height: '40px' }}>
+                    <Database size={18} />
                   </div>
-                  <span className="s5-db-model-desc">
-                    Seluruh pembacaan dan penyimpanan workspace terhubung langsung ke server Neon PostgreSQL tanpa salinan lokal IndexedDB.
-                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <h3 className="s5-calm-panel-title">Database Utama: Neon PostgreSQL</h3>
+                    <p className="s5-calm-panel-desc" style={{ marginTop: '3px', lineHeight: 1.45 }}>
+                      Seluruh data workspace tersimpan terpusat di server Neon PostgreSQL tanpa penyimpanan lokal browser.
+                    </p>
+                  </div>
                 </div>
+                <span className="s5-db-model-tag">Aktif · Database Tunggal</span>
               </div>
             </section>
 
@@ -2914,8 +2902,8 @@ export function SettingsScreen({
 
               {showSolverTechnical && (
                 <div className="s5-collapsible-body">
-                  <p className="s5-calm-panel-desc" style={{ marginBottom: '12px' }}>
-                    Kedalaman pencarian kombinasi otomatis saat menyusun jadwal bentrok padat.
+                  <p className="s5-calm-panel-desc" style={{ marginBottom: '10px' }}>
+                    Batas kedalaman kombinasi otomatis saat menyusun jadwal padat.
                   </p>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

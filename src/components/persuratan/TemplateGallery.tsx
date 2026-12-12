@@ -574,6 +574,7 @@ export function TemplateGallery({
                 key={id}
                 type="button"
                 className="s02-popular-card"
+                title={hint}
                 onClick={() => handleUseTemplate(tpl)}
               >
                 <div className="s02-popular-card-top">
@@ -1015,6 +1016,7 @@ export function TemplateGallery({
       {cloneSource && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeCloneModal();

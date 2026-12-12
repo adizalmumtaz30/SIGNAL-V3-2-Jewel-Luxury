@@ -77,6 +77,7 @@ import { InspectorSlideDrawer, type InspectorTarget } from './components/Inspect
 import { TeacherAssignmentDrawer } from './components/TeacherAssignmentDrawer';
 import { SovereignSidebar, type SovereignSidebarGroup } from './components/SovereignSidebar';
 import { MotionPageTransition } from './components/KpiMotion';
+import { useLenis } from './components/scroll/LenisProvider';
 import { SakalaSplashScreen } from './components/SakalaSplashScreen';
 import {
   LoadingScreen,
@@ -176,7 +177,31 @@ export default function App() {
       return false;
     }
   });
+  const handleIntroSplashDone = useCallback(() => {
+    try {
+      window.sessionStorage.setItem('sakala_intro_seen', '1');
+    } catch {
+      // ignore storage restriction
+    }
+    setShowIntroSplash(false);
+  }, []);
+  useEffect(() => {
+    if (!ready || !showIntroSplash || typeof window === 'undefined') return;
+    const failsafe = window.setTimeout(handleIntroSplashDone, 1200);
+    return () => window.clearTimeout(failsafe);
+  }, [ready, showIntroSplash, handleIntroSplashDone]);
   const [screen, setScreen] = useState<ScreenId>('overview');
+  const { scrollToTop, resize: resizeLenis } = useLenis();
+  const prevScreenRef = useRef<ScreenId>(screen);
+  useEffect(() => {
+    if (prevScreenRef.current === screen) return;
+    prevScreenRef.current = screen;
+    scrollToTop(true);
+    if (typeof window !== 'undefined') {
+      const raf = window.requestAnimationFrame(() => resizeLenis());
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [screen, scrollToTop, resizeLenis]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [masterTab, setMasterTab] = useState<MasterTab>('classes');
@@ -1668,7 +1693,9 @@ export default function App() {
               </span>
             </button>
             <div className="s5-topbar-inline-brand">
-              <h1>{screen === 'overview' ? 'Ringkasan Operasional' : currentTitle}</h1>
+              <span className="s5-topbar-route-title">
+                {screen === 'overview' ? 'Ringkasan Operasional' : currentTitle}
+              </span>
               <span className="s5-topbar-sep" aria-hidden="true" />
               <span className="s5-topbar-school-meta" aria-label="Identitas madrasah aktif">
                 <strong>{workspace.settings.schoolName}</strong> · TA {workspace.settings.academicYear} ({workspace.settings.semester})
@@ -2370,14 +2397,7 @@ export default function App() {
       {showIntroSplash && (
         <SakalaSplashScreen
           mode="intro"
-          onDone={() => {
-            try {
-              window.sessionStorage.setItem('sakala_intro_seen', '1');
-            } catch {
-              // ignore storage restriction
-            }
-            setShowIntroSplash(false);
-          }}
+          onDone={handleIntroSplashDone}
         />
       )}
     </div>

@@ -25,13 +25,6 @@ export interface KpiMotionCardProps {
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-const HOVER_SPRING = {
-  type: 'spring' as const,
-  stiffness: 420,
-  damping: 28,
-  mass: 0.7,
-};
-
 /**
  * Subtle Framer Motion wrapper for dashboard KPI stat cards.
  * Animates compositor-only properties (opacity + transform) + shadow elevation
@@ -90,25 +83,25 @@ export function KpiMotionCard({
     onClick,
     title,
     'aria-label': ariaLabel,
-    initial: { opacity: 0, y: 10 },
+    initial: { opacity: 0, y: 6 },
     animate: { opacity: 1, y: 0 },
     transition: {
-      duration: 0.22,
-      delay: Math.min(index, 6) * 0.03,
+      duration: 0.16,
+      delay: Math.min(index, 5) * 0.02,
       ease: MICRO_EASE,
     },
     ...(canHover
       ? {
           whileHover: {
             y: -2,
-            transition: HOVER_SPRING,
+            transition: { duration: 0.14, ease: MICRO_EASE },
           },
         }
       : {}),
     whileTap: {
       scale: 0.98,
       y: 0,
-      transition: { duration: 0.15, ease: MICRO_EASE },
+      transition: { duration: 0.11, ease: MICRO_EASE },
     },
   };
 
@@ -141,7 +134,7 @@ export function KpiAnimatedNumber({
   decimals,
   prefix = '',
   suffix = '',
-  duration = 0.65,
+  duration = 0.48,
 }: KpiAnimatedNumberProps) {
   const shouldReduceMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? value : 0;
@@ -152,13 +145,22 @@ export function KpiAnimatedNumber({
       ? 0
       : 1;
 
-  const [displayValue, setDisplayValue] = useState<number>(safeValue);
+  const formatNum = useCallback(
+    (num: number) =>
+      resolvedDecimals > 0
+        ? num.toFixed(resolvedDecimals)
+        : Math.round(num).toString(),
+    [resolvedDecimals]
+  );
+
+  const spanRef = useRef<HTMLSpanElement | null>(null);
   const prevTargetRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const node = spanRef.current;
     if (shouldReduceMotion) {
       prevTargetRef.current = safeValue;
-      setDisplayValue(safeValue);
+      if (node) node.textContent = formatNum(safeValue);
       return;
     }
 
@@ -166,46 +168,45 @@ export function KpiAnimatedNumber({
     prevTargetRef.current = safeValue;
 
     if (from === safeValue) {
-      setDisplayValue(safeValue);
+      if (node) node.textContent = formatNum(safeValue);
       return;
     }
 
-    setDisplayValue(from);
+    if (node) node.textContent = formatNum(from);
 
     const controls = animate(from, safeValue, {
       duration,
       ease: EASE_OUT_EXPO,
       onUpdate: (latest) => {
-        setDisplayValue(latest);
+        if (spanRef.current) {
+          spanRef.current.textContent = formatNum(latest);
+        }
       },
       onComplete: () => {
-        setDisplayValue(safeValue);
+        if (spanRef.current) {
+          spanRef.current.textContent = formatNum(safeValue);
+        }
       },
     });
 
     return () => {
       controls.stop();
     };
-  }, [safeValue, duration, shouldReduceMotion]);
-
-  const formatted =
-    resolvedDecimals > 0
-      ? displayValue.toFixed(resolvedDecimals)
-      : Math.round(displayValue).toString();
+  }, [safeValue, duration, shouldReduceMotion, formatNum]);
 
   return (
     <>
       {prefix}
-      {formatted}
+      <span ref={spanRef}>{formatNum(safeValue)}</span>
       {suffix}
     </>
   );
 }
 
 /**
- * Smooth inter-screen page transition wrapper (`fade + slight y-slide`).
- * Uses `initial={false}` on AnimatePresence so initial load & SSR snapshots
- * are never hidden at opacity: 0, while menu navigation glides smoothly.
+ * Non-blocking inter-screen page transition wrapper (`fade + subtle 5px y-glide`).
+ * Tracks first mount so initial load & SSR snapshots render immediately at opacity: 1
+ * while subsequent route transitions glide in 140ms without sequential exit locks.
  */
 export function MotionPageTransition({
   screenKey,
@@ -215,6 +216,11 @@ export function MotionPageTransition({
   children: ReactNode;
 }) {
   const shouldReduceMotion = useReducedMotion();
+  const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    hasMountedRef.current = true;
+  }, []);
 
   if (shouldReduceMotion) {
     return (
@@ -225,25 +231,18 @@ export function MotionPageTransition({
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={screenKey}
-        className="s5-screen-stack"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.2, ease: MICRO_EASE },
-        }}
-        exit={{
-          opacity: 0,
-          y: -5,
-          transition: { duration: 0.15, ease: MICRO_EASE_OUT },
-        }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={screenKey}
+      className="s5-screen-stack"
+      initial={hasMountedRef.current ? { opacity: 0, y: 5 } : false}
+      animate={{
+        opacity: 1,
+        y: 0,
+        transition: { duration: 0.14, ease: MICRO_EASE },
+      }}
+    >
+      {children}
+    </motion.div>
   );
 }
 
@@ -321,6 +320,7 @@ export function MotionPopover({
         style={floatingStyle}
         role={role}
         aria-label={ariaLabel}
+        data-lenis-prevent="true"
       >
         {children}
       </div>
@@ -336,6 +336,7 @@ export function MotionPopover({
           className={className}
           role={role}
           aria-label={ariaLabel}
+          data-lenis-prevent="true"
           style={{ transformOrigin: 'top right', ...floatingStyle }}
           initial={{ opacity: 0, y: -6, scale: 0.96 }}
           animate={{
@@ -360,13 +361,13 @@ export function MotionPopover({
 
 export const MICRO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export const MICRO_EASE_OUT: [number, number, number, number] = [0.4, 0, 1, 1];
-export const MICRO_DURATION_IN = 0.21;
-export const MICRO_DURATION_OUT = 0.16;
+export const MICRO_DURATION_IN = 0.17;
+export const MICRO_DURATION_OUT = 0.12;
 export const SPRING_CONTROL = {
   type: 'spring' as const,
-  stiffness: 420,
-  damping: 34,
-  mass: 0.85,
+  stiffness: 460,
+  damping: 38,
+  mass: 0.78,
 };
 
 /**
@@ -566,6 +567,7 @@ export function MotionModalDialog({
     return (
       <div
         className={scrimClassName}
+        data-lenis-prevent="true"
         role="presentation"
         onMouseDown={onBackdropMouseDown}
         onKeyDown={handleKeyDown}
@@ -579,6 +581,7 @@ export function MotionModalDialog({
           aria-modal="true"
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
+          data-lenis-prevent="true"
         >
           {children}
         </div>
@@ -590,6 +593,7 @@ export function MotionModalDialog({
     <motion.div
       key="s5-motion-modal"
       className={scrimClassName}
+      data-lenis-prevent="true"
       role="presentation"
       onMouseDown={onBackdropMouseDown}
       onKeyDown={handleKeyDown}
@@ -612,6 +616,7 @@ export function MotionModalDialog({
         aria-modal="true"
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
+        data-lenis-prevent="true"
         initial={{ opacity: 0, y: 10, scale: 0.97 }}
         animate={{
           opacity: 1,
@@ -730,6 +735,7 @@ export function MotionSlideDrawer({
     return (
       <div
         className={scrimClassName}
+        data-lenis-prevent="true"
         role="presentation"
         onMouseDown={onBackdropMouseDown}
         onClick={onBackdropClick}
@@ -744,6 +750,7 @@ export function MotionSlideDrawer({
           aria-modal="true"
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
+          data-lenis-prevent="true"
           onClick={(e) => e.stopPropagation()}
         >
           {children}
@@ -758,6 +765,7 @@ export function MotionSlideDrawer({
         <motion.div
           key="s5-motion-drawer"
           className={scrimClassName}
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={onBackdropMouseDown}
           onClick={onBackdropClick}
@@ -781,6 +789,7 @@ export function MotionSlideDrawer({
             aria-modal="true"
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
+            data-lenis-prevent="true"
             onClick={(e) => e.stopPropagation()}
             initial={{ x: '100%', opacity: 0.96 }}
             animate={{

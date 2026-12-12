@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
+import { useLenis } from './scroll/LenisProvider';
 
 export interface ScheduleClassViewportProps {
   classNameValue: string;
@@ -44,6 +45,7 @@ export function ScheduleClassViewport({
   const blockRef = useRef<HTMLDivElement | null>(null);
   const maxBtnRef = useRef<HTMLButtonElement | null>(null);
   const wasMaximizedRef = useRef(false);
+  const { resize: resizeLenis } = useLenis();
 
   useLayoutEffect(() => {
     const el = canvasRef.current;
@@ -157,6 +159,36 @@ export function ScheduleClassViewport({
       : Math.min(maxZoomPct, Math.max(minZoomPct, manualZoomPct));
   const scale = activeZoomPct / 100;
 
+  const prevScaleRef = useRef(scale);
+  useLayoutEffect(() => {
+    const prevScale = prevScaleRef.current;
+    if (prevScale === scale) return;
+    prevScaleRef.current = scale;
+
+    const canvas = canvasRef.current;
+    if (canvas && prevScale > 0) {
+      const ratio = scale / prevScale;
+      const viewW = canvas.clientWidth;
+      const viewH = canvas.clientHeight;
+      if (canvas.scrollWidth > viewW) {
+        const centerX = canvas.scrollLeft + viewW / 2;
+        const maxLeft = Math.max(0, canvas.scrollWidth - viewW);
+        canvas.scrollLeft = Math.max(0, Math.min(maxLeft, centerX * ratio - viewW / 2));
+      }
+      if (canvas.scrollHeight > viewH) {
+        const centerY = canvas.scrollTop + viewH / 2;
+        const maxTop = Math.max(0, canvas.scrollHeight - viewH);
+        canvas.scrollTop = Math.max(0, Math.min(maxTop, centerY * ratio - viewH / 2));
+      }
+    }
+  }, [scale]);
+
+  useEffect(() => {
+    if (isMaximized || typeof window === 'undefined') return;
+    const rafId = window.requestAnimationFrame(() => resizeLenis());
+    return () => window.cancelAnimationFrame(rafId);
+  }, [scale, isMaximized, resizeLenis]);
+
   const handleToggleMaximize = useCallback(() => {
     setIsMaximized((prev) => {
       const next = !prev;
@@ -236,7 +268,7 @@ export function ScheduleClassViewport({
         </div>
       </div>
 
-      <div ref={canvasRef} className="scv-scroll-canvas">
+      <div ref={canvasRef} className="scv-scroll-canvas" data-lenis-prevent>
         <div
           className="scv-table-sizer"
           style={{
@@ -246,7 +278,7 @@ export function ScheduleClassViewport({
         >
           <div
             ref={contentRef}
-            className="scv-table-holder"
+            className={`scv-table-holder ${isZoomActive ? '' : 'is-smooth-zoom'}`}
             style={{
               width: `${tableBaseWidth}px`,
               transform: `scale(${scale})`,
@@ -260,6 +292,7 @@ export function ScheduleClassViewport({
 
       <div
         className="scv-bottom-zoom-bar"
+        data-lenis-prevent
         role="group"
         aria-label={`Kontrol zoom jadwal Kelas ${classNameValue}`}
       >
@@ -322,9 +355,22 @@ export function ScheduleClassViewport({
           </button>
         </div>
 
-        <span className="lpv-zoom-readout s5-tnum" aria-live="polite">
-          {activeZoomPct}%
-        </span>
+        <div className="scv-zoom-readout-group">
+          {zoomMode === 'manual' && (
+            <button
+              type="button"
+              className="scv-zoom-fit-btn"
+              onClick={() => setZoomMode('fit')}
+              aria-label={`Sesuaikan lebar otomatis Kelas ${classNameValue}`}
+              data-s5-tooltip="Kembalikan ke skala Fit"
+            >
+              Fit
+            </button>
+          )}
+          <span className="lpv-zoom-readout s5-tnum" aria-live="polite">
+            {activeZoomPct}%
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -333,6 +379,7 @@ export function ScheduleClassViewport({
     return createPortal(
       <div
         className="lpv-maximized-portal scv-maximized-portal"
+        data-lenis-prevent
         role="presentation"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) {

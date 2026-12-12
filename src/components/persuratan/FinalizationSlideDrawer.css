@@ -274,14 +274,77 @@
   color: #2f443e;
 }
 
-.fsd-inline-field input {
-  height: 36px;
+.fsd-inline-field input,
+.fsd-inline-field select {
+  height: 34px;
   padding: 0 10px;
   border-radius: 8px;
   border: 1px solid #c3d3cc;
   background: #ffffff;
   color: #0f201c;
-  font-size: 13px;
+  font-size: 12.5px;
+}
+
+.fsd-inline-format-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #0d2f27;
+  color: #e8f2ee;
+  font-size: 12px;
+}
+
+.fsd-inline-format-preview strong {
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.fsd-inline-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fsd-inline-preset-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #c5d7cf;
+  background: #ffffff;
+  color: #2f443e;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fsd-inline-preset-btn.is-active {
+  background: #124037;
+  border-color: #124037;
+  color: #ffffff;
+}
+
+.fsd-inline-format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fsd-inline-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #2f443e;
+  cursor: pointer;
+}
+
+.fsd-inline-checkbox input[type='checkbox'] {
+  accent-color: #124037;
 }
 
 .fsd-demo-ack {

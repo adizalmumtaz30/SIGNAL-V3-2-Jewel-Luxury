@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface SakalaSplashScreenProps {
   /** 'loading' stays visible until data resolves; 'intro' performs a brief luxury entrance & dissolves. */
@@ -12,31 +12,44 @@ export function SakalaSplashScreen({
   onDone,
 }: SakalaSplashScreenProps) {
   const [exiting, setExiting] = useState(false);
+  const onDoneRef = useRef(onDone);
+  const completedRef = useRef(false);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
     if (mode !== 'intro') return;
+    completedRef.current = false;
+
+    const completeOnce = () => {
+      if (completedRef.current) return;
+      completedRef.current = true;
+      onDoneRef.current?.();
+    };
 
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReduced) {
-      onDone?.();
+      completeOnce();
       return;
     }
 
     const holdTimer = window.setTimeout(() => {
       setExiting(true);
-    }, 920);
+    }, 450);
 
     const finishTimer = window.setTimeout(() => {
-      onDone?.();
-    }, 1260);
+      completeOnce();
+    }, 760);
 
+    let dismissTimer: number | null = null;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         setExiting(true);
-        window.setTimeout(() => onDone?.(), 260);
+        if (dismissTimer === null) {
+          dismissTimer = window.setTimeout(completeOnce, 220);
+        }
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -44,14 +57,22 @@ export function SakalaSplashScreen({
     return () => {
       window.clearTimeout(holdTimer);
       window.clearTimeout(finishTimer);
+      if (dismissTimer !== null) {
+        window.clearTimeout(dismissTimer);
+      }
       window.removeEventListener('keydown', handleKey);
     };
-  }, [mode, onDone]);
+  }, [mode]);
 
   const handleDismiss = () => {
     if (mode !== 'intro' || exiting) return;
     setExiting(true);
-    window.setTimeout(() => onDone?.(), 260);
+    window.setTimeout(() => {
+      if (!completedRef.current) {
+        completedRef.current = true;
+        onDoneRef.current?.();
+      }
+    }, 220);
   };
 
   return (
@@ -77,7 +98,7 @@ export function SakalaSplashScreen({
         </div>
 
         <div className="sakala-splash-wordmark-group">
-          <h1 className="sakala-splash-title">SAKALA</h1>
+          <div className="sakala-splash-title">SAKALA</div>
           <span className="sakala-splash-rule" aria-hidden="true" />
           <p className="sakala-splash-subtitle">
             {mode === 'loading'

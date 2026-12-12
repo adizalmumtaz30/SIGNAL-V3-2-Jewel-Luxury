@@ -143,6 +143,7 @@ export function BatchIssueModal({
   return (
     <div
       className="bim-scrim"
+      data-lenis-prevent="true"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isProcessing) onClose();
@@ -243,7 +244,7 @@ export function BatchIssueModal({
                   </button>
                 )}
               </div>
-              <div className="bim-teacher-grid">
+              <div className="bim-teacher-grid" data-lenis-prevent="true">
                 {filteredTeachers.map((t) => {
                   const checked = selectedTeacherIds.includes(t.id);
                   return (

@@ -793,6 +793,7 @@ export function PersuratanWorkspace({
       {pendingTransition && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setPendingTransition(null);

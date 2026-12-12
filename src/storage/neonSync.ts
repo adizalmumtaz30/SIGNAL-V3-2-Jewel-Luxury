@@ -39,11 +39,17 @@ function canUseBackendSync(): boolean {
 
 export async function fetchWorkspaceFromNeon(): Promise<RemoteWorkspaceResult | null> {
   if (!canUseBackendSync()) return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timerId =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), 8000)
+      : null;
   try {
     const response = await fetch('/api/workspace', {
       method: 'GET',
       cache: 'no-store',
       headers: { Accept: 'application/json' },
+      signal: controller?.signal,
     });
     const data = (await response.json().catch(() => ({}))) as Partial<RemoteWorkspaceResult>;
     if (!response.ok) {
@@ -66,16 +72,22 @@ export async function fetchWorkspaceFromNeon(): Promise<RemoteWorkspaceResult | 
       error: typeof data.error === 'string' ? data.error : undefined,
     };
   } catch (err) {
+    const isAbort = err instanceof DOMException && err.name === 'AbortError';
     return {
       configured: false,
       exists: false,
       state: null,
       updatedAt: null,
-      error:
-        err instanceof Error
+      error: isAbort
+        ? 'Waktu muat koneksi Neon PostgreSQL habis. Menampilkan dataset sementara di memori.'
+        : err instanceof Error
           ? err.message
           : 'Tidak dapat terhubung ke endpoint database Neon PostgreSQL.',
     };
+  } finally {
+    if (timerId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timerId);
+    }
   }
 }
 

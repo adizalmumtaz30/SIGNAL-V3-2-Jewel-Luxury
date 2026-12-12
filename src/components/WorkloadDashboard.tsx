@@ -476,31 +476,31 @@ export function WorkloadDashboard({
           style={{
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: '14px',
+            alignItems: 'center',
+            gap: '10px 14px',
             flexWrap: 'wrap',
-            padding: '12px 14px',
+            padding: '8px 12px',
             borderRadius: '10px',
             background: activeToneStyle.bg,
             border: `1px solid ${activeToneStyle.border}`,
             color: activeToneStyle.text,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: '1 1 360px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 340px', minWidth: 0 }}>
             {sourceResolution.statusTone === 'official' ? (
-              <FileCheck2 size={18} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <FileCheck2 size={16} style={{ flexShrink: 0 }} aria-hidden="true" />
             ) : sourceResolution.statusTone === 'error' ? (
-              <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <ShieldAlert size={16} style={{ flexShrink: 0 }} aria-hidden="true" />
             ) : (
-              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} aria-hidden="true" />
             )}
-            <div>
-              <strong style={{ display: 'block', fontSize: '13px', marginBottom: '2px' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px 10px', flexWrap: 'wrap', minWidth: 0 }}>
+              <strong style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>
                 {sourceResolution.statusBannerTitle}
               </strong>
-              <p style={{ margin: 0, fontSize: '12.25px', lineHeight: 1.48 }}>
+              <span style={{ fontSize: '12px', lineHeight: 1.35, opacity: 0.9 }}>
                 {sourceResolution.statusBannerMessage}
-              </p>
+              </span>
             </div>
           </div>
 
@@ -549,54 +549,47 @@ export function WorkloadDashboard({
           </div>
         </div>
 
-        {/* Official ScheduleVersion Audit Metadata Strip */}
+        {/* Official ScheduleVersion Audit Metadata Strip (Compact 1-Row) */}
         {sourceMode === 'PUBLISHED' && sourceResolution.selectedVersion && (
           <dl
             style={{
               margin: 0,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
-              gap: '10px',
-              padding: '10px 12px',
-              borderRadius: '10px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '6px 18px',
+              padding: '7px 12px',
+              borderRadius: '8px',
               background: '#F7FAF8',
               border: '1px solid #DDE7E1',
             }}
           >
-            <div>
-              <dt style={{ fontSize: '12px', fontWeight: 600, color: '#5A7069', textTransform: 'uppercase' }}>
-                Nomor &amp; Label Versi
-              </dt>
-              <dd className="s5-tnum" style={{ margin: '2px 0 0', fontSize: '12.5px', fontWeight: 700, color: '#0B2923' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '6px' }}>
+              <dt style={{ fontSize: '12px', fontWeight: 600, color: '#5A7069' }}>Versi:</dt>
+              <dd className="s5-tnum" style={{ margin: 0, fontSize: '12px', fontWeight: 700, color: '#0B2923' }}>
                 v{sourceResolution.selectedVersion.metadata.versionNumber} · {sourceResolution.selectedVersion.metadata.label}
               </dd>
             </div>
-            <div>
-              <dt style={{ fontSize: '12px', fontWeight: 600, color: '#5A7069', textTransform: 'uppercase' }}>
-                Tanggal Terbit
-              </dt>
-              <dd className="s5-tnum" style={{ margin: '2px 0 0', fontSize: '12.5px', fontWeight: 600, color: '#0B2923' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '6px' }}>
+              <dt style={{ fontSize: '12px', fontWeight: 600, color: '#5A7069' }}>Terbit:</dt>
+              <dd className="s5-tnum" style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#0B2923' }}>
                 {formatVersionDateTime(sourceResolution.selectedVersion.metadata.createdAt)}
               </dd>
             </div>
-            <div>
-              <dt style={{ fontSize: '12px', fontWeight: 700, color: '#5A7069', textTransform: 'uppercase' }}>
-                Tahun Ajaran &amp; Semester
-              </dt>
-              <dd style={{ margin: '2px 0 0', fontSize: '12.5px', fontWeight: 600, color: '#0B2923' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '6px' }}>
+              <dt style={{ fontSize: '12px', fontWeight: 600, color: '#5A7069' }}>Periode:</dt>
+              <dd style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#0B2923' }}>
                 {sourceResolution.selectedVersion.metadata.isHistoricalPeriodMissing
                   ? 'Tidak tercatat pada versi lama'
                   : `${sourceResolution.selectedVersion.metadata.academicYearText} · ${sourceResolution.selectedVersion.metadata.semesterText}`}
               </dd>
             </div>
-            <div>
-              <dt style={{ fontSize: '12px', fontWeight: 700, color: '#5A7069', textTransform: 'uppercase' }}>
-                Fingerprint &amp; Entri
-              </dt>
-              <dd className="s5-tnum" style={{ margin: '2px 0 0', fontSize: '12.5px', fontWeight: 600, color: sourceResolution.selectedVersion.isValidForOfficialUse ? '#1B5E43' : '#8F2D24' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '6px' }}>
+              <dt style={{ fontSize: '12px', fontWeight: 600, color: '#5A7069' }}>Validasi:</dt>
+              <dd className="s5-tnum" style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: sourceResolution.selectedVersion.isValidForOfficialUse ? '#1B5E43' : '#8F2D24' }}>
                 #{sourceResolution.selectedVersion.metadata.fingerprint} ·{' '}
                 {sourceResolution.selectedVersion.metadata.actualEntryLength} entri{' '}
-                {sourceResolution.selectedVersion.isValidForOfficialUse ? '(Sah)' : '(Rusak/Tidak Cocok)'}
+                {sourceResolution.selectedVersion.isValidForOfficialUse ? '(Sah)' : '(Tidak Cocok)'}
               </dd>
             </div>
           </dl>
@@ -755,307 +748,7 @@ export function WorkloadDashboard({
         />
       </div>
 
-      {/* Aggregate Distribution & Teacher Load Recharts Visualization */}
-      {(() => {
-        const effectiveChartMode = sourceMode === 'REQUIREMENTS' ? 'teachers' : chartViewMode;
-        const topTeacher = teacherChartData[0] ?? null;
-        const overloadedInChart = teacherChartData.filter((t) => t.isOverloaded).length;
-
-        return (
-          <section
-            className="s5-workload-chart-card"
-            aria-label="Grafik Distribusi Beban Mengajar"
-          >
-            <div className="s5-workload-chart-head">
-              <div>
-                <div className="card-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <BarChart3 size={13} aria-hidden="true" />
-                  <span>
-                    {effectiveChartMode === 'daily'
-                      ? 'GRAFIK DISTRIBUSI HARIAN'
-                      : 'GRAFIK BEBAN GURU VS KUOTA'}
-                  </span>
-                </div>
-                <h3 style={{ margin: '2px 0 0', fontSize: '16px', color: '#0B2923' }}>
-                  {effectiveChartMode === 'daily'
-                    ? `Sebaran Beban Mengajar per Hari (${activeDays[0] ?? 'Senin'}–${activeDays[activeDays.length - 1] ?? 'Sabtu'})`
-                    : '10 Guru dengan Beban Mengajar Tertinggi (JP / Minggu)'}
-                </h3>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                {sourceMode !== 'REQUIREMENTS' && (
-                  <JewelSegmentedControl<'daily' | 'teachers'>
-                    ariaLabel="Pilih sudut pandang grafik"
-                    roleMode="radiogroup"
-                    size="sm"
-                    tone="slate"
-                    activeId={effectiveChartMode}
-                    onChange={setChartViewMode}
-                    items={[
-                      { id: 'daily', label: 'Per Hari' },
-                      { id: 'teachers', label: 'Per Guru' },
-                    ]}
-                  />
-                )}
-
-                <div className="s5-workload-chart-legend">
-                  {effectiveChartMode === 'daily' ? (
-                    <>
-                      <span>
-                        <span className="s5-legend-dot" style={{ background: '#124037' }} />
-                        Beban Reguler
-                      </span>
-                      <span>
-                        <span className="s5-legend-dot" style={{ background: '#4D7368' }} />
-                        Hari Puncak
-                      </span>
-                      <span>
-                        <span className="s5-legend-dot" style={{ background: '#CFDAD4' }} />
-                        Belum Terisi
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        <span className="s5-legend-dot" style={{ background: '#124037' }} />
-                        Normal
-                      </span>
-                      <span>
-                        <span className="s5-legend-dot" style={{ background: '#8C6226' }} />
-                        Mendekati Batas
-                      </span>
-                      <span>
-                        <span className="s5-legend-dot" style={{ background: '#9E3223' }} />
-                        Melebihi Kuota
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {effectiveChartMode === 'daily' ? (
-              <div className="s5-day-chart-grid">
-                <div className="s5-day-svg-wrap">
-                  {dailyDistribution.items.length === 0 ? (
-                    <div className="s5-att-empty-chart">
-                      Belum ada hari KBM aktif untuk divisualisasikan.
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 560, height: 220 }}>
-                      <BarChart
-                        data={dailyDistribution.items}
-                        margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
-                      >
-                        <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
-                        <XAxis
-                          dataKey="day"
-                          tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
-                          axisLine={{ stroke: '#BCCBC3' }}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          allowDecimals={false}
-                          tick={{ fill: '#465D56', fontSize: 12, fontWeight: 600 }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip
-                          cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
-                          content={({ active, payload }) => {
-                            if (!active || !payload?.length) return null;
-                            const d = payload[0].payload as (typeof dailyDistribution.items)[number];
-                            return (
-                              <div className="s5-recharts-tooltip">
-                                <div className="s5-recharts-tooltip-title">{d.day}</div>
-                                <div className="s5-recharts-tooltip-row">
-                                  <span>Total Beban</span>
-                                  <strong>{d.totalJP} JP ({d.astroHours} Jam)</strong>
-                                </div>
-                                <div className="s5-recharts-tooltip-row">
-                                  <span>Guru Aktif</span>
-                                  <strong>{d.teacherCount} pendidik</strong>
-                                </div>
-                                <div className="s5-recharts-tooltip-row">
-                                  <span>Rombel Terisi</span>
-                                  <strong>{d.classCount} kelas</strong>
-                                </div>
-                              </div>
-                            );
-                          }}
-                        />
-                        <Bar dataKey="totalJP" name="Total JP" radius={[6, 6, 0, 0]} maxBarSize={46}>
-                          {dailyDistribution.items.map((item) => {
-                            const isPeak = item.totalJP > 0 && item.totalJP === dailyDistribution.maxJP;
-                            const fill =
-                              item.totalJP === 0
-                                ? '#CFDAD4'
-                                : isPeak
-                                ? '#4D7368'
-                                : '#124037';
-                            return <Cell key={item.day} fill={fill} />;
-                          })}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                <div className="s5-day-insight-box">
-                  <div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#465D56', letterSpacing: '0.02em' }}>
-                      Sorotan Keseimbangan Harian
-                    </div>
-                    <div className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
-                      {dailyDistribution.busiest.totalJP} JP · {dailyDistribution.busiest.astroHours} Jam
-                    </div>
-                    <div className="s5-tnum" style={{ fontSize: '12px', color: '#465D56', marginTop: '2px' }}>
-                      Puncak pada {dailyDistribution.busiest.day}: {dailyDistribution.busiest.teacherCount} guru aktif di {dailyDistribution.busiest.classCount} rombel
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '8px',
-                      paddingTop: '10px',
-                      borderTop: '1px solid #DCE6E0',
-                    }}
-                  >
-                    <div>
-                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
-                        Hari Terpadat
-                      </span>
-                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#7B571A' }}>
-                        {dailyDistribution.busiest.day} ({dailyDistribution.busiest.totalJP} JP)
-                      </strong>
-                    </div>
-                    <div>
-                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
-                        Hari Teringan
-                      </span>
-                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#124037' }}>
-                        {dailyDistribution.lightest.day} ({dailyDistribution.lightest.totalJP} JP)
-                      </strong>
-                    </div>
-                    <div style={{ gridColumn: 'span 2' }}>
-                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
-                        Rata-Rata Beban Terjadwal
-                      </span>
-                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#0B2923' }}>
-                        {dailyDistribution.avgPerDay} JP / hari ({dailyDistribution.totalAll} JP total sesuai filter)
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="s5-day-chart-grid">
-                <div className="s5-day-svg-wrap">
-                  {teacherChartData.length === 0 ? (
-                    <div className="s5-att-empty-chart">
-                      Tidak ada data guru yang sesuai filter saat ini.
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 560, height: 220 }}>
-                      <BarChart
-                        data={teacherChartData}
-                        margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
-                      >
-                        <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
-                        <XAxis
-                          dataKey="code"
-                          tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
-                          axisLine={{ stroke: '#BCCBC3' }}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          allowDecimals={false}
-                          tick={{ fill: '#465D56', fontSize: 12, fontWeight: 600 }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip
-                          cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
-                          content={({ active, payload }) => {
-                            if (!active || !payload?.length) return null;
-                            const t = payload[0].payload as (typeof teacherChartData)[number];
-                            return (
-                              <div className="s5-recharts-tooltip">
-                                <div className="s5-recharts-tooltip-title">{t.name} ({t.code})</div>
-                                <div className="s5-recharts-tooltip-row">
-                                  <span>Beban Saat Ini</span>
-                                  <strong>{t.jp} JP</strong>
-                                </div>
-                                <div className="s5-recharts-tooltip-row">
-                                  <span>Kuota Maksimal</span>
-                                  <strong>{t.max} JP</strong>
-                                </div>
-                                <div className="s5-recharts-tooltip-row">
-                                  <span>Rasio Beban</span>
-                                  <strong>{t.pct}%</strong>
-                                </div>
-                              </div>
-                            );
-                          }}
-                        />
-                        <Bar dataKey="jp" name="Beban JP" radius={[6, 6, 0, 0]} maxBarSize={40}>
-                          {teacherChartData.map((entry) => (
-                            <Cell key={entry.code} fill={entry.fill} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-
-                <div className="s5-day-insight-box">
-                  <div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.02em' }}>
-                      Ringkasan Beban Guru Teratas
-                    </div>
-                    <div className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
-                      {topTeacher ? `${topTeacher.jp} / ${topTeacher.max} JP` : '0 JP'}
-                    </div>
-                    <div className="s5-tnum" style={{ fontSize: '12px', color: '#465D56', marginTop: '2px' }}>
-                      {topTeacher ? `${topTeacher.name} (${topTeacher.pct}% dari kuota)` : 'Belum ada data beban guru'}
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '8px',
-                      paddingTop: '10px',
-                      borderTop: '1px solid #DCE6E0',
-                    }}
-                  >
-                    <div>
-                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
-                        Rata-Rata Nasional/Sekolah
-                      </span>
-                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#124037' }}>
-                        {avgJPPerTeacher} JP / guru
-                      </strong>
-                    </div>
-                    <div>
-                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
-                        Melebihi Kuota (Top 10)
-                      </span>
-                      <strong className="s5-tnum" style={{ fontSize: '13px', color: overloadedInChart > 0 ? '#9E3223' : '#124037' }}>
-                        {overloadedInChart} guru
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </section>
-        );
-      })()}
+      {/* Filter and Search Bar directly above Main Table for immediate above-the-fold scan */}
 
       {/* Main Table */}
       <div className="surface-card">
@@ -1081,7 +774,7 @@ export function WorkloadDashboard({
           </span>
         </div>
 
-        <div className="data-table-wrap">
+        <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
           {sourceMode === 'REQUIREMENTS' ? (
             <table className="data-table">
               <thead>
@@ -1437,6 +1130,308 @@ export function WorkloadDashboard({
           }}
         />
       </div>
+
+      {/* Aggregate Distribution & Teacher Load Recharts Visualization */}
+      {(() => {
+        const effectiveChartMode = sourceMode === 'REQUIREMENTS' ? 'teachers' : chartViewMode;
+        const topTeacher = teacherChartData[0] ?? null;
+        const overloadedInChart = teacherChartData.filter((t) => t.isOverloaded).length;
+
+        return (
+          <section
+            className="s5-workload-chart-card"
+            aria-label="Grafik Distribusi Beban Mengajar"
+          >
+            <div className="s5-workload-chart-head">
+              <div>
+                <div className="card-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <BarChart3 size={13} aria-hidden="true" />
+                  <span>
+                    {effectiveChartMode === 'daily'
+                      ? 'GRAFIK DISTRIBUSI HARIAN'
+                      : 'GRAFIK BEBAN GURU VS KUOTA'}
+                  </span>
+                </div>
+                <h3 style={{ margin: '2px 0 0', fontSize: '16px', color: '#0B2923' }}>
+                  {effectiveChartMode === 'daily'
+                    ? `Sebaran Beban Mengajar per Hari (${activeDays[0] ?? 'Senin'}–${activeDays[activeDays.length - 1] ?? 'Sabtu'})`
+                    : '10 Guru dengan Beban Mengajar Tertinggi (JP / Minggu)'}
+                </h3>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                {sourceMode !== 'REQUIREMENTS' && (
+                  <JewelSegmentedControl<'daily' | 'teachers'>
+                    ariaLabel="Pilih sudut pandang grafik"
+                    roleMode="radiogroup"
+                    size="sm"
+                    tone="slate"
+                    activeId={effectiveChartMode}
+                    onChange={setChartViewMode}
+                    items={[
+                      { id: 'daily', label: 'Per Hari' },
+                      { id: 'teachers', label: 'Per Guru' },
+                    ]}
+                  />
+                )}
+
+                <div className="s5-workload-chart-legend">
+                  {effectiveChartMode === 'daily' ? (
+                    <>
+                      <span>
+                        <span className="s5-legend-dot" style={{ background: '#124037' }} />
+                        Beban Reguler
+                      </span>
+                      <span>
+                        <span className="s5-legend-dot" style={{ background: '#4D7368' }} />
+                        Hari Puncak
+                      </span>
+                      <span>
+                        <span className="s5-legend-dot" style={{ background: '#CFDAD4' }} />
+                        Belum Terisi
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        <span className="s5-legend-dot" style={{ background: '#124037' }} />
+                        Normal
+                      </span>
+                      <span>
+                        <span className="s5-legend-dot" style={{ background: '#8C6226' }} />
+                        Mendekati Batas
+                      </span>
+                      <span>
+                        <span className="s5-legend-dot" style={{ background: '#9E3223' }} />
+                        Melebihi Kuota
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {effectiveChartMode === 'daily' ? (
+              <div className="s5-day-chart-grid">
+                <div className="s5-day-svg-wrap">
+                  {dailyDistribution.items.length === 0 ? (
+                    <div className="s5-att-empty-chart">
+                      Belum ada hari KBM aktif untuk divisualisasikan.
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 560, height: 220 }}>
+                      <BarChart
+                        data={dailyDistribution.items}
+                        margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
+                        <XAxis
+                          dataKey="day"
+                          tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
+                          axisLine={{ stroke: '#BCCBC3' }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fill: '#465D56', fontSize: 12, fontWeight: 600 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload?.length) return null;
+                            const d = payload[0].payload as (typeof dailyDistribution.items)[number];
+                            return (
+                              <div className="s5-recharts-tooltip">
+                                <div className="s5-recharts-tooltip-title">{d.day}</div>
+                                <div className="s5-recharts-tooltip-row">
+                                  <span>Total Beban</span>
+                                  <strong>{d.totalJP} JP ({d.astroHours} Jam)</strong>
+                                </div>
+                                <div className="s5-recharts-tooltip-row">
+                                  <span>Guru Aktif</span>
+                                  <strong>{d.teacherCount} pendidik</strong>
+                                </div>
+                                <div className="s5-recharts-tooltip-row">
+                                  <span>Rombel Terisi</span>
+                                  <strong>{d.classCount} kelas</strong>
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Bar dataKey="totalJP" name="Total JP" radius={[6, 6, 0, 0]} maxBarSize={46}>
+                          {dailyDistribution.items.map((item) => {
+                            const isPeak = item.totalJP > 0 && item.totalJP === dailyDistribution.maxJP;
+                            const fill =
+                              item.totalJP === 0
+                                ? '#CFDAD4'
+                                : isPeak
+                                ? '#4D7368'
+                                : '#124037';
+                            return <Cell key={item.day} fill={fill} />;
+                          })}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+
+                <div className="s5-day-insight-box">
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#465D56', letterSpacing: '0.02em' }}>
+                      Sorotan Keseimbangan Harian
+                    </div>
+                    <div className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
+                      {dailyDistribution.busiest.totalJP} JP · {dailyDistribution.busiest.astroHours} Jam
+                    </div>
+                    <div className="s5-tnum" style={{ fontSize: '12px', color: '#465D56', marginTop: '2px' }}>
+                      Puncak pada {dailyDistribution.busiest.day}: {dailyDistribution.busiest.teacherCount} guru aktif di {dailyDistribution.busiest.classCount} rombel
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: '8px',
+                      paddingTop: '10px',
+                      borderTop: '1px solid #DCE6E0',
+                    }}
+                  >
+                    <div>
+                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                        Hari Terpadat
+                      </span>
+                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#7B571A' }}>
+                        {dailyDistribution.busiest.day} ({dailyDistribution.busiest.totalJP} JP)
+                      </strong>
+                    </div>
+                    <div>
+                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                        Hari Teringan
+                      </span>
+                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#124037' }}>
+                        {dailyDistribution.lightest.day} ({dailyDistribution.lightest.totalJP} JP)
+                      </strong>
+                    </div>
+                    <div style={{ gridColumn: 'span 2' }}>
+                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                        Rata-Rata Beban Terjadwal
+                      </span>
+                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#0B2923' }}>
+                        {dailyDistribution.avgPerDay} JP / hari ({dailyDistribution.totalAll} JP total sesuai filter)
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="s5-day-chart-grid">
+                <div className="s5-day-svg-wrap">
+                  {teacherChartData.length === 0 ? (
+                    <div className="s5-att-empty-chart">
+                      Tidak ada data guru yang sesuai filter saat ini.
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 560, height: 220 }}>
+                      <BarChart
+                        data={teacherChartData}
+                        margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
+                        <XAxis
+                          dataKey="code"
+                          tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
+                          axisLine={{ stroke: '#BCCBC3' }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tick={{ fill: '#465D56', fontSize: 12, fontWeight: 600 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload?.length) return null;
+                            const t = payload[0].payload as (typeof teacherChartData)[number];
+                            return (
+                              <div className="s5-recharts-tooltip">
+                                <div className="s5-recharts-tooltip-title">{t.name} ({t.code})</div>
+                                <div className="s5-recharts-tooltip-row">
+                                  <span>Beban Saat Ini</span>
+                                  <strong>{t.jp} JP</strong>
+                                </div>
+                                <div className="s5-recharts-tooltip-row">
+                                  <span>Kuota Maksimal</span>
+                                  <strong>{t.max} JP</strong>
+                                </div>
+                                <div className="s5-recharts-tooltip-row">
+                                  <span>Rasio Beban</span>
+                                  <strong>{t.pct}%</strong>
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Bar dataKey="jp" name="Beban JP" radius={[6, 6, 0, 0]} maxBarSize={40}>
+                          {teacherChartData.map((entry) => (
+                            <Cell key={entry.code} fill={entry.fill} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+
+                <div className="s5-day-insight-box">
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.02em' }}>
+                      Ringkasan Beban Guru Teratas
+                    </div>
+                    <div className="s5-tnum" style={{ fontSize: '20px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
+                      {topTeacher ? `${topTeacher.jp} / ${topTeacher.max} JP` : '0 JP'}
+                    </div>
+                    <div className="s5-tnum" style={{ fontSize: '12px', color: '#465D56', marginTop: '2px' }}>
+                      {topTeacher ? `${topTeacher.name} (${topTeacher.pct}% dari kuota)` : 'Belum ada data beban guru'}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: '8px',
+                      paddingTop: '10px',
+                      borderTop: '1px solid #DCE6E0',
+                    }}
+                  >
+                    <div>
+                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                        Rata-Rata Nasional/Sekolah
+                      </span>
+                      <strong className="s5-tnum" style={{ fontSize: '13px', color: '#124037' }}>
+                        {avgJPPerTeacher} JP / guru
+                      </strong>
+                    </div>
+                    <div>
+                      <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                        Melebihi Kuota (Top 10)
+                      </span>
+                      <strong className="s5-tnum" style={{ fontSize: '13px', color: overloadedInChart > 0 ? '#9E3223' : '#124037' }}>
+                        {overloadedInChart} guru
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Compact Footer Cross-Link */}
       <div

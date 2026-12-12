@@ -26,7 +26,7 @@ import {
 } from '../storage/snapshotEngine';
 import type { BackupParseResult } from '../storage/db';
 import { validateAndRestoreBackupBlobs } from '../domain/persuratan/attachments/attachmentStore';
-import { MotionModalDialog, MotionSlideDrawer } from './KpiMotion';
+import { MotionSlideDrawer } from './KpiMotion';
 
 interface TimeMachineDrawerProps {
   isOpen: boolean;
@@ -69,6 +69,8 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setConfirmRestoreId(null);
+      setPendingImport(null);
       loadData();
     }
   }, [isOpen]);
@@ -320,6 +322,81 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
             />
           </div>
 
+          {/* Inline Confirmation for File Import (.sakala / .signal / .json) */}
+          {pendingImport && (
+            <div
+              role="region"
+              aria-label="Konfirmasi Impor Berkas Cadangan"
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: pendingImport.parsed.verification === 'legacy_unverified' ? '#FDF6E9' : '#EEF6F2',
+                border: `1px solid ${pendingImport.parsed.verification === 'legacy_unverified' ? '#DEC082' : '#9EBDB1'}`,
+                marginBottom: '16px',
+                display: 'grid',
+                gap: '8px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#0B2923' }}>
+                  <AlertTriangle
+                    size={15}
+                    color={pendingImport.parsed.verification === 'legacy_unverified' ? '#855318' : '#124037'}
+                    aria-hidden="true"
+                  />
+                  <strong style={{ fontSize: '12.5px' }}>
+                    {pendingImport.parsed.verification === 'legacy_unverified'
+                      ? 'Berkas Lama Tanpa Checksum SHA-256'
+                      : 'Konfirmasi Impor Berkas Terverifikasi'}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPendingImport(null)}
+                  aria-label="Batalkan impor berkas"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#4B635D',
+                    cursor: 'pointer',
+                    padding: '2px',
+                  }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.45, color: '#2F443E' }}>
+                {pendingImport.parsed.verification === 'legacy_unverified'
+                  ? pendingImport.parsed.warnings[0]
+                  : 'Checksum SHA-256 valid. Salinan keselamatan (pre-rollback) dibuat otomatis sebelum impor.'}
+              </p>
+              <p className="s5-tnum" style={{ margin: 0, fontSize: '12px', lineHeight: 1.45, color: '#0F201C' }}>
+                <strong>{pendingImport.fileName}</strong>: {pendingImport.parsed.state.classes.length} kelas,{' '}
+                {pendingImport.parsed.state.teachers.length} guru,{' '}
+                {pendingImport.parsed.state.subjects.length} mapel,{' '}
+                {pendingImport.parsed.state.teacherAssignments?.length ?? 0} penugasan.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '2px' }}>
+                <button
+                  type="button"
+                  className="button button-sm button-secondary"
+                  onClick={() => setPendingImport(null)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="button button-sm button-primary"
+                  onClick={confirmExecuteImport}
+                >
+                  {pendingImport.parsed.verification === 'legacy_unverified'
+                    ? 'Tetap Pulihkan'
+                    : 'Ya, Pulihkan Sekarang'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Form Create Milestone */}
           {isCreating && (
             <form
@@ -463,117 +540,11 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
           </button>
         </div>
       </MotionSlideDrawer>
-
-      {/* Confirmation Modal for Restore */}
-      <MotionModalDialog
-        isOpen={Boolean(confirmRestoreId)}
-        onClose={() => setConfirmRestoreId(null)}
-        ariaLabel="Konfirmasi Pemulihan Data"
-        panelStyle={{ width: 'min(440px, 94vw)' }}
-        onBackdropMouseDown={(e) => e.target === e.currentTarget && setConfirmRestoreId(null)}
-      >
-        <div className="modal-head">
-          <div className="modal-title-icon" style={{ background: '#fef2f0', color: '#9e3223' }} aria-hidden="true">
-            <AlertTriangle size={20} aria-hidden="true" />
-          </div>
-          <div>
-            <h2>Konfirmasi Pemulihan Data</h2>
-            <p>Titik penyelamatan kondisi aktif akan dibuat sebelum pemulihan.</p>
-          </div>
-          <button type="button" className="icon-button" onClick={() => setConfirmRestoreId(null)} aria-label="Tutup dialog">
-            <X size={17} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="s5-confirm-modal-body">
-          <p className="s5-confirm-copy">
-            Anda akan memulihkan data madrasah ke titik snapshot ini. Sistem akan secara otomatis
-            membuat salinan keselamatan dari kondisi saat ini, sehingga tindakan ini aman dan dapat
-            dibatalkan kembali.
-          </p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <button type="button" className="button button-secondary" onClick={() => setConfirmRestoreId(null)}>
-              Batal
-            </button>
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => confirmRestoreId && executeRestore(confirmRestoreId)}
-            >
-              Ya, Pulihkan Sekarang
-            </button>
-          </div>
-        </div>
-      </MotionModalDialog>
-
-      {/* Confirmation Modal for File Import (.signal / .json) */}
-      <MotionModalDialog
-        isOpen={Boolean(pendingImport)}
-        onClose={() => setPendingImport(null)}
-        ariaLabel="Konfirmasi Impor Berkas Cadangan"
-        panelStyle={{ width: 'min(480px, 94vw)' }}
-        onBackdropMouseDown={(e) => e.target === e.currentTarget && setPendingImport(null)}
-      >
-        {pendingImport && (
-          <>
-            <div className="modal-head">
-              <div
-                className="modal-title-icon"
-                style={{
-                  background: pendingImport.parsed.verification === 'legacy_unverified' ? '#fdf6e9' : '#eef7f2',
-                  color: pendingImport.parsed.verification === 'legacy_unverified' ? '#855318' : '#124037',
-                }}
-                aria-hidden="true"
-              >
-                <AlertTriangle size={20} aria-hidden="true" />
-              </div>
-              <div>
-                <h2>
-                  {pendingImport.parsed.verification === 'legacy_unverified'
-                    ? 'Berkas Lama Tanpa Checksum SHA-256'
-                    : 'Pemulihan Berkas Terverifikasi SHA-256'}
-                </h2>
-                <p>Salinan keselamatan (pre-rollback) akan dibuat otomatis.</p>
-              </div>
-              <button type="button" className="icon-button" onClick={() => setPendingImport(null)} aria-label="Tutup dialog">
-                <X size={17} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="s5-confirm-modal-body">
-              <div
-                className={`s5-modal-banner ${pendingImport.parsed.verification === 'legacy_unverified' ? 'is-warning' : ''}`}
-              >
-                {pendingImport.parsed.verification === 'legacy_unverified'
-                  ? pendingImport.parsed.warnings[0]
-                  : 'Checksum SHA-256 cocok. Checksum hanya memverifikasi keutuhan berkas dari kerusakan/perubahan, bukan enkripsi maupun tanda tangan digital.'}
-              </div>
-
-              <p className="s5-confirm-copy s5-tnum">
-                Berkas <strong>{pendingImport.fileName}</strong> berisi{' '}
-                <strong>{pendingImport.parsed.state.classes.length} kelas</strong>,{' '}
-                <strong>{pendingImport.parsed.state.teachers.length} guru</strong>,{' '}
-                <strong>{pendingImport.parsed.state.subjects.length} mapel</strong>, dan{' '}
-                <strong>{pendingImport.parsed.state.teacherAssignments?.length ?? 0} penugasan guru</strong>.
-              </p>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button type="button" className="button button-secondary" onClick={() => setPendingImport(null)}>
-                  Batal
-                </button>
-                <button type="button" className="button button-primary" onClick={confirmExecuteImport}>
-                  {pendingImport.parsed.verification === 'legacy_unverified'
-                    ? 'Tetap Pulihkan (Tanpa Verifikasi)'
-                    : 'Ya, Pulihkan Sekarang'}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-      </MotionModalDialog>
     </>
   );
 
   function renderSnapshotCard(snap: StateSnapshot) {
+    const isConfirming = confirmRestoreId === snap.id;
     return (
       <div key={snap.id} className={`s5-snapshot-card ${snap.isStarred ? 'starred' : ''}`}>
         <div
@@ -655,16 +626,52 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
           {snap.diffSummary?.description}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            className="button button-sm button-secondary"
-            onClick={() => setConfirmRestoreId(snap.id)}
+        {isConfirming ? (
+          <div
+            role="region"
+            aria-label={`Konfirmasi pemulihan ${snap.label}`}
+            style={{
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: '#FDF6E9',
+              border: '1px solid #DEC082',
+              display: 'grid',
+              gap: '8px',
+            }}
           >
-            <RotateCcw size={12} aria-hidden="true" />
-            <span>Pulihkan Titik Ini</span>
-          </button>
-        </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: '#6B4413' }}>
+              <AlertTriangle size={13} aria-hidden="true" />
+              <span>Cadangan otomatis kondisi aktif akan dibuat sebelum pulih.</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+              <button
+                type="button"
+                className="button button-sm button-secondary"
+                onClick={() => setConfirmRestoreId(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="button button-sm button-primary"
+                onClick={() => executeRestore(snap.id)}
+              >
+                Ya, Pulihkan Titik Ini
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="button button-sm button-secondary"
+              onClick={() => setConfirmRestoreId(snap.id)}
+            >
+              <RotateCcw size={12} aria-hidden="true" />
+              <span>Pulihkan Titik Ini</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   }

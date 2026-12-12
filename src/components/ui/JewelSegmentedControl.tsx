@@ -516,7 +516,7 @@ export function JewelSegmentedBar({
       role={role}
       aria-label={ariaLabel}
     >
-      <div className="s5-jewel-seg-scroll">{children}</div>
+      <div className="s5-jewel-seg-scroll" data-lenis-prevent-horizontal="true">{children}</div>
       {rightSlot}
     </div>
   );

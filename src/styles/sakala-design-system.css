@@ -330,10 +330,10 @@
   }
 
   .s5-workload-source-card {
-    padding: 16px 20px;
+    padding: 11px 14px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 8px;
   }
 
   /* ------------------------------------------------------------------------
@@ -563,9 +563,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px 24px;
-    padding: 22px 26px;
-    margin-bottom: var(--sakala-gap-section);
+    gap: 12px 18px;
+    padding: 14px 20px;
+    margin-bottom: 14px;
     background: linear-gradient(135deg, #ffffff 0%, #f8fbf9 58%, #eef5f2 100%);
     border: 1px solid #d2dfd8;
     border-radius: var(--sakala-radius-xl);
@@ -595,7 +595,7 @@
 
   /* Tier 1 Executive Hero (Beranda) — Obsidian Emerald Enamel + Brushed Platinum */
   .s5-editorial-header.is-featured {
-    padding: 26px 28px;
+    padding: 18px 22px;
     overflow: hidden;
     background:
       radial-gradient(ellipse at 92% 0%, rgba(168, 200, 186, 0.16), transparent 40%),
@@ -654,7 +654,7 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 3px;
     min-width: 0;
     flex: 1 1 380px;
   }
@@ -669,7 +669,7 @@
   .s5-editorial-header .s5-page-title {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: clamp(1.45rem, 1.85vw, 1.75rem);
+    font-size: clamp(1.25rem, 1.55vw, 1.5rem);
     font-weight: 700;
     line-height: 1.18;
     letter-spacing: -0.025em;
@@ -686,7 +686,7 @@
   }
 
   .s5-editorial-header.is-featured .s5-page-title {
-    font-size: clamp(1.625rem, 2.08vw, 1.975rem);
+    font-size: clamp(1.45rem, 1.8vw, 1.75rem);
     letter-spacing: -0.026em;
     color: #fffdf7;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
@@ -694,8 +694,8 @@
 
   .s5-editorial-subtitle {
     margin: 0;
-    font-size: 0.90625rem;
-    line-height: 1.5;
+    font-size: 0.84375rem;
+    line-height: 1.4;
     color: var(--s5-ink-tertiary, #526861);
     max-width: 64ch;
   }
@@ -710,8 +710,8 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px 14px;
-    margin-top: 6px;
+    gap: 4px 12px;
+    margin-top: 2px;
     font-size: var(--sakala-fs-2xs);
     font-weight: 600;
     color: var(--s5-ink-secondary, #2f443e);
@@ -979,8 +979,8 @@
   .stat-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-    margin-bottom: var(--sakala-gap-section);
+    gap: 12px;
+    margin-bottom: 14px;
   }
 
   .overview-page-wrapper .stat-grid,
@@ -1001,15 +1001,15 @@
     justify-content: space-between;
     width: 100%;
     min-width: 0;
-    min-height: 122px;
-    padding: 16px 20px;
+    min-height: 86px;
+    padding: 11px 15px;
     text-align: left;
     font-family: var(--font-sans, inherit);
     background: var(--kpi-bg-teal, linear-gradient(145deg, #285F4D, #173D32));
     border: 1px solid rgba(203, 216, 209, 0.28);
-    border-radius: 14px;
+    border-radius: 13px;
     box-shadow:
-      0 7px 16px rgba(27, 42, 34, 0.08),
+      0 5px 12px rgba(27, 42, 34, 0.07),
       inset 0 1px 0 rgba(255, 255, 255, 0.14);
     transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
     will-change: transform;
@@ -1095,8 +1095,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 8px;
+    margin-bottom: 4px;
   }
 
   .stat-grid .stat-card .stat-top > span {
@@ -1124,7 +1124,7 @@
     font-family: var(--font-sans, inherit);
     font-variant-numeric: tabular-nums lining-nums;
     font-feature-settings: "tnum" 1, "cv02" 1;
-    font-size: clamp(1.625rem, 2vw, 1.9375rem);
+    font-size: clamp(1.32rem, 1.65vw, 1.62rem);
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.025em;
@@ -1148,8 +1148,8 @@
 
   .stat-grid .stat-card .stat-sub {
     font-size: var(--sakala-fs-2xs);
-    line-height: 1.35;
-    margin-top: 8px;
+    line-height: 1.3;
+    margin-top: 3px;
     color: rgba(236, 242, 235, 0.8);
   }
 
@@ -1158,9 +1158,9 @@
   }
 
   .stat-grid .stat-card .stat-icon {
-    width: 36px;
-    height: 36px;
-    flex: 0 0 36px;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -1571,7 +1571,7 @@
   .s5-screen-stack {
     display: flex;
     flex-direction: column;
-    gap: var(--sakala-gap-section);
+    gap: 14px;
     width: 100%;
     min-width: 0;
   }
@@ -1598,13 +1598,13 @@
   }
 
   .stat-grid {
-    gap: 18px;
-    margin-bottom: var(--sakala-gap-section);
+    gap: 12px;
+    margin-bottom: 14px;
   }
 
   .s5-overview-split {
-    gap: var(--sakala-gap-section);
-    margin-bottom: var(--sakala-gap-section);
+    gap: 16px;
+    margin-bottom: 16px;
   }
 
   .panel,
@@ -2146,7 +2146,7 @@
   .workload-dashboard-page {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 12px;
     width: 100%;
     min-width: 0;
   }

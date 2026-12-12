@@ -246,6 +246,7 @@ export function SovereignSidebar({
       <aside
         ref={asideRef}
         className={`sidebar ${sidebarOpen ? 'is-open' : ''} ${effectiveCollapsed ? 'sidebar-collapsed' : ''}`}
+        data-lenis-prevent="true"
         aria-label="Navigasi utama"
       >
         <div className="sakala-sidebar-ambient" aria-hidden="true" />
@@ -378,7 +379,7 @@ export function SovereignSidebar({
         </SidebarPortalTooltip>
 
         {/* 3. Sole Scrollable Navigation Rail with Sliding Gold Jewel Indicator */}
-        <nav className="sakala-nav" aria-label="Navigasi alur kerja">
+        <nav className="sakala-nav" data-lenis-prevent="true" aria-label="Navigasi alur kerja">
           {navGroups.map((group) => (
             <div key={group.sectionTitle} className="sakala-nav-group">
               {!effectiveCollapsed ? (

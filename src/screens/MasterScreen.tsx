@@ -838,7 +838,7 @@ export function MasterScreen({
         )}
 
         {activeTab === 'classes' && paginatedList.length > 0 && (
-          <div className="data-table-wrap">
+          <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
             <table className="data-table">
               <thead>
                 <tr>
@@ -937,7 +937,7 @@ export function MasterScreen({
         )}
 
         {activeTab === 'teachers' && paginatedList.length > 0 && (
-          <div className="data-table-wrap">
+          <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
             <table className="data-table">
               <thead>
                 <tr>
@@ -1137,7 +1137,7 @@ export function MasterScreen({
         )}
 
         {activeTab === 'subjects' && paginatedList.length > 0 && (
-          <div className="data-table-wrap">
+          <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
             <table className="data-table">
               <thead>
                 <tr>

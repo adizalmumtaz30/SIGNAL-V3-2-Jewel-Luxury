@@ -2009,30 +2009,28 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
       {/* Proactive Smart National Holiday & Kaldik Kemenag Banner (with direct 1-click chips) */}
       {unaddedOfficialRedDatesInMonth.length > 0 && activeTab !== 'holidays' && (
         <div className="s5-holiday-alert-banner kemenag">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '260px' }}>
-            <div className="s5-att-kpi-icon gold" style={{ width: '38px', height: '38px' }}>
-              <BellRing size={17} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px 10px', flex: 1, minWidth: '260px', flexWrap: 'wrap' }}>
+            <div className="s5-att-kpi-icon gold" style={{ width: '28px', height: '28px', flexShrink: 0 }}>
+              <BellRing size={14} />
             </div>
-            <div>
-              <strong style={{ fontSize: '0.8125rem', color: '#5F4311', display: 'block' }}>
-                Pemberitahuan Tanggal Merah ({activeViewMonth}): {unaddedOfficialRedDatesInMonth.length} Libur Resmi belum didaftarkan
-              </strong>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
-                {unaddedOfficialRedDatesInMonth.slice(0, 3).map((ev) => (
-                  <button
-                    key={ev.date}
-                    type="button"
-                    className="s5-quick-red-chip"
-                    onClick={() => handleQuickToggleOfficialEvent(ev)}
-                    data-s5-tooltip={`${ev.decree} · Klik untuk menambahkan langsung`}
-                  >
-                    <Plus size={12} />
-                    <span>
-                      {formatCompactDate(ev.date)} · {ev.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            <strong style={{ fontSize: '0.78125rem', color: '#5F4311' }}>
+              {unaddedOfficialRedDatesInMonth.length} Tanggal Merah ({activeViewMonth}):
+            </strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {unaddedOfficialRedDatesInMonth.slice(0, 2).map((ev) => (
+                <button
+                  key={ev.date}
+                  type="button"
+                  className="s5-quick-red-chip"
+                  onClick={() => handleQuickToggleOfficialEvent(ev)}
+                  data-s5-tooltip={`${ev.decree} · Klik untuk menambahkan langsung`}
+                >
+                  <Plus size={12} />
+                  <span>
+                    {formatCompactDate(ev.date)} · {ev.name}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -2898,7 +2896,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
           </div>
 
           {/* Interactive Date Ledger Table */}
-          <div className="data-table-wrap s5-figma-table-wrap">
+          <div className="data-table-wrap s5-figma-table-wrap" data-lenis-prevent-horizontal="true">
             <table className="data-table s5-figma-table">
               <thead>
                 <tr>
@@ -3496,7 +3494,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
           })()}
 
           {/* Recap Summary Table with Figma Pro Checkboxes */}
-          <div className="data-table-wrap s5-figma-table-wrap">
+          <div className="data-table-wrap s5-figma-table-wrap" data-lenis-prevent-horizontal="true">
             <table className="data-table s5-figma-table">
               <thead>
                 <tr>
@@ -3769,6 +3767,206 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
               </button>
             }
           />
+
+          {/* Recap Visual Analytics Card (Recharts) */}
+          {(() => {
+            const effectiveRecapChartMode = recapSummaryAll.isMultiMonth ? recapChartMode : 'status';
+            return (
+              <section className="s5-att-chart-card" aria-label="Grafik Rekapitulasi Kehadiran Pendidik">
+                <div className="s5-att-chart-head">
+                  <div>
+                    <div className="card-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <BarChart3 size={13} aria-hidden="true" />
+                      <span>
+                        {effectiveRecapChartMode === 'monthly'
+                          ? 'TREN KEDISIPLINAN BULANAN'
+                          : 'DISTRIBUSI STATUS KEHADIRAN'}
+                      </span>
+                    </div>
+                    <h3 style={{ margin: '2px 0 0', fontSize: '16px', color: '#0B2923' }}>
+                      {effectiveRecapChartMode === 'monthly'
+                        ? 'Persentase Kehadiran Rata-Rata per Bulan (%)'
+                        : 'Komposisi Catatan Presensi Seluruh Pendidik'}
+                    </h3>
+                  </div>
+
+                  {recapSummaryAll.isMultiMonth && (
+                    <JewelSegmentedControl<'status' | 'monthly'>
+                      ariaLabel="Pilih grafik rekap"
+                      roleMode="radiogroup"
+                      size="sm"
+                      tone="slate"
+                      activeId={effectiveRecapChartMode}
+                      onChange={setRecapChartMode}
+                      items={[
+                        { id: 'status', label: 'Distribusi Status' },
+                        { id: 'monthly', label: 'Tren Bulanan' },
+                      ]}
+                    />
+                  )}
+                </div>
+
+                <div className="s5-att-chart-grid">
+                  <div className="s5-att-chart-canvas">
+                    {recapAnalytics.totals.totalRecorded === 0 ? (
+                      <div className="s5-att-empty-chart">
+                        <strong style={{ color: '#0B2923' }}>Belum ada catatan presensi pada periode ini</strong>
+                        <span>Simpan presensi harian atau input massal terlebih dahulu untuk melihat grafik analitik.</span>
+                      </div>
+                    ) : effectiveRecapChartMode === 'monthly' ? (
+                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                        <BarChart
+                          data={recapAnalytics.monthlyTrendData}
+                          margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
+                        >
+                          <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
+                          <XAxis
+                            dataKey="shortLabel"
+                            tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
+                            axisLine={{ stroke: '#BCCBC3' }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            domain={[0, 100]}
+                            tick={{ fill: '#526861', fontSize: 11, fontWeight: 600 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const m = payload[0].payload as (typeof recapAnalytics.monthlyTrendData)[number];
+                              return (
+                                <div className="s5-recharts-tooltip">
+                                  <div className="s5-recharts-tooltip-title">{m.shortLabel}</div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Rata-rata Hadir</span>
+                                    <strong>{m.recordedDaysCount > 0 ? `${m.rate}%` : '—'}</strong>
+                                  </div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Hari Tercatat</span>
+                                    <strong>{m.recordedDaysCount} hari</strong>
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="rate" name="Kehadiran (%)" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                            {recapAnalytics.monthlyTrendData.map((entry) => (
+                              <Cell key={entry.monthYear} fill={entry.fill} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                        <BarChart
+                          data={recapAnalytics.statusData}
+                          margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
+                        >
+                          <CartesianGrid strokeDasharray="4 4" stroke="#E3ECE7" vertical={false} />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fill: '#0B2923', fontSize: 12, fontWeight: 600 }}
+                            axisLine={{ stroke: '#BCCBC3' }}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fill: '#526861', fontSize: 11, fontWeight: 600 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(18, 64, 55, 0.05)' }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const s = payload[0].payload as (typeof recapAnalytics.statusData)[number];
+                              const pct =
+                                recapAnalytics.totals.totalRecorded > 0
+                                  ? Math.round((s.count / recapAnalytics.totals.totalRecorded) * 100)
+                                  : 0;
+                              return (
+                                <div className="s5-recharts-tooltip">
+                                  <div className="s5-recharts-tooltip-title">{s.label}</div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Jumlah Catatan</span>
+                                    <strong>{s.count} entri</strong>
+                                  </div>
+                                  <div className="s5-recharts-tooltip-row">
+                                    <span>Proporsi</span>
+                                    <strong>{pct}%</strong>
+                                  </div>
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="count" name="Jumlah Catatan" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                            {recapAnalytics.statusData.map((entry) => (
+                              <Cell key={entry.key} fill={entry.fill} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+
+                  <div className="s5-att-insight-box">
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#526861', letterSpacing: '0.02em' }}>
+                        Ringkasan Kedisiplinan Periode
+                      </div>
+                      <div className="s5-tnum" style={{ fontSize: '22px', fontWeight: 700, color: '#0B2923', marginTop: '4px' }}>
+                        {recapAnalytics.globalAvgRate}% Rata-rata Hadir
+                      </div>
+                      <div className="s5-tnum" style={{ fontSize: '12px', color: '#465D56', marginTop: '2px' }}>
+                        {recapAnalytics.totals.recordedTeachersCount} dari {activeTeachers.length} pendidik memiliki catatan aktif
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        gap: '8px',
+                        paddingTop: '10px',
+                        borderTop: '1px solid #DCE6E0',
+                      }}
+                    >
+                      <div>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                          Disiplin ≥ 95%
+                        </span>
+                        <strong className="s5-tnum" style={{ fontSize: '13px', color: '#1B5E43' }}>
+                          {recapAnalytics.totals.disciplineHighCount} guru
+                        </strong>
+                      </div>
+                      <div>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                          Perlu Pembinaan &lt; 75%
+                        </span>
+                        <strong
+                          className="s5-tnum"
+                          style={{ fontSize: '13px', color: recapAnalytics.totals.coachingCount > 0 ? '#9E2A21' : '#124037' }}
+                        >
+                          {recapAnalytics.totals.coachingCount} guru
+                        </strong>
+                      </div>
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <span style={{ display: 'block', fontSize: '12px', color: '#526861', fontWeight: 600 }}>
+                          Total Catatan Tersimpan
+                        </span>
+                        <strong className="s5-tnum" style={{ fontSize: '13px', color: '#0B2923' }}>
+                          {recapAnalytics.totals.totalRecorded} entri ({recapAnalytics.totals.hadir} hadir · {recapAnalytics.totals.alpa} alpa)
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
         </div>
       )}
 
@@ -3887,7 +4085,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                 </span>
               </div>
 
-              <div className="s5-kaldik-scroll">
+              <div className="s5-kaldik-scroll" data-lenis-prevent="true">
                 {groupedCatalogEvents.length === 0 ? (
                   <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: '0.75rem', color: '#526861' }}>
                     Tidak ada agenda libur resmi pada bulan ini. Pilih bulan lain atau &ldquo;Semua Bulan&rdquo;.
@@ -4122,7 +4320,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
               </div>
 
               {/* Registered Holiday Figma Pro Table (Fixed Compact Height = Zero Outer Scroll) */}
-              <div className="data-table-wrap s5-figma-table-wrap s5-holiday-table-scroll">
+              <div className="data-table-wrap s5-figma-table-wrap s5-holiday-table-scroll" data-lenis-prevent="true">
                 <table className="data-table s5-figma-table">
                   <thead>
                     <tr>

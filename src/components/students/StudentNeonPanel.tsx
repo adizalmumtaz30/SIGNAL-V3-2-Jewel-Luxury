@@ -683,7 +683,7 @@ export function StudentNeonPanel({
           <span>Memuat data induk siswa dari Neon PostgreSQL…</span>
         </div>
       ) : paginatedStudents.length > 0 ? (
-        <div className="data-table-wrap">
+        <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
           <table className="data-table">
             <thead>
               <tr>

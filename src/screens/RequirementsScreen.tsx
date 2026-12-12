@@ -629,7 +629,7 @@ export function RequirementsScreen({
       </div>
 
       <div className="surface-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="data-table-wrap">
+        <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
           <table className="data-table">
             <thead>
               <tr>

@@ -8,7 +8,6 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  Info,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -147,34 +146,6 @@ export function ValidationScreen({
           onClick: onValidate,
         }}
       />
-
-      {combined.length > 0 && (
-        <div className={`validation-banner ${hardErrors.length ? 'validation-banner-warning' : 'validation-banner-good'}`}>
-          <div className="validation-banner-mark" aria-hidden="true">
-            {hardErrors.length ? <AlertTriangle size={24} aria-hidden="true" /> : <ShieldCheck size={24} aria-hidden="true" />}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <h2>{hardErrors.length ? 'Terdapat Pelanggaran Aturan Wajib' : 'Jadwal Lolos Aturan Wajib dengan Catatan'}</h2>
-            <span
-              className="s5-info-icon-trigger s5-tooltip-bottom"
-              tabIndex={0}
-              role="img"
-              aria-label="Penjelasan status validasi jadwal"
-              data-s5-tooltip={
-                hardErrors.length
-                  ? 'Selesaikan bentrok aturan wajib sebelum menerbitkan versi resmi. Pencetakan & ekspor PDF/CSV draf tetap tersedia tanpa hambatan.'
-                  : `Tidak ada bentrok wajib. Tersedia ${warningCount} saran optimalisasi opsional yang dapat Anda tinjau di bawah.`
-              }
-            >
-              <Info size={12} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="validation-banner-count">
-            <strong className="s5-tnum">{hardErrors.length}</strong>
-            <span>Bentrok Wajib</span>
-          </div>
-        </div>
-      )}
 
       <div className="stat-grid">
         <KpiMotionCard index={0} className="stat-card tone-teal">

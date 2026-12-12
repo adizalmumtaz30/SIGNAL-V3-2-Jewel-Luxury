@@ -1547,6 +1547,7 @@ export function DocumentPreviewFinalize({
       {isConfirmModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSubmitting) setIsConfirmModalOpen(false);
@@ -1673,6 +1674,7 @@ export function DocumentPreviewFinalize({
       {isRevisionModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSubmitting) setIsRevisionModalOpen(false);

@@ -21,6 +21,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -360,6 +361,7 @@ export function SchoolCardsScreen({
   const [nudgeStep, setNudgeStep] = useState<1 | 5>(1);
   const [stageZoom, setStageZoom] = useState<StageZoomOption>('fit');
   const [alignPopoverOpen, setAlignPopoverOpen] = useState(false);
+  const [showExtraPresets, setShowExtraPresets] = useState(false);
   const [newWordText, setNewWordText] = useState('');
   const alignPopoverAnchorRef = useRef<HTMLDivElement | null>(null);
   const alignPopoverTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -1787,7 +1789,7 @@ export function SchoolCardsScreen({
       <EditorialPageHeader
         kicker="Card Studio · Standar Cetak CR-80 300 DPI"
         title="Card Studio — Desain & Cetak Kartu Sekolah"
-        subtitle="Rancang kartu pelajar, guru, dan panitia dengan 8 preset desainer profesional, kanvas drag-and-drop presisi, kompresi aset WebP otomatis, dan ekspor PDF A4 dupleks terhubung penuh ke Neon PostgreSQL."
+        subtitle="Desain kartu identitas CR-80 300 DPI dan ekspor PDF A4 dupleks."
         rightSlot={
           <div className="s5-studio-header-actions">
             {onOpenStudentDatabase && (
@@ -1919,6 +1921,7 @@ export function SchoolCardsScreen({
               <div className="s5-switcher-select-box">
                 <select
                   className="s5-switcher-dropdown"
+                  data-lenis-prevent="true"
                   aria-label="Dropdown Identitas Pemegang Kartu"
                   value={activeRecipient.id}
                   onChange={(e) => handleSelectDropdownIdentity(e.target.value)}
@@ -2281,7 +2284,7 @@ export function SchoolCardsScreen({
                         <span>Posisi</span>
                       </button>
                       {alignPopoverOpen && (
-                        <div className="s5-align-popover" role="dialog" aria-label="Posisi dan Sejajar Kanvas">
+                        <div className="s5-align-popover" data-lenis-prevent="true" role="dialog" aria-label="Posisi dan Sejajar Kanvas">
                           <div className="s5-align-pop-title">Sejajarkan ke Kanvas</div>
                           <div className="s5-align-pop-grid">
                             <button type="button" onClick={() => handleAlignElementOnCanvas('left')}>
@@ -2402,7 +2405,7 @@ export function SchoolCardsScreen({
             </div>
 
             {/* Interactive Card Canvas */}
-            <div className="s5-studio-canvas-frame">
+            <div className="s5-studio-canvas-frame" data-lenis-prevent="true">
               <CardStudioCanvas
                 elements={activeElements}
                 side={historyState.activeSide}
@@ -2666,7 +2669,7 @@ export function SchoolCardsScreen({
             })}
           </div>
 
-          <Card className="s5-studio-panel-card">
+          <Card className="s5-studio-panel-card" data-lenis-prevent="true">
             <div
               role="tabpanel"
               id="s5-studio-tabpanel"
@@ -2681,8 +2684,7 @@ export function SchoolCardsScreen({
                     <div>
                       <h4>Koleksi Template Unggahan Madrasah (6 Desain Resmi)</h4>
                       <p>
-                        Komposisi sesuai desain unggahan Anda (Portrait & Landscape, sisi depan
-                        serta belakang lengkap QR, barcode, & ketentuan).
+                        Portrait &amp; Landscape siap cetak dengan QR, barcode, dan tata tertib.
                       </p>
                     </div>
                   </div>
@@ -2783,52 +2785,66 @@ export function SchoolCardsScreen({
                   </div>
                 </div>
 
-                <div className="s5-panel-section-head">
-                  <div>
-                    <h4>8 Preset Desain Profesional (CR-80 300 DPI)</h4>
-                    <p>Pilih gaya grafis untuk diedit bebas elemennya di kanvas.</p>
-                  </div>
-                </div>
+                <details
+                  className="s5-studio-subbox s5-studio-subbox-details"
+                  open={showExtraPresets}
+                  onToggle={(e) => setShowExtraPresets(e.currentTarget.open)}
+                >
+                  <summary className="s5-panel-section-head s5-details-summary">
+                    <div>
+                      <h4>8 Preset Desain Tambahan (CR-80 300 DPI)</h4>
+                      <p>Gaya grafis alternatif yang siap disesuaikan di kanvas.</p>
+                    </div>
+                    <span className="s5-canva-chip-btn">
+                      <span>{showExtraPresets ? 'Sembunyikan' : 'Tampilkan 8 Preset'}</span>
+                      <ChevronDown
+                        size={14}
+                        aria-hidden="true"
+                        className={`s5-chevron-toggle ${showExtraPresets ? 'is-open' : ''}`}
+                      />
+                    </span>
+                  </summary>
 
-                <div className="s5-template-gallery-grid">
-                  {CARD_TEMPLATES.map((tpl) => {
-                    const isSelected = customization.templateId === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        className={`s5-template-card-btn ${isSelected ? 'is-selected' : ''}`}
-                        onClick={() => handleSelectPresetTemplate(tpl.id)}
-                      >
-                        <div className="s5-template-thumb-stage">
-                          <div className="s5-template-thumb-center">
-                            <CardVisualRenderer
-                              recipient={activeRecipient}
-                              customization={{
-                                ...customization,
-                                templateId: tpl.id,
-                                orientation: customization.orientation,
-                                frontBackgroundUrl: '',
-                              }}
-                              settings={state.settings}
-                              institutionProfile={institutionProfile}
-                              side="front"
-                              fixedScale={customization.orientation === 'landscape' ? 0.19 : 0.145}
-                            />
+                  <div className="s5-template-gallery-grid">
+                    {CARD_TEMPLATES.map((tpl) => {
+                      const isSelected = customization.templateId === tpl.id;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`s5-template-card-btn ${isSelected ? 'is-selected' : ''}`}
+                          onClick={() => handleSelectPresetTemplate(tpl.id)}
+                        >
+                          <div className="s5-template-thumb-stage">
+                            <div className="s5-template-thumb-center">
+                              <CardVisualRenderer
+                                recipient={activeRecipient}
+                                customization={{
+                                  ...customization,
+                                  templateId: tpl.id,
+                                  orientation: customization.orientation,
+                                  frontBackgroundUrl: '',
+                                }}
+                                settings={state.settings}
+                                institutionProfile={institutionProfile}
+                                side="front"
+                                fixedScale={customization.orientation === 'landscape' ? 0.19 : 0.145}
+                              />
+                            </div>
                           </div>
-                        </div>
-                        <div className="s5-template-card-meta">
-                          <div className="s5-template-card-title-row">
-                            <strong>{tpl.name}</strong>
-                            {isSelected && <Check size={14} aria-hidden="true" />}
+                          <div className="s5-template-card-meta">
+                            <div className="s5-template-card-title-row">
+                              <strong>{tpl.name}</strong>
+                              {isSelected && <Check size={14} aria-hidden="true" />}
+                            </div>
+                            <span className="s5-template-style-tag">{tpl.styleTag}</span>
                           </div>
-                          <span className="s5-template-style-tag">{tpl.styleTag}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
 
                 {/* Upload Desain Sendiri (Canva / CorelDRAW / Photoshop) */}
                 <div className="s5-studio-subbox">
@@ -2836,8 +2852,7 @@ export function SchoolCardsScreen({
                     <div>
                       <h4>Upload Desain Sendiri (Canva / Corel / PS)</h4>
                       <p>
-                        Unggah gambar latar WebP/PNG/JPG, lalu seret elemen data siswa & QR di
-                        atasnya.
+                        Unggah gambar latar WebP/PNG/JPG lalu atur elemen data di atasnya.
                       </p>
                     </div>
                   </div>
@@ -3071,8 +3086,7 @@ export function SchoolCardsScreen({
                     <div>
                       <h4>Pusat Identitas Kartu Global</h4>
                       <p>
-                        Satu daftar terpadu untuk Pelajar (Neon), Peserta Ujian, Panitia, Guru,
-                        Perpustakaan & Tamu. Pilih atau lengkapi data lalu klik gunakan ke kartu.
+                        Pilih pemegang kartu dari data Neon, guru, panitia, atau tambah manual.
                       </p>
                     </div>
                     <div className="s5-mini-btn-row">
@@ -3181,7 +3195,7 @@ export function SchoolCardsScreen({
                     </div>
                   </div>
 
-                  <div className="s5-recipient-checklist">
+                  <div className="s5-recipient-checklist" data-lenis-prevent="true">
                     {availableRecipients.map((rec) => {
                       const checked = selectedRecipientIds.includes(rec.id);
                       const isActive = activeRecipient.id === rec.id;
@@ -3769,7 +3783,7 @@ export function SchoolCardsScreen({
                   <div className="s5-panel-section-head">
                     <h4>Daftar Layer ({historyState.activeSide === 'front' ? 'Depan' : 'Belakang'})</h4>
                   </div>
-                  <div className="s5-layer-list">
+                  <div className="s5-layer-list" data-lenis-prevent="true">
                     {[...activeElements]
                       .sort((a, b) => b.zIndex - a.zIndex)
                       .map((el) => {

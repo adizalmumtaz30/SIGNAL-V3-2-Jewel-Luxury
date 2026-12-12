@@ -266,7 +266,7 @@ export function TemplateVisualEditor({
   };
 
   return (
-    <div className="tve-shell" data-template-visual-editor="true">
+    <div className="tve-shell" data-template-visual-editor="true" data-lenis-prevent="true">
       {/* Compact Formatting Toolbar */}
       <div className="tve-toolbar" role="toolbar" aria-label="Toolbar Editor Visual Template">
         <button

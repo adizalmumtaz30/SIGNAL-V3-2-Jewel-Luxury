@@ -125,37 +125,28 @@ export function SlotEditorModal({
       onClose={onClose}
       icon={CalendarDays}
     >
-      <div style={{ padding: '14px 20px 0 20px' }}>
+      <div style={{ padding: '12px 20px 0 20px' }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '10px 14px',
+            padding: '8px 12px',
             background: '#edf6f2',
-            borderRadius: '10px',
+            borderRadius: '8px',
             border: '1px solid #c2ded0',
-            gap: '10px',
+            gap: '8px',
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Clock size={16} color="#16483f" aria-hidden="true" />
-            <div>
-              <strong
-                className="s5-tnum"
-                style={{ color: '#103f3e', fontSize: '13px', display: 'block' }}
-              >
-                Alokasi Jam KBM:{' '}
-                {slotKbmDef
-                  ? `${slotKbmDef.start} – ${slotKbmDef.end} WIB`
-                  : `JP ${editingSlot.jpNo}`}
-              </strong>
-              <span className="s5-tnum" style={{ color: '#4a6b62', fontSize: '12px' }}>
-                Hari {editingSlot.day} · JP ke-{editingSlot.jpNo} (Durasi{' '}
-                {workspace.settings.periodMinutes || 40} menit/JP)
-              </span>
-            </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <Clock size={15} color="#16483f" aria-hidden="true" />
+            <span className="s5-tnum" style={{ color: '#103f3e', fontSize: '12.5px', fontWeight: 700 }}>
+              {slotKbmDef
+                ? `${slotKbmDef.start} – ${slotKbmDef.end} WIB`
+                : `JP ke-${editingSlot.jpNo}`}{' '}
+              · {workspace.settings.periodMinutes || 40} mnt/JP
+            </span>
           </div>
           <span
             style={{
@@ -163,9 +154,8 @@ export function SlotEditorModal({
               fontWeight: 600,
               color: '#1f6952',
               background: '#d4eedf',
-              padding: '3px 8px',
+              padding: '2px 8px',
               borderRadius: '6px',
-              letterSpacing: '0.02em',
             }}
           >
             Jam KBM Aktif
@@ -315,9 +305,7 @@ export function SlotEditorModal({
         )}
         <div className="modal-note">
           <ShieldCheck size={16} aria-hidden="true" />
-          <span>
-            Perubahan disimpan ke draft dan diperiksa otomatis agar bebas bentrok.
-          </span>
+          <span>Disimpan ke draf dan divalidasi otomatis agar bebas bentrok.</span>
         </div>
         <div
           className="modal-actions"

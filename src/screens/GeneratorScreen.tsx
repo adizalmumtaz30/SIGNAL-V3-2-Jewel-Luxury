@@ -57,6 +57,7 @@ export function GeneratorScreen({
   );
   const [autoOpenSchedule, setAutoOpenSchedule] = useState<boolean>(false);
   const [showPreflightDetails, setShowPreflightDetails] = useState<boolean>(false);
+  const [showAdvancedOptions, setShowAdvancedOptions] = useState<boolean>(false);
   const [previewCandidate, setPreviewCandidate] = useState<ScheduleCandidate | null>(null);
   const [pendingDeleteCandidate, setPendingDeleteCandidate] = useState<ScheduleCandidate | null>(null);
 
@@ -274,13 +275,26 @@ export function GeneratorScreen({
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <Button
+              variant="quiet"
+              size="sm"
+              aria-expanded={showAdvancedOptions}
+              onClick={() => setShowAdvancedOptions((v) => !v)}
+            >
+              Opsi Lanjutan
+              <ChevronDown
+                size={13}
+                className={`s5-chevron-toggle ${showAdvancedOptions ? 'is-open' : ''}`}
+                aria-hidden="true"
+              />
+            </Button>
             {preflightIssues.length > 0 && (
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => setShowPreflightDetails((v) => !v)}
               >
-                {showPreflightDetails ? 'Tutup Rincian' : `Lihat Semua Rincian (${preflightIssues.length})`}
+                {showPreflightDetails ? 'Tutup Rincian' : `Lihat Rincian (${preflightIssues.length})`}
                 <ChevronDown
                   size={13}
                   className={`s5-chevron-toggle ${showPreflightDetails ? 'is-open' : ''}`}
@@ -328,54 +342,58 @@ export function GeneratorScreen({
           </div>
         )}
 
-        <div style={{ height: '1px', background: '#E4ECE7' }} />
+        {showAdvancedOptions && (
+          <>
+            <div style={{ height: '1px', background: '#E4ECE7' }} />
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <label htmlFor="gen-depth" style={{ fontSize: '12px', fontWeight: 600, color: '#274744', margin: 0 }}>
-                Kedalaman Pencarian:
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label htmlFor="gen-depth" style={{ fontSize: '12px', fontWeight: 600, color: '#274744', margin: 0 }}>
+                    Kedalaman Pencarian:
+                  </label>
+                  <select
+                    id="gen-depth"
+                    className="s5-toolbar-select"
+                    value={searchLimitOverride}
+                    disabled={isGenerating}
+                    onChange={(e) => setSearchLimitOverride(Number(e.target.value))}
+                    style={{ minWidth: '175px' }}
+                  >
+                    <option value={15000}>Cepat (15.000 langkah)</option>
+                    <option value={65000}>Standar (65.000 langkah)</option>
+                    <option value={100000}>Mendalam (100.000 langkah)</option>
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label htmlFor="gen-seed" style={{ fontSize: '12px', fontWeight: 600, color: '#274744', margin: 0 }}>
+                    Seed Variasi:
+                  </label>
+                  <input
+                    id="gen-seed"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Acak otomatis"
+                    value={seedInput}
+                    disabled={isGenerating}
+                    onChange={(e) => setSeedInput(e.target.value.replace(/[^\d]/g, ''))}
+                    className="s5-gen-seed-input s5-tnum"
+                  />
+                </div>
+              </div>
+
+              <label className="master-toggle-label" style={{ fontSize: '12px', color: '#274744' }}>
+                <input
+                  type="checkbox"
+                  checked={autoOpenSchedule}
+                  onChange={(e) => setAutoOpenSchedule(e.target.checked)}
+                />
+                <span>Otomatis buka Matriks Jadwal setelah selesai</span>
               </label>
-              <select
-                id="gen-depth"
-                className="s5-toolbar-select"
-                value={searchLimitOverride}
-                disabled={isGenerating}
-                onChange={(e) => setSearchLimitOverride(Number(e.target.value))}
-                style={{ minWidth: '175px' }}
-              >
-                <option value={15000}>Cepat (15.000 langkah)</option>
-                <option value={65000}>Standar (65.000 langkah)</option>
-                <option value={100000}>Mendalam (100.000 langkah)</option>
-              </select>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <label htmlFor="gen-seed" style={{ fontSize: '12px', fontWeight: 600, color: '#274744', margin: 0 }}>
-                Seed Variasi:
-              </label>
-              <input
-                id="gen-seed"
-                type="text"
-                inputMode="numeric"
-                placeholder="Acak otomatis"
-                value={seedInput}
-                disabled={isGenerating}
-                onChange={(e) => setSeedInput(e.target.value.replace(/[^\d]/g, ''))}
-                className="s5-gen-seed-input s5-tnum"
-              />
-            </div>
-          </div>
-
-          <label className="master-toggle-label" style={{ fontSize: '12px', color: '#274744' }}>
-            <input
-              type="checkbox"
-              checked={autoOpenSchedule}
-              onChange={(e) => setAutoOpenSchedule(e.target.checked)}
-            />
-            <span>Otomatis buka Matriks Jadwal setelah selesai</span>
-          </label>
-        </div>
+          </>
+        )}
       </div>
 
       {isGenerating && (

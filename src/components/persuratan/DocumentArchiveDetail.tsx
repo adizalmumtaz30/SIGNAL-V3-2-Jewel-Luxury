@@ -1603,6 +1603,7 @@ export function DocumentArchiveDetail({
       {revisionModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isBusy) setRevisionModalOpen(false);

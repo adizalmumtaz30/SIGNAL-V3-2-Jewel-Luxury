@@ -1458,7 +1458,7 @@ export function ScheduleScreen({
                           </div>
                         </div>
 
-                        <div className="master-matrix-horizontal-track">
+                        <div className="master-matrix-horizontal-track" data-lenis-prevent-horizontal="true">
                           {row.classes.map((cls) => {
                             const classFilledCount = entriesCountByClass.get(cls.id) ?? 0;
                             const classReqJp = reqJpByClass.get(cls.id) ?? 0;
@@ -1803,7 +1803,7 @@ export function ScheduleScreen({
                 </button>
               </div>
 
-              <div className="unplaced-bank-dock">
+              <div className="unplaced-bank-dock" data-lenis-prevent>
                 <div className="unplaced-dock-header" style={{ flexWrap: 'wrap', gap: '8px' }}>
                   <div className="unplaced-dock-title">
                     <BookOpen size={16} color="#154236" aria-hidden="true" />

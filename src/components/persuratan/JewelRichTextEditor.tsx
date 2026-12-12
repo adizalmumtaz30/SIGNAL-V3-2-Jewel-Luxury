@@ -683,6 +683,7 @@ export function JewelMentionSuggestionPopover({
       ref={refs.setFloating}
       style={floatingStyles}
       className="jewel-mention-popover"
+      data-lenis-prevent="true"
       role="listbox"
       aria-label="Daftar Variabel Pintar & Data Master"
     >
@@ -768,6 +769,7 @@ export function JewelLinterIssuePopover({
       ref={refs.setFloating}
       style={floatingStyles}
       className="jewel-linter-popover"
+      data-lenis-prevent="true"
       role="dialog"
       aria-label="Saran perbaikan kata baku bahasa Indonesia"
     >
@@ -987,6 +989,7 @@ function JewelControlledSurface({
     <div
       className={`jewel-rte-shell is-${variant} ${className}`.trim()}
       data-jewel-rte="true"
+      data-lenis-prevent="true"
     >
       {showToolbar && (
         <JewelRichTextToolbar

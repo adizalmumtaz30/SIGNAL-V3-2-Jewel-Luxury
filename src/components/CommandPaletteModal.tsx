@@ -586,6 +586,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     <motion.div
       key="s5-command-palette"
       className="s5-palette-overlay"
+      data-lenis-prevent="true"
       role="presentation"
       onClick={onClose}
       initial={shouldReduceMotion ? false : { opacity: 0 }}
@@ -597,6 +598,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         ref={modalRef}
         tabIndex={-1}
         className="s5-palette-modal"
+        data-lenis-prevent="true"
         role="dialog"
         aria-modal="true"
         aria-label="Pusat Kendali Cepat (Command Palette)"
@@ -644,6 +646,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           id="s5-palette-listbox"
           ref={listboxRef}
           className="s5-palette-results"
+          data-lenis-prevent="true"
           role="listbox"
           aria-label="Hasil pencarian tindakan dan data"
         >

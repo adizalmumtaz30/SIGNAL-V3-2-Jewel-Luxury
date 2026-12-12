@@ -21,6 +21,7 @@ import type {
   DocumentIntakeDraft,
   DocumentNumberingConfig,
   DocumentRecord,
+  NumberingResetMode,
 } from '../../domain/persuratan/types';
 import type {
   DocumentStudioPageSettings,
@@ -28,7 +29,9 @@ import type {
 } from '../../domain/persuratan/studio/types';
 import { evaluateFinalizationChecklist } from '../../domain/persuratan/finalization/checklist';
 import {
+  DEFAULT_KIND_CODES,
   computeNextSequentialNumber,
+  normalizeDocumentNumberingConfig,
   validateOfficialDocumentNumber,
 } from '../../domain/persuratan/finalization/numberingEngine';
 import { finalizeDocumentTransaction } from '../../domain/persuratan/finalization/finalizeEngine';
@@ -38,11 +41,25 @@ import {
 } from '../../domain/persuratan/finalization/finalPdfStore';
 import { evaluateTataNaskahAuthenticity } from '../../domain/persuratan/studio/tataNaskahHelpers';
 import { DOCUMENT_KIND_LABELS, formatIndonesianDate } from '../../domain/persuratan/selectors';
-import { NumberingFormatModal } from './NumberingFormatModal';
 import { DEFAULT_MADRASAH_IDENTITY } from '../../domain/kopIdentity';
 import { MotionSlideDrawer } from '../KpiMotion';
 import { formatChecklistDetailForUser } from './persuratanStudioTools';
 import './FinalizationSlideDrawer.css';
+
+const INLINE_PATTERN_PRESETS: Array<{ label: string; pattern: string }> = [
+  {
+    label: 'Standar Madrasah',
+    pattern: '{SEQ}/{KODE_SURAT}/{KODE_MADRASAH}/{BULAN_ROMAWI}/{TAHUN}',
+  },
+  {
+    label: 'Format Kemenag',
+    pattern: 'B-{SEQ}/{KODE_MADRASAH}/{KODE_SURAT}/{BULAN}/{TAHUN}',
+  },
+  {
+    label: 'Ringkas Instansi',
+    pattern: '{KODE_SURAT}.{SEQ}/{KODE_MADRASAH}/{TAHUN}',
+  },
+];
 
 export interface FinalizationSlideDrawerProps {
   open: boolean;
@@ -117,10 +134,22 @@ export function FinalizationSlideDrawer({
   const [quickHeadmasterNip, setQuickHeadmasterNip] = useState<string>(
     state.settings.headmasterNip ?? ''
   );
+  const initialNumbering = useMemo(
+    () => normalizeDocumentNumberingConfig(state.settings.documentNumbering, state.settings),
+    [state.settings]
+  );
+
   const [isSavingIdentity, setIsSavingIdentity] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [isFormatModalOpen, setIsFormatModalOpen] = useState<boolean>(false);
+  const [showInlineFormat, setShowInlineFormat] = useState<boolean>(false);
+  const [fmtMadrasahCode, setFmtMadrasahCode] = useState<string>(initialNumbering.madrasahCode);
+  const [fmtPattern, setFmtPattern] = useState<string>(initialNumbering.formatPattern);
+  const [fmtPadding, setFmtPadding] = useState<number>(initialNumbering.seqPadding);
+  const [fmtResetMode, setFmtResetMode] = useState<NumberingResetMode>(initialNumbering.resetMode);
+  const [fmtStartingSeq, setFmtStartingSeq] = useState<number>(initialNumbering.startingSequence ?? 1);
+  const [fmtSeparateSk, setFmtSeparateSk] = useState<boolean>(Boolean(initialNumbering.separateSkSequence));
+  const [isSavingFormat, setIsSavingFormat] = useState<boolean>(false);
 
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -133,9 +162,82 @@ export function FinalizationSlideDrawer({
     setQuickCity(state.settings.city ?? '');
     setQuickHeadmasterName(state.settings.headmasterName ?? '');
     setQuickHeadmasterNip(state.settings.headmasterNip ?? '');
+    setFmtMadrasahCode(initialNumbering.madrasahCode);
+    setFmtPattern(initialNumbering.formatPattern);
+    setFmtPadding(initialNumbering.seqPadding);
+    setFmtResetMode(initialNumbering.resetMode);
+    setFmtStartingSeq(initialNumbering.startingSequence ?? 1);
+    setFmtSeparateSk(Boolean(initialNumbering.separateSkSequence));
+    setShowInlineFormat(false);
     const timer = window.setTimeout(() => closeBtnRef.current?.focus(), 20);
     return () => window.clearTimeout(timer);
-  }, [open, suggestedAutoNumber.suggestedNumber, state.settings]);
+  }, [open, suggestedAutoNumber.suggestedNumber, state.settings, initialNumbering]);
+
+  const draftFormatConfig: DocumentNumberingConfig = useMemo(
+    () =>
+      normalizeDocumentNumberingConfig(
+        {
+          enabled: true,
+          madrasahCode: fmtMadrasahCode,
+          formatPattern: fmtPattern,
+          seqPadding: fmtPadding,
+          resetMode: fmtResetMode,
+          startingSequence: fmtStartingSeq,
+          separateSkSequence: fmtSeparateSk,
+          kindCodes: {
+            ...DEFAULT_KIND_CODES,
+            ...initialNumbering.kindCodes,
+          },
+        },
+        state.settings
+      ),
+    [
+      fmtMadrasahCode,
+      fmtPattern,
+      fmtPadding,
+      fmtResetMode,
+      fmtStartingSeq,
+      fmtSeparateSk,
+      initialNumbering.kindCodes,
+      state.settings,
+    ]
+  );
+
+  const formatLivePreview = useMemo(
+    () =>
+      computeNextSequentialNumber({
+        state,
+        kind: docKind,
+        documentDate: docDate,
+        excludeDocumentId: resolvedDoc?.id ?? liveDraft.documentId ?? null,
+        configOverride: draftFormatConfig,
+      }),
+    [state, docKind, docDate, resolvedDoc?.id, liveDraft.documentId, draftFormatConfig]
+  );
+
+  const handleSaveInlineFormat = async () => {
+    if (isSavingFormat) return;
+    setIsSavingFormat(true);
+    setActionError(null);
+    try {
+      await onPersistState({
+        ...state,
+        settings: {
+          ...state.settings,
+          documentNumbering: draftFormatConfig,
+        },
+      });
+      setNumberingMode('AUTO');
+      setShowInlineFormat(false);
+      onNotify?.('Format penomoran surat madrasah berhasil diperbarui.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan format nomor surat.';
+      setActionError(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setIsSavingFormat(false);
+    }
+  };
 
   const activeNumber =
     numberingMode === 'AUTO' ? suggestedAutoNumber.suggestedNumber : manualNumber.trim();
@@ -394,12 +496,13 @@ export function FinalizationSlideDrawer({
                   type="button"
                   className="fsd-link-btn"
                   disabled={isSubmitting}
-                  onClick={() => setIsFormatModalOpen(true)}
+                  aria-expanded={showInlineFormat}
+                  onClick={() => setShowInlineFormat((prev) => !prev)}
                   title="Atur pola penomoran surat resmi madrasah"
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <SlidersHorizontal size={12} aria-hidden="true" />
-                    <span>Atur Format</span>
+                    <span>{showInlineFormat ? 'Tutup Format' : 'Atur Format'}</span>
                   </span>
                 </button>
                 <button
@@ -436,6 +539,104 @@ export function FinalizationSlideDrawer({
                 ? `Nomor urut #${suggestedAutoNumber.nextSequence} (periode ${suggestedAutoNumber.periodKey}) terverifikasi unik dan siap disahkan.`
                 : numberValidation.error}
             </div>
+
+            {showInlineFormat && (
+              <div className="fsd-inline-fix-card" role="region" aria-label="Pengaturan format nomor surat">
+                <div className="fsd-inline-format-preview s5-tnum" aria-live="polite">
+                  <span>Pratinjau:</span>
+                  <strong>{formatLivePreview.suggestedNumber}</strong>
+                </div>
+                <div className="fsd-inline-preset-row">
+                  {INLINE_PATTERN_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={`fsd-inline-preset-btn ${fmtPattern === preset.pattern ? 'is-active' : ''}`}
+                      onClick={() => setFmtPattern(preset.pattern)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="fsd-inline-format-grid">
+                  <div className="fsd-inline-field">
+                    <label htmlFor="fsd-fmt-code">Kode Madrasah</label>
+                    <input
+                      id="fsd-fmt-code"
+                      type="text"
+                      value={fmtMadrasahCode}
+                      onChange={(e) => setFmtMadrasahCode(e.target.value)}
+                      placeholder="Mis. MTs.DAH"
+                    />
+                  </div>
+                  <div className="fsd-inline-field">
+                    <label htmlFor="fsd-fmt-reset">Siklus Reset</label>
+                    <select
+                      id="fsd-fmt-reset"
+                      value={fmtResetMode}
+                      onChange={(e) => setFmtResetMode(e.target.value as NumberingResetMode)}
+                    >
+                      <option value="YEARLY">Tahunan</option>
+                      <option value="MONTHLY">Bulanan</option>
+                      <option value="CONTINUOUS">Berkelanjutan</option>
+                    </select>
+                  </div>
+                  <div className="fsd-inline-field">
+                    <label htmlFor="fsd-fmt-seq">Urut Awal</label>
+                    <input
+                      id="fsd-fmt-seq"
+                      type="number"
+                      min={1}
+                      max={999999}
+                      className="s5-tnum"
+                      value={fmtStartingSeq}
+                      onChange={(e) => setFmtStartingSeq(Math.max(1, Number(e.target.value) || 1))}
+                    />
+                  </div>
+                  <div className="fsd-inline-field">
+                    <label htmlFor="fsd-fmt-pad">Digit Urut</label>
+                    <select
+                      id="fsd-fmt-pad"
+                      className="s5-tnum"
+                      value={fmtPadding}
+                      onChange={(e) => setFmtPadding(Number(e.target.value) || 3)}
+                    >
+                      <option value={2}>2 digit (01)</option>
+                      <option value={3}>3 digit (001)</option>
+                      <option value={4}>4 digit (0001)</option>
+                    </select>
+                  </div>
+                </div>
+                <label className="fsd-inline-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={fmtSeparateSk}
+                    onChange={(e) => setFmtSeparateSk(e.target.checked)}
+                  />
+                  <span>Pisahkan buku nomor SK dari surat keluar umum</span>
+                </label>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="s02-btn-secondary"
+                    style={{ height: '32px', fontSize: '12px' }}
+                    disabled={isSavingFormat}
+                    onClick={() => setShowInlineFormat(false)}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    className="s02-btn-primary"
+                    style={{ height: '32px', fontSize: '12px' }}
+                    disabled={isSavingFormat}
+                    onClick={() => void handleSaveInlineFormat()}
+                  >
+                    {isSavingFormat ? 'Menyimpan…' : 'Terapkan Format'}
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* 2. Pemeriksaan Administrasi Ringkas */}
@@ -749,24 +950,6 @@ export function FinalizationSlideDrawer({
           </div>
         </footer>
       </MotionSlideDrawer>
-
-      <NumberingFormatModal
-        open={isFormatModalOpen}
-        state={state}
-        previewKind={docKind}
-        onClose={() => setIsFormatModalOpen(false)}
-        onSaveConfig={async (nextConfig: DocumentNumberingConfig) => {
-          await onPersistState({
-            ...state,
-            settings: {
-              ...state.settings,
-              documentNumbering: nextConfig,
-            },
-          });
-          setNumberingMode('AUTO');
-          onNotify?.('Format penomoran surat madrasah berhasil diperbarui.', 'success');
-        }}
-      />
     </>
   );
 }

@@ -77,7 +77,7 @@ html, body {
   padding: 0;
   background: var(--cp-ambient-bg);
   color: var(--text-body);
-  font-family: 'Plus Jakarta Sans', 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
@@ -201,7 +201,7 @@ body {
 }
 
 .sakala-brand-title {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -211,7 +211,7 @@ body {
 }
 
 .sakala-brand-subtitle {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
   letter-spacing: 0.02em;
@@ -254,8 +254,8 @@ body {
 
 .sakala-nav-section-title {
   padding: 6px 14px 4px;
-  font-family: 'Manrope', sans-serif;
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -310,7 +310,7 @@ body {
 
 .sakala-nav-badge {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   background: #ef4444;
   color: #ffffff;
@@ -372,8 +372,9 @@ body {
   z-index: 20;
 }
 
-.sakala-header-greeting h1 {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+.sakala-header-greeting h1,
+.sakala-header-greeting .s5-topbar-route-title {
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -486,7 +487,7 @@ body {
   border-radius: 50%;
   background: var(--teal-gradient);
   color: #ffffff;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 700;
   display: grid;
@@ -514,12 +515,12 @@ body {
 .demo-banner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 18px;
+  gap: 10px;
+  padding: 7px 14px;
   background: #fefce8;
   border: 1px solid #fef08a;
   border-radius: var(--r-md);
-  margin-bottom: 20px;
+  margin-bottom: 0;
   font-size: 12.5px;
   color: #854d0e;
 }
@@ -535,7 +536,7 @@ body {
   border: none;
   border-radius: var(--r-sm);
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -566,7 +567,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -575,7 +576,7 @@ body {
 }
 
 .overview-focal-title {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 700;
   color: var(--text-title);
@@ -637,7 +638,7 @@ body {
 
 .overview-kpi-copy small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -646,7 +647,7 @@ body {
 }
 
 .overview-kpi-copy strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 20px;
   font-weight: 700;
   color: var(--text-title);
@@ -655,7 +656,7 @@ body {
 
 .overview-kpi-copy span {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -671,7 +672,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: transparent;
   transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -695,7 +696,7 @@ body {
 .empty-cell-hint span {
   opacity: 0.25;
   transition: opacity 0.15s ease;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -746,7 +747,7 @@ body {
 }
 
 .cp-card-title {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 700;
   color: var(--text-title);
@@ -806,7 +807,7 @@ body {
 }
 
 .cp-operational-status-left h4 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   color: var(--text-title);
@@ -850,8 +851,8 @@ body {
 
 .cp-table th {
   padding: 10px 12px;
-  font-family: 'Manrope', sans-serif;
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.04em;
@@ -878,7 +879,7 @@ body {
 }
 
 .cp-class-name {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 700;
   color: var(--text-title);
 }
@@ -922,7 +923,7 @@ body {
 
 .cp-stat-num-col small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -931,7 +932,7 @@ body {
 }
 
 .cp-stat-num-col strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 700;
   color: var(--text-title);
@@ -993,7 +994,7 @@ body {
 
 .cp-metric-data small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -1002,7 +1003,7 @@ body {
 }
 
 .cp-metric-data strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 20px;
   font-weight: 700;
   color: var(--text-title);
@@ -1020,7 +1021,7 @@ body {
 }
 
 .cp-action-banner-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1029,7 +1030,7 @@ body {
 }
 
 .cp-action-banner h3 {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 700;
   margin: 0 0 8px;
@@ -1080,8 +1081,8 @@ body {
 }
 
 .eyebrow {
-  font-family: 'Manrope', sans-serif;
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   letter-spacing: 0.12em;
   font-weight: 700;
   color: var(--teal-primary);
@@ -1101,7 +1102,7 @@ body {
 }
 
 .page-heading h1 {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1264,8 +1265,8 @@ table.schedule-table thead th,
 table.matrix-table thead th {
   background: #f7f4ee;
   color: var(--text-title);
-  font-family: 'Manrope', sans-serif;
-  font-size: 11.5px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 700;
   padding: 12px 14px;
   border-bottom: 2px solid var(--cp-border);
@@ -1306,7 +1307,7 @@ table.matrix-table tbody td {
 }
 
 .slot-subject-title {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 700;
   color: var(--text-title);
@@ -1314,7 +1315,7 @@ table.matrix-table tbody td {
 }
 
 .slot-teacher-name {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -1366,7 +1367,7 @@ table.matrix-table tbody td {
 
 .field-hint,
 .form-hint {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   margin-top: -2px;
   margin-bottom: 8px;
@@ -1451,7 +1452,7 @@ textarea:focus {
 }
 
 .modal-head h2 {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 700;
   color: var(--text-title);
@@ -1595,7 +1596,7 @@ textarea:focus {
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1615,7 +1616,7 @@ textarea:focus {
   height: 32px;
   min-height: 32px;
   padding: 0 12px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .button-lg {
@@ -1670,7 +1671,7 @@ textarea:focus {
 }
 
 .card-heading h3 {
-  font-family: 'Manrope', 'Montserrat', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   color: var(--text-title);
@@ -1678,7 +1679,7 @@ textarea:focus {
 }
 
 .card-eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1708,8 +1709,8 @@ table.data-table {
 table.data-table thead th {
   background: #fbf9f6;
   color: var(--text-muted);
-  font-family: 'Manrope', sans-serif;
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1743,7 +1744,7 @@ table.data-table tbody tr:hover td {
   border: 1px solid var(--cp-border);
   display: grid;
   place-items: center;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 12px;
   color: var(--teal-primary);
@@ -1836,7 +1837,7 @@ table.data-table tbody tr:hover td {
 .pagination-size-select {
   height: 30px;
   padding: 0 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   border-radius: var(--r-sm);
 }
 
@@ -1883,7 +1884,7 @@ table.data-table tbody tr:hover td {
 }
 
 .validation-banner h2 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 700;
   margin: 0 0 3px;
@@ -1903,7 +1904,7 @@ table.data-table tbody tr:hover td {
 }
 
 .validation-banner-count strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 24px;
   font-weight: 700;
   display: block;
@@ -1912,7 +1913,7 @@ table.data-table tbody tr:hover td {
 }
 
 .validation-banner-count span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-muted);
@@ -1952,7 +1953,7 @@ table.data-table tbody tr:hover td {
 
 .validation-summary-grid span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: var(--text-muted);
@@ -1960,7 +1961,7 @@ table.data-table tbody tr:hover td {
 }
 
 .validation-summary-grid strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 20px;
   font-weight: 700;
   color: var(--text-title);
@@ -1968,7 +1969,7 @@ table.data-table tbody tr:hover td {
 }
 
 .validation-summary-grid small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -2043,7 +2044,7 @@ table.data-table tbody tr:hover td {
 }
 
 .issue-title-row strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text-title);
@@ -2070,7 +2071,7 @@ table.data-table tbody tr:hover td {
 .issue-context {
   display: inline-block;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   font-style: italic;
 }
@@ -2092,7 +2093,7 @@ table.data-table tbody tr:hover td {
 }
 
 .workload-hero-copy h2 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 20px;
   font-weight: 700;
   color: var(--text-title);
@@ -2147,14 +2148,14 @@ table.data-table tbody tr:hover td {
 }
 
 .stat-value-row strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 700;
   color: var(--text-title);
 }
 
 .stat-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   margin-top: 4px;
 }
@@ -2228,7 +2229,7 @@ table.data-table tbody tr:hover td {
 }
 
 .version-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--teal-primary);
@@ -2236,7 +2237,7 @@ table.data-table tbody tr:hover td {
 }
 
 .version-title-row h3 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   color: var(--text-title);
@@ -2297,7 +2298,7 @@ table.data-table tbody tr:hover td {
 .backup-action-icon.csv { background: #e0f2fe; color: #0369a1; }
 
 .backup-action-copy h3 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   color: var(--text-title);
@@ -2312,7 +2313,7 @@ table.data-table tbody tr:hover td {
 }
 
 .backup-action-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--teal-primary);
@@ -2347,7 +2348,7 @@ table.data-table tbody tr:hover td {
 }
 
 .restore-dropzone h3 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   margin: 0 0 4px;
@@ -2435,14 +2436,14 @@ table.data-table tbody tr:hover td {
 }
 
 .day-toggle span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.05em;
 }
 
 .day-toggle strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text-title);
@@ -2600,7 +2601,7 @@ table.data-table tbody tr:hover td {
 }
 
 .empty-state h3 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   color: var(--text-title);
@@ -2659,7 +2660,7 @@ table.data-table tbody tr:hover td {
 }
 
 .generator-metrics span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2667,7 +2668,7 @@ table.data-table tbody tr:hover td {
 }
 
 .generator-metrics strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 700;
   color: var(--text-title);
@@ -2740,7 +2741,7 @@ table.data-table tbody tr:hover td {
 
 .result-stats span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;

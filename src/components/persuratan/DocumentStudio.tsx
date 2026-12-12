@@ -124,6 +124,7 @@ import {
 import { formatIndonesianDate } from '../../domain/persuratan/selectors';
 import { computeNextSequentialNumber } from '../../domain/persuratan/finalization/numberingEngine';
 import { copyTextSafe, useTransientConfirm } from '../KpiMotion';
+import { useLenis } from '../scroll/LenisProvider';
 import { FinalizationSlideDrawer } from './FinalizationSlideDrawer';
 import {
   createJewelRichTextExtensions,
@@ -614,6 +615,7 @@ export function DocumentStudio({
   const [estimatedPages, setEstimatedPages] = useState<number>(1);
   const [zoomMode, setZoomMode] = useState<StudioZoomMode>('fit');
   const [isCanvasMaximized, setIsCanvasMaximized] = useState<boolean>(false);
+  const { resize: resizeLenis } = useLenis();
   const [viewportWidthPx, setViewportWidthPx] = useState<number>(0);
   const [paperSizePx, setPaperSizePx] = useState<{ width: number; height: number } | null>(null);
   const [, setSelectionTick] = useState<number>(0);
@@ -1382,6 +1384,12 @@ export function DocumentStudio({
       : 1;
   const effectiveScale = zoomMode === 'fit' ? autoFitScale : zoomMode;
   const zoomPercentLabel = Math.round(effectiveScale * 100);
+
+  useEffect(() => {
+    if (isCanvasMaximized || typeof window === 'undefined') return;
+    const rafId = window.requestAnimationFrame(() => resizeLenis());
+    return () => window.cancelAnimationFrame(rafId);
+  }, [effectiveScale, isCanvasMaximized, resizeLenis]);
 
   const handleApplyPageSettings = (nextCandidate: DocumentStudioPageSettings) => {
     const check = validateStudioPageSettings(nextCandidate);
@@ -2164,7 +2172,7 @@ export function DocumentStudio({
               </button>
 
               {openToolMenu === 'style' && (
-                <div className="s04-tool-popover" role="menu" aria-label="Pilih gaya teks">
+                <div className="s04-tool-popover" data-lenis-prevent="true" role="menu" aria-label="Pilih gaya teks">
                   <button
                     type="button"
                     role="menuitem"
@@ -2256,6 +2264,7 @@ export function DocumentStudio({
                 {openToolMenu === 'variables' && (
                   <div
                     className="s04-tool-popover is-wide"
+                    data-lenis-prevent="true"
                     role="menu"
                     aria-label="Sisipkan variabel pintar dan data master"
                     style={{ maxHeight: '320px', overflowY: 'auto' }}
@@ -2303,7 +2312,7 @@ export function DocumentStudio({
                 </button>
 
                 {openToolMenu === 'insert' && (
-                  <div className="s04-tool-popover is-wide" role="menu" aria-label="Sisipkan elemen dokumen">
+                  <div className="s04-tool-popover is-wide" data-lenis-prevent="true" role="menu" aria-label="Sisipkan elemen dokumen">
                     <button
                       type="button"
                       role="menuitem"
@@ -2798,7 +2807,7 @@ export function DocumentStudio({
       >
         {/* Left Outline & Structure Navigator Panel */}
         {outlineOpen && (
-          <aside className="s04-outline-panel" aria-label="Panel navigasi struktur dokumen">
+          <aside className="s04-outline-panel" data-lenis-prevent="true" aria-label="Panel navigasi struktur dokumen">
             <div className="s04-outline-head">
               <h2>Struktur Naskah</h2>
               <span className="s04-outline-count s5-tnum">
@@ -2862,6 +2871,8 @@ export function DocumentStudio({
         <div
           ref={viewportRef}
           className={`s04-canvas-viewport ${isCanvasMaximized ? 'is-maximized' : ''}`}
+          data-lenis-prevent={isCanvasMaximized ? 'true' : undefined}
+          data-lenis-prevent-horizontal={!isCanvasMaximized ? 'true' : undefined}
         >
           {/* Responsive Section Outline Navigation Pills + 1-Click Print Preview Toggle + Mail-Merge Trigger */}
           <div className="s04-section-nav-strip">
@@ -3092,6 +3103,7 @@ export function DocumentStudio({
           {slashState && filteredSlashCommands.length > 0 && (
             <div
               className="s04-slash-menu"
+              data-lenis-prevent="true"
               role="menu"
               aria-label="Perintah sisip cepat Slash Command"
               style={{ top: `${slashState.top}px`, left: `${slashState.left}px` }}
@@ -3119,6 +3131,7 @@ export function DocumentStudio({
           {/* Bottom Slider Zoom Bar Inside Preview Canvas */}
           <div
             className="lpv-bottom-zoom-bar s04-bottom-zoom-bar"
+            data-lenis-prevent="true"
             role="group"
             aria-label="Kontrol zoom kanvas naskah"
           >
@@ -3198,7 +3211,7 @@ export function DocumentStudio({
 
         {/* Unified Single Scrollable Inspector Drawer (Zero Tabs, Zero Jargon) */}
         {drawerOpen && (
-          <aside className="s04-drawer" aria-label="Panel informasi & properti Editor Naskah">
+          <aside className="s04-drawer" data-lenis-prevent="true" aria-label="Panel informasi & properti Editor Naskah">
             <div className="s04-drawer-body">
               <div className="s04-detail-stack">
                 {!outlineOpen && (
@@ -3885,6 +3898,7 @@ export function DocumentStudio({
       {isDeleteConfirmOpen && onDeleteDraft && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !isDeleting) setIsDeleteConfirmOpen(false);
@@ -3961,6 +3975,7 @@ export function DocumentStudio({
       {isResetConfirmOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setIsResetConfirmOpen(false);
@@ -4032,6 +4047,7 @@ export function DocumentStudio({
       {isImageModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setIsImageModalOpen(false);
@@ -4157,6 +4173,7 @@ export function DocumentStudio({
       {isDiffModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setIsDiffModalOpen(false);
@@ -4292,6 +4309,7 @@ export function DocumentStudio({
       {isCheckpointModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setIsCheckpointModalOpen(false);
@@ -4392,6 +4410,7 @@ export function DocumentStudio({
       {isMailMergeModalOpen && (
         <div
           className="s01-modal-scrim"
+          data-lenis-prevent="true"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setIsMailMergeModalOpen(false);
