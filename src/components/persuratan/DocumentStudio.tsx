@@ -900,6 +900,8 @@ export function DocumentStudio({
   const resetCancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const lastFocusBeforeModalRef = useRef<HTMLElement | null>(null);
+  const canvasMaxBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasCanvasMaximizedRef = useRef<boolean>(false);
 
   // Epoch tracking ensures an in-flight async save never clears dirty state if user typed mid-save
   const editEpochRef = useRef<number>(0);
@@ -913,17 +915,28 @@ export function DocumentStudio({
   }, []);
 
   useEffect(() => {
-    if (!isCanvasMaximized) return;
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        e.preventDefault();
-        setIsCanvasMaximized(false);
-        setZoomMode('fit');
-      }
-    };
-    window.addEventListener('keydown', handleEsc, true);
-    return () => window.removeEventListener('keydown', handleEsc, true);
+    if (isCanvasMaximized) {
+      wasCanvasMaximizedRef.current = true;
+      const handleEsc = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          e.preventDefault();
+          setIsCanvasMaximized(false);
+          setZoomMode('fit');
+        }
+      };
+      window.addEventListener('keydown', handleEsc, true);
+      return () => window.removeEventListener('keydown', handleEsc, true);
+    }
+
+    if (wasCanvasMaximizedRef.current) {
+      wasCanvasMaximizedRef.current = false;
+      window.requestAnimationFrame(() => {
+        if (canvasMaxBtnRef.current?.isConnected) {
+          canvasMaxBtnRef.current.focus();
+        }
+      });
+    }
   }, [isCanvasMaximized]);
 
   const handleToggleCanvasMaximize = useCallback(() => {
@@ -1471,7 +1484,10 @@ export function DocumentStudio({
 
   const handleJumpToSection = (section: 'kop' | 'pembuka' | 'isi' | 'penutup' | 'ttd') => {
     if (section === 'kop') {
-      viewportRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      viewportRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
       return;
     }
     if (!editor) return;
@@ -2917,6 +2933,7 @@ export function DocumentStudio({
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <button
+                ref={canvasMaxBtnRef}
                 type="button"
                 className={`lpv-max-btn ${isCanvasMaximized ? 'is-active' : ''}`}
                 onClick={handleToggleCanvasMaximize}

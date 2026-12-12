@@ -754,6 +754,85 @@ export function CardStudioCanvas({
     };
   };
 
+  const handleResizeKeyDown = (
+    e: ReactKeyboardEvent<HTMLDivElement>,
+    el: CardElementSchema,
+    handle: ResizeHandle
+  ) => {
+    if (!interactive || el.locked) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const step = e.shiftKey ? 10 : 2;
+    const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+    const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+
+    const isLine = el.type === 'shape' && el.style.shapeVariant === 'line';
+    const minW = el.type === 'qrcode' ? 90 : isLine ? 24 : 28;
+    const minH = el.type === 'qrcode' ? 90 : isLine ? 4 : 20;
+
+    let nextX = el.x;
+    let nextY = el.y;
+    let nextW = el.width;
+    let nextH = el.height;
+
+    if (handle.includes('e')) {
+      nextW = Math.max(minW, el.width + dx);
+    }
+    if (handle.includes('w')) {
+      const proposedW = Math.max(minW, el.width - dx);
+      nextX = el.x + (el.width - proposedW);
+      nextW = proposedW;
+    }
+    if (handle.includes('s')) {
+      nextH = Math.max(minH, el.height + dy);
+    }
+    if (handle.includes('n')) {
+      const proposedH = Math.max(minH, el.height - dy);
+      nextY = el.y + (el.height - proposedH);
+      nextH = proposedH;
+    }
+
+    if (el.type === 'qrcode' || el.style.lockedAspect) {
+      const square = Math.max(minW, Math.max(nextW, nextH));
+      if (handle.includes('w')) nextX = el.x + (el.width - square);
+      if (handle.includes('n')) nextY = el.y + (el.height - square);
+      nextW = square;
+      nextH = square;
+    }
+
+    const prevElements = latestElementsRef.current;
+    onCommitElementsBeforeChange?.(prevElements);
+    const nextElements = prevElements.map((item) =>
+      item.id === el.id ? { ...item, x: nextX, y: nextY, width: nextW, height: nextH } : item
+    );
+    onLiveElementsChange?.(nextElements);
+  };
+
+  const handleRotateKeyDown = (
+    e: ReactKeyboardEvent<HTMLDivElement>,
+    el: CardElementSchema
+  ) => {
+    if (!interactive || el.locked) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const step = e.shiftKey ? 15 : 5;
+    const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? step : -step;
+    let nextAngle = (el.rotation ?? 0) + delta;
+    while (nextAngle > 180) nextAngle -= 360;
+    while (nextAngle < -180) nextAngle += 360;
+
+    const prevElements = latestElementsRef.current;
+    onCommitElementsBeforeChange?.(prevElements);
+    const nextElements = prevElements.map((item) =>
+      item.id === el.id ? { ...item, rotation: nextAngle } : item
+    );
+    onLiveElementsChange?.(nextElements);
+  };
+
   const beginInlineEdit = (el: CardElementSchema) => {
     if (!interactive || el.locked) return;
     if (el.type !== 'text' && el.type !== 'badge') return;
@@ -1450,8 +1529,13 @@ export function CardStudioCanvas({
                     {handlePositions.map((h) => (
                       <div
                         key={h.key}
+                        role="button"
+                        tabIndex={0}
+                        className="s5-canvas-handle"
+                        aria-label={`Ubah ukuran ${h.key.toUpperCase()} elemen ${el.label || el.type}`}
                         onPointerDown={(e) => startResize(e, el, h.key)}
-                        title="Tarik untuk mengubah ukuran"
+                        onKeyDown={(e) => handleResizeKeyDown(e, el, h.key)}
+                        title="Tarik untuk mengubah ukuran (atau gunakan panah keyboard; Shift = 10px)"
                         style={{
                           position: 'absolute',
                           width: h.isEdgePill ? undefined : '16px',
@@ -1470,8 +1554,13 @@ export function CardStudioCanvas({
 
                     {/* Canva-style Drag Rotation Handle */}
                     <div
+                      role="button"
+                      tabIndex={0}
+                      className="s5-canvas-handle is-rotate"
+                      aria-label={`Putar elemen ${el.label || el.type} (${el.rotation ?? 0} derajat)`}
                       onPointerDown={(e) => startRotate(e, el)}
-                      title="Tarik untuk memutar elemen (tahan Shift untuk kelipatan 15°)"
+                      onKeyDown={(e) => handleRotateKeyDown(e, el)}
+                      title="Tarik untuk memutar elemen (atau gunakan panah keyboard; tahan Shift untuk kelipatan 15°)"
                       style={{
                         position: 'absolute',
                         left: '50%',

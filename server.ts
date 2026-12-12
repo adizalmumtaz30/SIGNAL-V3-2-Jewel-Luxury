@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
-  bulkUpdateStudentPhotosInNeon,
-  bulkUpsertStudentsInNeon,
+  bulkUpdateStudentPhotosWithMetricsInNeon,
+  bulkUpsertStudentsWithMetricsInNeon,
   checkNeonConnection,
   deleteCardProjectFromNeon,
   deleteCardTemplateFromNeon,
@@ -348,7 +348,11 @@ app.post('/api/students/bulk', syncRateLimit, workspaceJsonParser, async (req: R
     return;
   }
   try {
-    const students = await bulkUpsertStudentsInNeon(req.body?.students);
+    const { students, metrics } = await bulkUpsertStudentsWithMetricsInNeon(req.body?.students);
+    res.setHeader(
+      'Server-Timing',
+      `neon-bulk;dur=${metrics.durationMs};desc="${metrics.batchCount} batches/${metrics.processedCount} rows"`
+    );
     res.json({ ok: true, count: students.length, students });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Gagal mengimpor data siswa ke Neon.';
@@ -362,7 +366,11 @@ app.post('/api/students/photos/bulk', syncRateLimit, workspaceJsonParser, async 
     return;
   }
   try {
-    const updated = await bulkUpdateStudentPhotosInNeon(req.body?.updates);
+    const { updated, metrics } = await bulkUpdateStudentPhotosWithMetricsInNeon(req.body?.updates);
+    res.setHeader(
+      'Server-Timing',
+      `neon-bulk;dur=${metrics.durationMs};desc="${metrics.batchCount} batches/${metrics.processedCount} rows"`
+    );
     res.json({ ok: true, updated });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Gagal mengunggah foto siswa ke Neon.';

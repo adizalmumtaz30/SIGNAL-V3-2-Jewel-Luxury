@@ -576,7 +576,14 @@ export function ScheduleScreen({
       const el = document.querySelector(
         `[data-slot-key="${highlightedSlot.classId}|${highlightedSlot.day}|${highlightedSlot.jpNo}"]`,
       );
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el?.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+        inline: 'center',
+      });
     }, 90);
     return () => window.clearTimeout(timer);
   }, [highlightedSlot, onSelectClass]);

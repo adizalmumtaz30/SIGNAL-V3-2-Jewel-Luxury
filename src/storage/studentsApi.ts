@@ -12,20 +12,54 @@ import type {
 // Strict Neon-only storage for Student Master, Institution Profiles, Card Templates & Card Projects.
 // Never stores student data in localStorage, sessionStorage, or IndexedDB.
 
+const NEON_API_TIMEOUT_MS = 20_000;
+
+async function requestJson<T extends { error?: string }>(
+  url: string,
+  init: RequestInit | undefined,
+  fallbackError: (status: number) => string,
+  timeoutMs = NEON_API_TIMEOUT_MS
+): Promise<{ res: Response; data: T }> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Koneksi ke server Neon melebihi batas waktu. Periksa jaringan lalu coba lagi.');
+    }
+    throw new Error('Gagal terhubung ke server Neon PostgreSQL.');
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+
+  let data: T | null = null;
+  try {
+    data = (await res.json()) as T;
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) {
+    throw new Error(data?.error || fallbackError(res.status));
+  }
+  if (!data || typeof data !== 'object') {
+    throw new Error(fallbackError(res.status));
+  }
+  return { res, data };
+}
+
 export async function fetchStudentsFromNeon(): Promise<{
   configured: boolean;
   students: StudentRecord[];
   error?: string;
 }> {
-  const res = await fetch('/api/students');
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     configured?: boolean;
     students?: StudentRecord[];
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal memuat data siswa (${res.status}).`);
-  }
+  }>('/api/students', undefined, (s) => `Gagal memuat data siswa (${s}).`);
   return {
     configured: Boolean(data.configured),
     students: Array.isArray(data.students) ? data.students : [],
@@ -36,13 +70,16 @@ export async function fetchStudentsFromNeon(): Promise<{
 export async function saveStudentToNeon(
   student: Partial<StudentRecord> & { fullName: string }
 ): Promise<StudentRecord> {
-  const res = await fetch('/api/students', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ student }),
-  });
-  const data = (await res.json()) as { student?: StudentRecord; error?: string };
-  if (!res.ok || !data.student) {
+  const { res, data } = await requestJson<{ student?: StudentRecord; error?: string }>(
+    '/api/students',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student }),
+    },
+    (s) => `Gagal menyimpan siswa ke Neon (${s}).`
+  );
+  if (!data.student) {
     throw new Error(data.error || `Gagal menyimpan siswa ke Neon (${res.status}).`);
   }
   return data.student;
@@ -52,13 +89,16 @@ export async function updateStudentPhotoCropInNeon(
   studentId: string,
   photoCrop: PhotoCrop
 ): Promise<StudentRecord> {
-  const res = await fetch(`/api/students/${encodeURIComponent(studentId)}/photo-crop`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ photoCrop }),
-  });
-  const data = (await res.json()) as { student?: StudentRecord; error?: string };
-  if (!res.ok || !data.student) {
+  const { res, data } = await requestJson<{ student?: StudentRecord; error?: string }>(
+    `/api/students/${encodeURIComponent(studentId)}/photo-crop`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ photoCrop }),
+    },
+    (s) => `Gagal menyimpan fokus foto ke Neon (${s}).`
+  );
+  if (!data.student) {
     throw new Error(data.error || `Gagal menyimpan fokus foto ke Neon (${res.status}).`);
   }
   return data.student;
@@ -67,19 +107,20 @@ export async function updateStudentPhotoCropInNeon(
 export async function bulkImportStudentsToNeon(
   students: Array<Omit<StudentRecord, 'id'> & { id?: string }>
 ): Promise<{ count: number; students: StudentRecord[] }> {
-  const res = await fetch('/api/students/bulk', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ students }),
-  });
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     count?: number;
     students?: StudentRecord[];
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal mengimpor siswa ke Neon (${res.status}).`);
-  }
+  }>(
+    '/api/students/bulk',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ students }),
+    },
+    (s) => `Gagal mengimpor siswa ke Neon (${s}).`,
+    45_000
+  );
   return {
     count: data.count ?? (data.students?.length ?? 0),
     students: Array.isArray(data.students) ? data.students : [],
@@ -89,15 +130,16 @@ export async function bulkImportStudentsToNeon(
 export async function bulkUploadStudentPhotosToNeon(
   updates: Array<{ id: string; photoDataUrl: string }>
 ): Promise<number> {
-  const res = await fetch('/api/students/photos/bulk', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ updates }),
-  });
-  const data = (await res.json()) as { updated?: number; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal mengunggah foto siswa (${res.status}).`);
-  }
+  const { data } = await requestJson<{ updated?: number; error?: string }>(
+    '/api/students/photos/bulk',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates }),
+    },
+    (s) => `Gagal mengunggah foto siswa (${s}).`,
+    45_000
+  );
   return data.updated ?? 0;
 }
 
@@ -105,28 +147,28 @@ export async function updateStudentsStatusInNeon(
   ids: string[],
   status: StudentStatus
 ): Promise<number> {
-  const res = await fetch('/api/students/status', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids, status }),
-  });
-  const data = (await res.json()) as { updated?: number; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal memperbarui status siswa (${res.status}).`);
-  }
+  const { data } = await requestJson<{ updated?: number; error?: string }>(
+    '/api/students/status',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, status }),
+    },
+    (s) => `Gagal memperbarui status siswa (${s}).`
+  );
   return data.updated ?? 0;
 }
 
 export async function deleteStudentsFromNeon(ids: string[]): Promise<number> {
-  const res = await fetch('/api/students', {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  });
-  const data = (await res.json()) as { deleted?: number; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal menghapus data siswa (${res.status}).`);
-  }
+  const { data } = await requestJson<{ deleted?: number; error?: string }>(
+    '/api/students',
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    },
+    (s) => `Gagal menghapus data siswa (${s}).`
+  );
   return data.deleted ?? 0;
 }
 
@@ -134,15 +176,11 @@ export async function fetchInstitutionProfileFromNeon(): Promise<{
   configured: boolean;
   profile: InstitutionProfile | null;
 }> {
-  const res = await fetch('/api/institution-profile');
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     configured?: boolean;
     profile?: InstitutionProfile | null;
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal memuat profil lembaga (${res.status}).`);
-  }
+  }>('/api/institution-profile', undefined, (s) => `Gagal memuat profil lembaga (${s}).`);
   return {
     configured: Boolean(data.configured),
     profile: data.profile ?? null,
@@ -152,13 +190,16 @@ export async function fetchInstitutionProfileFromNeon(): Promise<{
 export async function saveInstitutionProfileToNeon(
   profile: Omit<InstitutionProfile, 'updatedAt'>
 ): Promise<InstitutionProfile> {
-  const res = await fetch('/api/institution-profile', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profile }),
-  });
-  const data = (await res.json()) as { profile?: InstitutionProfile; error?: string };
-  if (!res.ok || !data.profile) {
+  const { res, data } = await requestJson<{ profile?: InstitutionProfile; error?: string }>(
+    '/api/institution-profile',
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile }),
+    },
+    (s) => `Gagal menyimpan profil lembaga (${s}).`
+  );
+  if (!data.profile) {
     throw new Error(data.error || `Gagal menyimpan profil lembaga (${res.status}).`);
   }
   return data.profile;
@@ -168,15 +209,11 @@ export async function fetchCardTemplatesFromNeon(): Promise<{
   configured: boolean;
   templates: CardTemplateRecord[];
 }> {
-  const res = await fetch('/api/card-templates');
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     configured?: boolean;
     templates?: CardTemplateRecord[];
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal memuat template kustom (${res.status}).`);
-  }
+  }>('/api/card-templates', undefined, (s) => `Gagal memuat template kustom (${s}).`);
   return {
     configured: Boolean(data.configured),
     templates: Array.isArray(data.templates) ? data.templates : [],
@@ -186,26 +223,27 @@ export async function fetchCardTemplatesFromNeon(): Promise<{
 export async function saveCardTemplateToNeon(
   template: Omit<CardTemplateRecord, 'createdAt' | 'updatedAt'>
 ): Promise<CardTemplateRecord> {
-  const res = await fetch('/api/card-templates', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ template }),
-  });
-  const data = (await res.json()) as { template?: CardTemplateRecord; error?: string };
-  if (!res.ok || !data.template) {
+  const { res, data } = await requestJson<{ template?: CardTemplateRecord; error?: string }>(
+    '/api/card-templates',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template }),
+    },
+    (s) => `Gagal menyimpan template kustom (${s}).`
+  );
+  if (!data.template) {
     throw new Error(data.error || `Gagal menyimpan template kustom (${res.status}).`);
   }
   return data.template;
 }
 
 export async function deleteCardTemplateFromNeon(id: string): Promise<boolean> {
-  const res = await fetch(`/api/card-templates/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  const data = (await res.json()) as { deleted?: boolean; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal menghapus template kustom (${res.status}).`);
-  }
+  const { data } = await requestJson<{ deleted?: boolean; error?: string }>(
+    `/api/card-templates/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    (s) => `Gagal menghapus template kustom (${s}).`
+  );
   return Boolean(data.deleted);
 }
 
@@ -213,15 +251,11 @@ export async function fetchCardProjectsFromNeon(): Promise<{
   configured: boolean;
   projects: CardProjectRecord[];
 }> {
-  const res = await fetch('/api/card-projects');
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     configured?: boolean;
     projects?: CardProjectRecord[];
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal memuat proyek kartu (${res.status}).`);
-  }
+  }>('/api/card-projects', undefined, (s) => `Gagal memuat proyek kartu (${s}).`);
   return {
     configured: Boolean(data.configured),
     projects: Array.isArray(data.projects) ? data.projects : [],
@@ -231,26 +265,27 @@ export async function fetchCardProjectsFromNeon(): Promise<{
 export async function saveCardProjectToNeon(
   project: Omit<CardProjectRecord, 'createdAt' | 'updatedAt'>
 ): Promise<CardProjectRecord> {
-  const res = await fetch('/api/card-projects', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ project }),
-  });
-  const data = (await res.json()) as { project?: CardProjectRecord; error?: string };
-  if (!res.ok || !data.project) {
+  const { res, data } = await requestJson<{ project?: CardProjectRecord; error?: string }>(
+    '/api/card-projects',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project }),
+    },
+    (s) => `Gagal menyimpan proyek kartu (${s}).`
+  );
+  if (!data.project) {
     throw new Error(data.error || `Gagal menyimpan proyek kartu (${res.status}).`);
   }
   return data.project;
 }
 
 export async function deleteCardProjectFromNeon(id: string): Promise<boolean> {
-  const res = await fetch(`/api/card-projects/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  const data = (await res.json()) as { deleted?: boolean; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Gagal menghapus proyek kartu (${res.status}).`);
-  }
+  const { data } = await requestJson<{ deleted?: boolean; error?: string }>(
+    `/api/card-projects/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    (s) => `Gagal menghapus proyek kartu (${s}).`
+  );
   return Boolean(data.deleted);
 }
 
@@ -259,19 +294,20 @@ export async function aiParseRosterText(
   mode: 'students' | 'committee' | 'participant',
   defaultClassName = ''
 ): Promise<{ items: RosterParseResultItem[]; cached?: boolean }> {
-  const res = await fetch('/api/ai/parse-roster', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rawText, mode, defaultClassName }),
-  });
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     items?: RosterParseResultItem[];
     cached?: boolean;
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `AI Smart Impor gagal (${res.status}).`);
-  }
+  }>(
+    '/api/ai/parse-roster',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, mode, defaultClassName }),
+    },
+    (s) => `AI Smart Impor gagal (${s}).`,
+    35_000
+  );
   return {
     items: Array.isArray(data.items) ? data.items : [],
     cached: data.cached,
@@ -283,19 +319,20 @@ export async function aiGenerateCardRules(
   eventTitle: string,
   schoolName: string
 ): Promise<{ rules: string[]; cached?: boolean }> {
-  const res = await fetch('/api/ai/card-rules', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cardKind, eventTitle, schoolName }),
-  });
-  const data = (await res.json()) as {
+  const { data } = await requestJson<{
     rules?: string[];
     cached?: boolean;
     error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || `AI penyusun tata tertib gagal (${res.status}).`);
-  }
+  }>(
+    '/api/ai/card-rules',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cardKind, eventTitle, schoolName }),
+    },
+    (s) => `AI penyusun tata tertib gagal (${s}).`,
+    35_000
+  );
   return {
     rules: Array.isArray(data.rules) ? data.rules : [],
     cached: data.cached,

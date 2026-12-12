@@ -432,8 +432,8 @@ export function ValidationScreen({
                     <button
                       type="button"
                       className="icon-button"
-                      tabIndex={-1}
-                      aria-hidden="true"
+                      aria-expanded={isExpanded}
+                      aria-label={isExpanded ? `Tutup detail ${issue.title}` : `Lihat detail ${issue.title}`}
                       onClick={() => setExpandedIssue(isExpanded ? null : issue.id)}
                     >
                       <ChevronDown className={`issue-chevron ${isExpanded ? 'is-open' : ''}`} size={17} aria-hidden="true" />

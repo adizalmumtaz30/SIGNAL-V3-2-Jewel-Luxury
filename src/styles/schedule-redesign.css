@@ -461,7 +461,11 @@
 .master-matrix-horizontal-track {
   display: flex;
   gap: 16px;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   padding-bottom: 8px;
 }
 
@@ -557,6 +561,7 @@
 /* Master Weekly Table */
 .master-class-weekly-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.75rem;
   background: #ffffff;
@@ -2895,6 +2900,12 @@ table.schedule-table tbody td,
 }
 
 @media (max-width: 640px) {
+  .master-matrix-horizontal-track {
+    flex-direction: column;
+    overflow-x: visible;
+    gap: 12px;
+  }
+
   .scv-class-block.is-matrix-card,
   .master-class-weekly-block {
     min-width: 0;
@@ -3007,6 +3018,26 @@ table.schedule-table tbody td,
   }
 }
 
+@media (pointer: coarse) {
+  .matrix-zoom-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .quick-cell-trigger {
+    width: 28px;
+    height: 28px;
+    opacity: 0.9;
+    pointer-events: auto;
+  }
+
+  .quick-cell-trigger::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .select-with-icon select,
   .interactive-status-badge,
@@ -3014,6 +3045,7 @@ table.schedule-table tbody td,
   .export-dropdown-item,
   .view-options-popover,
   .master-filter-select,
+  .master-filter-chip,
   .matrix-zoom-btn,
   .editor-shortcut-btn,
   .master-slot-btn,
@@ -3035,6 +3067,7 @@ table.schedule-table tbody td,
   .master-hero-secondary-btn,
   .prestige-metric-card,
   .prestige-spark-fill,
+  .prestige-workload-cell,
   .workload-gauge-fill,
   .master-empty-reset-btn {
     animation: none;

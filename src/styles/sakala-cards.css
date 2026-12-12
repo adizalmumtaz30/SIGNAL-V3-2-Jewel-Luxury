@@ -3666,4 +3666,69 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
+  .s5-canvas-handle:focus-visible,
+  .s5-canva-chip-btn:focus-visible,
+  .s5-canva-icon-btn:focus-visible,
+  .s5-canva-toggle-group button:focus-visible,
+  .s5-canva-stepper button:focus-visible,
+  .s5-studio-tab-btn:focus-visible,
+  .s5-align-pop-grid button:focus-visible,
+  .s5-canva-gallery-btn:focus-visible,
+  .s5-stage-flip-btn:focus-visible,
+  .s5-switcher-arrow:focus-visible,
+  .s5-nudge-arrows button:focus-visible,
+  .s5-nudge-step-toggle button:focus-visible {
+    outline: 2px solid #064e3b;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
+  }
+
+  .s5-canva-icon-btn:active,
+  .s5-canva-toggle-group button:active,
+  .s5-canva-stepper button:active,
+  .s5-align-pop-grid button:active,
+  .s5-canva-gallery-btn:active,
+  .s5-stage-flip-btn:active,
+  .s5-studio-tab-btn:active {
+    transform: scale(0.98);
+  }
+
+  @media (pointer: coarse) {
+    .s5-canvas-handle::after {
+      content: '';
+      position: absolute;
+      inset: -12px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .s5-canva-chip-btn,
+    .s5-canva-icon-btn,
+    .s5-canva-toggle-group button,
+    .s5-canva-stepper button,
+    .s5-studio-tab-btn,
+    .s5-align-pop-grid button,
+    .s5-canva-gallery-btn,
+    .s5-export-progress-fill,
+    .s5-switcher-arrow,
+    .s5-nudge-arrows button,
+    .s5-nudge-step-toggle button,
+    .s5-canvas-handle {
+      transition: none;
+      animation: none;
+      transform: none;
+    }
+
+    .s5-canva-chip-btn:active,
+    .s5-canva-icon-btn:active,
+    .s5-canva-toggle-group button:active,
+    .s5-canva-stepper button:active,
+    .s5-align-pop-grid button:active,
+    .s5-canva-gallery-btn:active,
+    .s5-stage-flip-btn:active,
+    .s5-studio-tab-btn:active {
+      transform: none;
+    }
+  }
 }

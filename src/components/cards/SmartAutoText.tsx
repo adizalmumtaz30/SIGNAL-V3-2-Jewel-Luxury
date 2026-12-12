@@ -9,6 +9,17 @@ export interface SmartAutoTextProps {
   className?: string;
 }
 
+export function normalizeLetterSpacingCss(
+  value: CardElementStyle['letterSpacing'] | number | null
+): string {
+  if (value === undefined || value === null || value === '') return 'normal';
+  if (typeof value === 'number') return Number.isFinite(value) ? `${value}em` : 'normal';
+  const trimmed = String(value).trim();
+  if (!trimmed) return 'normal';
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return `${trimmed}em`;
+  return trimmed;
+}
+
 /**
  * SmartAutoText waits for `document.fonts.ready` and runs Binary Search over
  * font size `[minFontSize, baseFontSize]` so long names (e.g. 40+ characters)
@@ -29,6 +40,12 @@ export function SmartAutoText({
   const maxLines = isSingleLine ? 1 : isWrapEnabled ? Math.max(10, style.maxLines ?? 14) : Math.max(1, style.maxLines ?? 2);
   const padX = style.paddingX ?? 0;
   const padY = style.paddingY ?? 0;
+  const resolvedLetterSpacing = normalizeLetterSpacingCss(style.letterSpacing);
+  const resolvedWhiteSpace: CSSProperties['whiteSpace'] = isSingleLine
+    ? 'nowrap'
+    : isWrapEnabled
+    ? 'pre-wrap'
+    : 'pre-line';
 
   // Deterministic SSR initial heuristic before client Binary Search refines
   const initialHeuristic = (() => {
@@ -73,10 +90,10 @@ export function SmartAutoText({
     probe.style.fontFamily = style.fontFamily ? `"${style.fontFamily}", sans-serif` : '"Plus Jakarta Sans", sans-serif';
     probe.style.fontWeight = String(style.fontWeight ?? 700);
     probe.style.fontStyle = style.fontStyle ?? 'normal';
-    probe.style.letterSpacing = style.letterSpacing ?? 'normal';
+    probe.style.letterSpacing = resolvedLetterSpacing;
     probe.style.textTransform = style.textTransform ?? 'none';
     probe.style.lineHeight = String(lineHeightRatio);
-    probe.style.whiteSpace = maxLines === 1 ? 'nowrap' : isWrapEnabled ? 'pre-wrap' : 'pre-line';
+    probe.style.whiteSpace = resolvedWhiteSpace;
     probe.style.wordBreak = 'break-word';
     if (!isWrapEnabled) {
       probe.style.setProperty('text-wrap', 'balance');
@@ -122,10 +139,11 @@ export function SmartAutoText({
     minFont,
     maxLines,
     isWrapEnabled,
+    resolvedLetterSpacing,
+    resolvedWhiteSpace,
     style.fontFamily,
     style.fontWeight,
     style.fontStyle,
-    style.letterSpacing,
     style.textTransform,
     style.lineHeight,
     fontsTick,
@@ -178,12 +196,12 @@ export function SmartAutoText({
     textDecoration: style.textDecoration && style.textDecoration !== 'none' ? style.textDecoration : undefined,
     color: style.color ?? '#0F2922',
     textAlign: style.textAlign ?? 'left',
-    letterSpacing: style.letterSpacing ?? 'normal',
+    letterSpacing: resolvedLetterSpacing,
     textTransform: style.textTransform ?? 'none',
     lineHeight: style.lineHeight ?? (maxLines > 2 ? 1.42 : 1.18),
     margin: 0,
     width: '100%',
-    whiteSpace: isSingleLine ? 'nowrap' : isWrapEnabled ? 'pre-wrap' : maxLines > 2 ? 'pre-line' : 'normal',
+    whiteSpace: resolvedWhiteSpace,
     wordBreak: 'break-word',
     // Anti-widow balanced wrapping, never ellipsis-truncated
     textWrap: isWrapEnabled ? 'pretty' : 'balance',

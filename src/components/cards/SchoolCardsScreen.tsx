@@ -361,10 +361,39 @@ export function SchoolCardsScreen({
   const [stageZoom, setStageZoom] = useState<StageZoomOption>('fit');
   const [alignPopoverOpen, setAlignPopoverOpen] = useState(false);
   const [newWordText, setNewWordText] = useState('');
+  const alignPopoverAnchorRef = useRef<HTMLDivElement | null>(null);
+  const alignPopoverTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const studioTabRefs = useRef<Partial<Record<StudioTabId, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     if (!selectedElement) setAlignPopoverOpen(false);
   }, [selectedElement]);
+
+  useEffect(() => {
+    if (!alignPopoverOpen || typeof document === 'undefined') return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        alignPopoverAnchorRef.current &&
+        !alignPopoverAnchorRef.current.contains(e.target as Node)
+      ) {
+        setAlignPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setAlignPopoverOpen(false);
+        alignPopoverTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [alignPopoverOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -420,6 +449,12 @@ export function SchoolCardsScreen({
   const [showPreflightDetails, setShowPreflightDetails] = useState(true);
 
   const cropDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (cropDebounceRef.current) clearTimeout(cropDebounceRef.current);
+    };
+  }, []);
 
   // Load Neon Data on Mount
   const loadNeonStudioData = useCallback(async () => {
@@ -2232,10 +2267,13 @@ export function SchoolCardsScreen({
 
                   {/* Shared Canva Quick Actions (Posisi & Layer, Duplikat, Kunci, Hapus) */}
                   <div className="s5-canva-bar-group s5-canva-actions-right">
-                    <div className="s5-popover-anchor">
+                    <div className="s5-popover-anchor" ref={alignPopoverAnchorRef}>
                       <button
+                        ref={alignPopoverTriggerRef}
                         type="button"
                         className={`s5-canva-chip-btn ${alignPopoverOpen ? 'is-active' : ''}`}
+                        aria-expanded={alignPopoverOpen}
+                        aria-haspopup="dialog"
                         onClick={() => setAlignPopoverOpen((v) => !v)}
                         title="Pensejajaran ke Kanvas & Urutan Layer"
                       >
@@ -2587,17 +2625,36 @@ export function SchoolCardsScreen({
                 { id: 'institution', label: 'Lembaga', icon: Building2 },
                 { id: 'export', label: 'Ekspor', icon: Printer },
               ] as const
-            ).map((tab) => {
+            ).map((tab, idx, arr) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
+                  ref={(node) => {
+                    studioTabRefs.current[tab.id] = node;
+                  }}
+                  id={`s5-studio-tab-${tab.id}`}
                   type="button"
                   role="tab"
+                  tabIndex={isActive ? 0 : -1}
                   aria-selected={isActive}
+                  aria-controls="s5-studio-tabpanel"
                   className={`s5-studio-tab-btn ${isActive ? 'is-active' : ''}`}
                   onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(e) => {
+                    let targetIdx: number | null = null;
+                    if (e.key === 'ArrowRight') targetIdx = (idx + 1) % arr.length;
+                    else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + arr.length) % arr.length;
+                    else if (e.key === 'Home') targetIdx = 0;
+                    else if (e.key === 'End') targetIdx = arr.length - 1;
+                    if (targetIdx !== null) {
+                      e.preventDefault();
+                      const nextTab = arr[targetIdx]!;
+                      setActiveTab(nextTab.id);
+                      studioTabRefs.current[nextTab.id]?.focus();
+                    }
+                  }}
                 >
                   <Icon size={14} aria-hidden="true" />
                   <span>{tab.label}</span>
@@ -2610,6 +2667,11 @@ export function SchoolCardsScreen({
           </div>
 
           <Card className="s5-studio-panel-card">
+            <div
+              role="tabpanel"
+              id="s5-studio-tabpanel"
+              aria-labelledby={`s5-studio-tab-${activeTab}`}
+            >
             {/* TAB 1: TEMPLATE PRESETS & CUSTOM DESIGNS */}
             {activeTab === 'template' && (
               <div className="s5-studio-panel-stack">
@@ -4182,6 +4244,7 @@ export function SchoolCardsScreen({
                 </div>
               </div>
             )}
+            </div>
           </Card>
         </div>
       </div>

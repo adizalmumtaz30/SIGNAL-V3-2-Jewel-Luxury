@@ -699,7 +699,10 @@ export function DocumentIntakeForm({
     const el = document.getElementById(fieldId);
     if (el) {
       el.focus();
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
     }
   };
 

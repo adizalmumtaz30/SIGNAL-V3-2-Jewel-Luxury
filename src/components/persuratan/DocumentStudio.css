@@ -2431,10 +2431,22 @@
   }
 }
 
+.s04-section-pill-btn:focus-visible,
+.s04-preset-btn:focus-visible,
+.lpv-zoom-step-btn:focus-visible,
+.lpv-max-btn:focus-visible,
+.s04-mode-btn:focus-visible {
+  outline: 2px solid #124037;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .s04-section-pill-btn,
   .s04-mailmerge-trigger,
-  .s04-cta-compact {
+  .s04-cta-compact,
+  .s04-mode-btn,
+  .lpv-zoom-step-btn,
+  .lpv-max-btn {
     transition: none !important;
   }
 }

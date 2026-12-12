@@ -673,7 +673,53 @@ export async function updateStudentPhotoCropInNeon(
   return mapStudentDbRow(rows[0] as Record<string, unknown>);
 }
 
-export async function bulkUpsertStudentsInNeon(rawList: unknown): Promise<NeonStudentRow[]> {
+export const NEON_SLOW_QUERY_THRESHOLD_MS = 800;
+
+export interface NeonBulkQueryMetrics {
+  operation: 'students_bulk_upsert' | 'students_photos_bulk_update';
+  batchCount: number;
+  inputCount: number;
+  uniqueCount: number;
+  processedCount: number;
+  durationMs: number;
+  slowQuery: boolean;
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
+function finalizeBulkMetrics(
+  operation: NeonBulkQueryMetrics['operation'],
+  startedAt: number,
+  batchCount: number,
+  inputCount: number,
+  uniqueCount: number,
+  processedCount: number
+): NeonBulkQueryMetrics {
+  const durationMs = Math.max(0, Math.round((nowMs() - startedAt) * 100) / 100);
+  const slowQuery = durationMs >= NEON_SLOW_QUERY_THRESHOLD_MS;
+  if (slowQuery) {
+    console.warn(
+      `[Neon Bulk Slow Query] ${operation}: ${durationMs}ms (${batchCount} batches, ${processedCount}/${uniqueCount} rows)`
+    );
+  }
+  return {
+    operation,
+    batchCount,
+    inputCount,
+    uniqueCount,
+    processedCount,
+    durationMs,
+    slowQuery,
+  };
+}
+
+export async function bulkUpsertStudentsWithMetricsInNeon(
+  rawList: unknown
+): Promise<{ students: NeonStudentRow[]; metrics: NeonBulkQueryMetrics }> {
   if (!Array.isArray(rawList) || rawList.length === 0) {
     throw new Error('Daftar siswa untuk diimpor tidak boleh kosong.');
   }
@@ -685,22 +731,72 @@ export async function bulkUpsertStudentsInNeon(rawList: unknown): Promise<NeonSt
   if (!sql || !url) {
     throw new Error('DATABASE_URL belum dikonfigurasi pada server Neon.');
   }
+  const startedAt = nowMs();
   await ensureSchema(sql, url);
   const normalized = rawList.map((item) => normalizeStudentInput(item));
-  const saved: NeonStudentRow[] = [];
+  // Deduplicate by id (last wins) so ON CONFLICT DO UPDATE never hits the same key twice in one UNNEST batch
+  const dedupedMap = new Map<string, ReturnType<typeof normalizeStudentInput>>();
   for (const s of normalized) {
+    dedupedMap.set(s.id, s);
+  }
+  const uniqueRows = Array.from(dedupedMap.values());
+  const saved: NeonStudentRow[] = [];
+  const BATCH_SIZE = 100;
+  let batchCount = 0;
+
+  for (let i = 0; i < uniqueRows.length; i += BATCH_SIZE) {
+    batchCount += 1;
+    const chunk = uniqueRows.slice(i, i + BATCH_SIZE);
+    const ids = chunk.map((s) => s.id);
+    const nisList = chunk.map((s) => s.nis);
+    const nisnList = chunk.map((s) => s.nisn);
+    const fullNames = chunk.map((s) => s.fullName);
+    const classIds = chunk.map((s) => s.classId);
+    const classNames = chunk.map((s) => s.className);
+    const genders = chunk.map((s) => s.gender);
+    const birthPlaces = chunk.map((s) => s.birthPlace);
+    const birthDates = chunk.map((s) => s.birthDate);
+    const guardianNames = chunk.map((s) => s.guardianName);
+    const guardianPhones = chunk.map((s) => s.guardianPhone);
+    const addressShorts = chunk.map((s) => s.addressShort);
+    const photoDataUrls = chunk.map((s) => s.photoDataUrl);
+    const photoCrops = chunk.map((s) => JSON.stringify(s.photoCrop));
+    const statuses = chunk.map((s) => s.status);
+    const academicYears = chunk.map((s) => s.academicYear);
+
     const rows = await sql`
       INSERT INTO sakala_students (
         id, nis, nisn, full_name, class_id, class_name, gender,
         birth_place, birth_date, guardian_name, guardian_phone,
-        address_short, photo_data_url, status, academic_year,
+        address_short, photo_data_url, photo_crop, status, academic_year,
         created_at, updated_at
       )
-      VALUES (
-        ${s.id}, ${s.nis}, ${s.nisn}, ${s.fullName}, ${s.classId}, ${s.className}, ${s.gender},
-        ${s.birthPlace}, ${s.birthDate}, ${s.guardianName}, ${s.guardianPhone},
-        ${s.addressShort}, ${s.photoDataUrl}, ${s.status}, ${s.academicYear},
+      SELECT
+        u.id, u.nis, u.nisn, u.full_name, u.class_id, u.class_name, u.gender,
+        u.birth_place, u.birth_date, u.guardian_name, u.guardian_phone,
+        u.address_short, u.photo_data_url, u.photo_crop::jsonb, u.status, u.academic_year,
         NOW(), NOW()
+      FROM UNNEST(
+        ${ids}::text[],
+        ${nisList}::text[],
+        ${nisnList}::text[],
+        ${fullNames}::text[],
+        ${classIds}::text[],
+        ${classNames}::text[],
+        ${genders}::text[],
+        ${birthPlaces}::text[],
+        ${birthDates}::text[],
+        ${guardianNames}::text[],
+        ${guardianPhones}::text[],
+        ${addressShorts}::text[],
+        ${photoDataUrls}::text[],
+        ${photoCrops}::text[],
+        ${statuses}::text[],
+        ${academicYears}::text[]
+      ) AS u(
+        id, nis, nisn, full_name, class_id, class_name, gender,
+        birth_place, birth_date, guardian_name, guardian_phone,
+        address_short, photo_data_url, photo_crop, status, academic_year
       )
       ON CONFLICT (id) DO UPDATE SET
         nis = EXCLUDED.nis,
@@ -714,17 +810,39 @@ export async function bulkUpsertStudentsInNeon(rawList: unknown): Promise<NeonSt
         guardian_name = EXCLUDED.guardian_name,
         guardian_phone = EXCLUDED.guardian_phone,
         address_short = EXCLUDED.address_short,
+        photo_data_url = CASE
+          WHEN EXCLUDED.photo_data_url <> '' THEN EXCLUDED.photo_data_url
+          ELSE sakala_students.photo_data_url
+        END,
+        photo_crop = COALESCE(sakala_students.photo_crop, EXCLUDED.photo_crop),
         status = EXCLUDED.status,
         academic_year = EXCLUDED.academic_year,
         updated_at = NOW()
       RETURNING *
     `;
-    if (rows[0]) saved.push(mapStudentDbRow(rows[0] as Record<string, unknown>));
+    for (const r of rows) {
+      saved.push(mapStudentDbRow(r as Record<string, unknown>));
+    }
   }
-  return saved;
+  const metrics = finalizeBulkMetrics(
+    'students_bulk_upsert',
+    startedAt,
+    batchCount,
+    rawList.length,
+    uniqueRows.length,
+    saved.length
+  );
+  return { students: saved, metrics };
 }
 
-export async function bulkUpdateStudentPhotosInNeon(rawUpdates: unknown): Promise<number> {
+export async function bulkUpsertStudentsInNeon(rawList: unknown): Promise<NeonStudentRow[]> {
+  const { students } = await bulkUpsertStudentsWithMetricsInNeon(rawList);
+  return students;
+}
+
+export async function bulkUpdateStudentPhotosWithMetricsInNeon(
+  rawUpdates: unknown
+): Promise<{ updated: number; metrics: NeonBulkQueryMetrics }> {
   if (!Array.isArray(rawUpdates) || rawUpdates.length === 0) {
     throw new Error('Daftar foto unggahan tidak boleh kosong.');
   }
@@ -736,22 +854,64 @@ export async function bulkUpdateStudentPhotosInNeon(rawUpdates: unknown): Promis
   if (!sql || !url) {
     throw new Error('DATABASE_URL belum dikonfigurasi pada server Neon.');
   }
+  const startedAt = nowMs();
   await ensureSchema(sql, url);
-  let updated = 0;
+
+  const photoById = new Map<string, string>();
   for (const item of rawUpdates) {
     if (!isPlainObject(item)) continue;
     const id = typeof item.id === 'string' ? item.id.trim() : '';
     if (!SAFE_ENTITY_ID_RE.test(id)) continue;
     const photoDataUrl = sanitizePhotoDataUrl(item.photoDataUrl);
     if (!photoDataUrl) continue;
-    const rows = await sql`
-      UPDATE sakala_students
-      SET photo_data_url = ${photoDataUrl}, updated_at = NOW()
-      WHERE id = ${id}
-      RETURNING id
-    `;
-    if (rows.length > 0) updated += 1;
+    photoById.set(id, photoDataUrl);
   }
+  if (photoById.size === 0) {
+    return {
+      updated: 0,
+      metrics: finalizeBulkMetrics(
+        'students_photos_bulk_update',
+        startedAt,
+        0,
+        rawUpdates.length,
+        0,
+        0
+      ),
+    };
+  }
+
+  const entries = Array.from(photoById.entries());
+  const BATCH_SIZE = 50;
+  let updated = 0;
+  let batchCount = 0;
+
+  for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+    batchCount += 1;
+    const chunk = entries.slice(i, i + BATCH_SIZE);
+    const ids = chunk.map(([id]) => id);
+    const photos = chunk.map(([, photo]) => photo);
+    const rows = await sql`
+      UPDATE sakala_students AS s
+      SET photo_data_url = u.photo_data_url, updated_at = NOW()
+      FROM UNNEST(${ids}::text[], ${photos}::text[]) AS u(id, photo_data_url)
+      WHERE s.id = u.id
+      RETURNING s.id
+    `;
+    updated += rows.length;
+  }
+  const metrics = finalizeBulkMetrics(
+    'students_photos_bulk_update',
+    startedAt,
+    batchCount,
+    rawUpdates.length,
+    entries.length,
+    updated
+  );
+  return { updated, metrics };
+}
+
+export async function bulkUpdateStudentPhotosInNeon(rawUpdates: unknown): Promise<number> {
+  const { updated } = await bulkUpdateStudentPhotosWithMetricsInNeon(rawUpdates);
   return updated;
 }
 

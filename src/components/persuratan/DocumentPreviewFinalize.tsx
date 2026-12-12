@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -493,6 +493,41 @@ export function DocumentPreviewFinalize({
   const [quickHeadmasterName, setQuickHeadmasterName] = useState(state.settings.headmasterName ?? '');
   const [quickHeadmasterNip, setQuickHeadmasterNip] = useState(state.settings.headmasterNip ?? '');
   const confirmFinalizeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confirmModalPanelRef = useRef<HTMLDivElement | null>(null);
+  const confirmTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const revisionModalPanelRef = useRef<HTMLDivElement | null>(null);
+  const revisionTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const revisionReasonInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const wasConfirmOpenRef = useRef(false);
+  const wasRevisionOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (isConfirmModalOpen) {
+      wasConfirmOpenRef.current = true;
+      const t = window.setTimeout(() => {
+        confirmModalPanelRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+      }, 15);
+      return () => window.clearTimeout(t);
+    }
+    if (wasConfirmOpenRef.current) {
+      wasConfirmOpenRef.current = false;
+      window.requestAnimationFrame(() => confirmTriggerRef.current?.focus());
+    }
+  }, [isConfirmModalOpen]);
+
+  useEffect(() => {
+    if (isRevisionModalOpen) {
+      wasRevisionOpenRef.current = true;
+      const t = window.setTimeout(() => {
+        revisionReasonInputRef.current?.focus();
+      }, 15);
+      return () => window.clearTimeout(t);
+    }
+    if (wasRevisionOpenRef.current) {
+      wasRevisionOpenRef.current = false;
+      window.requestAnimationFrame(() => revisionTriggerRef.current?.focus());
+    }
+  }, [isRevisionModalOpen]);
 
   const activeDocumentNumber = isLockedFinal
     ? resolvedVersion?.documentNumber ?? resolvedDoc?.documentNumber ?? ''
@@ -945,6 +980,7 @@ export function DocumentPreviewFinalize({
           {isLockedFinal && resolvedVersion && (
             <>
               <button
+                ref={revisionTriggerRef}
                 type="button"
                 className="s02-btn-secondary"
                 disabled={isSubmitting}
@@ -981,6 +1017,7 @@ export function DocumentPreviewFinalize({
 
           {!isLockedFinal && (
             <button
+              ref={confirmTriggerRef}
               type="button"
               className="s02-btn-primary"
               disabled={!canExecuteFinalization || isSubmitting}
@@ -1518,10 +1555,29 @@ export function DocumentPreviewFinalize({
             if (e.key === 'Escape' && !isSubmitting) {
               e.stopPropagation();
               setIsConfirmModalOpen(false);
+              return;
+            }
+            if (e.key === 'Tab' && confirmModalPanelRef.current) {
+              const focusables = Array.from(
+                confirmModalPanelRef.current.querySelectorAll<HTMLElement>(
+                  'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                )
+              );
+              if (focusables.length === 0) return;
+              const first = focusables[0]!;
+              const last = focusables[focusables.length - 1]!;
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+              }
             }
           }}
         >
           <div
+            ref={confirmModalPanelRef}
             className="s01-modal-panel"
             role="dialog"
             aria-modal="true"
@@ -1625,10 +1681,29 @@ export function DocumentPreviewFinalize({
             if (e.key === 'Escape' && !isSubmitting) {
               e.stopPropagation();
               setIsRevisionModalOpen(false);
+              return;
+            }
+            if (e.key === 'Tab' && revisionModalPanelRef.current) {
+              const focusables = Array.from(
+                revisionModalPanelRef.current.querySelectorAll<HTMLElement>(
+                  'textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                )
+              );
+              if (focusables.length === 0) return;
+              const first = focusables[0]!;
+              const last = focusables[focusables.length - 1]!;
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+              }
             }
           }}
         >
           <div
+            ref={revisionModalPanelRef}
             className="s01-modal-panel"
             role="dialog"
             aria-modal="true"
@@ -1659,6 +1734,7 @@ export function DocumentPreviewFinalize({
                 Alasan Pembuatan Revisi (wajib diisi)
               </label>
               <textarea
+                ref={revisionReasonInputRef}
                 id="s05-revision-reason"
                 rows={3}
                 value={revisionReason}
