@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -128,6 +128,8 @@ export function PersuratanWorkspace({
   const handledLaunchNonceRef = useRef<number | null>(launchRequest?.nonce ?? null);
   const lastSavedDraftRef = useRef<DocumentIntakeDraft | null>(null);
   const justSavedDraftIdRef = useRef<string | null>(null);
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
 
   // Lift S01 filter/sort/pagination state so switching S01 <-> S02 <-> S03 <-> S04 keeps user context
   const [s01Filters, setS01Filters] = useState<CorrespondenceFilterState>(
@@ -172,7 +174,7 @@ export function PersuratanWorkspace({
     return allTemplates[0] ?? null;
   }, [activeDraft, activeTemplateId, allTemplates]);
 
-  const executeTransition = (transition: PendingTransition) => {
+  const executeTransition = useCallback((transition: PendingTransition) => {
     if (transition.targetTemplateId !== undefined) {
       setActiveTemplateId(transition.targetTemplateId);
     }
@@ -201,12 +203,12 @@ export function PersuratanWorkspace({
       setStudioSessionKey((k) => k + 1);
     }
     setDirtySource(null);
-    onDirtyChange?.(false, null);
+    onDirtyChangeRef.current?.(false, null);
     if (transition.targetView !== 'studio') {
       setIsStudioFocusMode(false);
     }
     setSubView(transition.targetView);
-  };
+  }, []);
 
   const requestTransition = (transition: PendingTransition) => {
     const currentlyInDirtyView =
@@ -235,7 +237,7 @@ export function PersuratanWorkspace({
       bumpIntakeSession: launchRequest.view === 'intake',
       bumpStudioSession: launchRequest.view === 'studio',
     });
-  }, [launchRequest]);
+  }, [launchRequest, executeTransition]);
 
   const requestSubViewChange = (target: PersuratanSubView) => {
     requestTransition({

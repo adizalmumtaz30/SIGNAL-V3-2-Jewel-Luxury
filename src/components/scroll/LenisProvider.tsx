@@ -59,7 +59,7 @@ export function shouldPreventLenisScroll(node: EventTarget | null): boolean {
 
   if (
     node.closest(
-      '[role="dialog"][aria-modal="true"], .modal-scrim, .s5-drawer-overlay, .s01-modal-scrim, .bim-scrim, .nfm-scrim, .s5-palette-overlay, .lpv-maximized-portal, [data-doc-editor="true"], .jewel-rte-shell, select, textarea, input[type="range"]',
+      '[role="dialog"][aria-modal="true"], .modal-scrim, .modal-panel, .s5-drawer-overlay, .s5-drawer-body, .s01-modal-scrim, .bim-scrim, .nfm-scrim, .s5-palette-overlay, .s5-palette-results, .lpv-maximized-portal, .sidebar, [data-doc-editor="true"], .jewel-rte-shell, select, textarea, input[type="range"]',
     )
   ) {
     return true;
@@ -68,10 +68,30 @@ export function shouldPreventLenisScroll(node: EventTarget | null): boolean {
   return false;
 }
 
+function hasOpenOverlayLock(): boolean {
+  if (typeof document === 'undefined') return false;
+  return Boolean(
+    document.querySelector('[role="dialog"][aria-modal="true"], .sidebar.is-open'),
+  );
+}
+
+function resetInlineScrollCache(): void {
+  if (typeof document === 'undefined') return;
+  const inlineScrollers = document.querySelectorAll<HTMLElement & { _lenis?: unknown }>(
+    '[data-lenis-inline-scroll], .scv-scroll-canvas, .lpv-scroll-canvas, .s5-daily-table-wrap',
+  );
+  inlineScrollers.forEach((el) => {
+    if ('_lenis' in el) {
+      delete el._lenis;
+    }
+  });
+}
+
 export function LenisProvider({ children }: { children: ReactNode }) {
   const [lenisInstance, setLenisInstance] = useState<Lenis | null>(null);
   const [isReducedMotion, setIsReducedMotion] = useState<boolean>(readReducedMotionPreference);
   const lenisRef = useRef<Lenis | null>(null);
+  const lastLockedRef = useRef<boolean | null>(null);
 
   // Deteksi perubahan prefers-reduced-motion secara reaktif
   useEffect(() => {
@@ -97,6 +117,73 @@ export function LenisProvider({ children }: { children: ReactNode }) {
     }
     return undefined;
   }, []);
+
+  // Kunci scroll halaman utama saat modal, drawer, atau sidebar mobile terbuka (anti scroll-chaining)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const rootEl = document.documentElement;
+    let pendingFrameId = 0;
+
+    const applyOverlayLock = () => {
+      pendingFrameId = 0;
+      const locked = hasOpenOverlayLock();
+      if (locked === lastLockedRef.current) {
+        if (locked && lenisRef.current && !lenisRef.current.isStopped) {
+          lenisRef.current.stop();
+        }
+        return;
+      }
+      lastLockedRef.current = locked;
+      if (locked) {
+        rootEl.dataset.lenisLocked = 'true';
+        lenisRef.current?.stop();
+      } else {
+        delete rootEl.dataset.lenisLocked;
+        lenisRef.current?.start();
+      }
+    };
+
+    const scheduleOverlaySync = (mutations?: MutationRecord[]) => {
+      if (mutations && mutations.length > 0) {
+        const hasRelevantChange = mutations.some((mutation) => {
+          if (mutation.type === 'childList') {
+            return mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0;
+          }
+          if (mutation.attributeName === 'aria-modal' || mutation.attributeName === 'role') {
+            return true;
+          }
+          return (
+            mutation.target instanceof Element &&
+            (mutation.target.classList.contains('sidebar') ||
+              mutation.target.getAttribute('role') === 'dialog')
+          );
+        });
+        if (!hasRelevantChange) return;
+      }
+      if (!pendingFrameId && typeof window !== 'undefined') {
+        pendingFrameId = window.requestAnimationFrame(applyOverlayLock);
+      }
+    };
+
+    applyOverlayLock();
+
+    const observer = new MutationObserver(scheduleOverlaySync);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'aria-modal', 'role'],
+    });
+
+    return () => {
+      observer.disconnect();
+      if (pendingFrameId && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(pendingFrameId);
+      }
+      lastLockedRef.current = null;
+      delete rootEl.dataset.lenisLocked;
+    };
+  }, [lenisInstance]);
 
   // Siklus hidup Lenis client-side dengan pencegahan duplikasi instance (HMR / StrictMode)
   useEffect(() => {
@@ -124,11 +211,12 @@ export function LenisProvider({ children }: { children: ReactNode }) {
 
     const instance = new Lenis({
       wrapper: window,
-      content: rootEl,
+      content: document.body,
       eventsTarget: window,
       smoothWheel: true,
       syncTouch: false,
-      lerp: 0.16,
+      allowNestedScroll: true,
+      lerp: 0.1,
       wheelMultiplier: 1,
       autoResize: true,
       autoRaf: false,
@@ -138,17 +226,48 @@ export function LenisProvider({ children }: { children: ReactNode }) {
 
     lenisRef.current = instance;
     rootEl.dataset.lenisMotion = 'smooth';
+    if (hasOpenOverlayLock()) {
+      lastLockedRef.current = true;
+      rootEl.dataset.lenisLocked = 'true';
+      instance.stop();
+    }
     setLenisInstance(instance);
 
     let rafId = 0;
     const runFrame = (time: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       instance.raf(time);
       rafId = window.requestAnimationFrame(runFrame);
     };
-    rafId = window.requestAnimationFrame(runFrame);
+
+    const startLoop = () => {
+      if (!rafId && !document.hidden) {
+        rafId = window.requestAnimationFrame(runFrame);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
       if (lenisRef.current === instance) {
         lenisRef.current = null;
       }
@@ -169,6 +288,7 @@ export function LenisProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resize = useCallback(() => {
+    resetInlineScrollCache();
     lenisRef.current?.resize();
   }, []);
 

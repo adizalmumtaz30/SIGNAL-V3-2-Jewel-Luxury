@@ -1,7 +1,6 @@
 import cors from 'cors';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
@@ -17,8 +16,10 @@ import {
   listCardTemplatesFromNeon,
   listStudentsFromNeon,
   loadWorkspaceFromNeon,
+  loadWorkspaceSliceFromNeon,
   NeonConflictError,
   saveCardProjectToNeon,
+  saveWorkspaceSliceToNeon,
   saveWorkspaceToNeon,
   updateStudentPhotoCropInNeon,
   updateStudentStatusInNeon,
@@ -27,10 +28,10 @@ import {
   upsertStudentInNeon,
 } from './server/neonDb.ts';
 
+import { extractJsonFromGeminiText } from './server/aiJson.ts';
+
 const app = express();
 const rootDir = process.cwd();
-const distPath = path.resolve(rootDir, 'dist');
-const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 const port = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 const enableGemini = process.env.ENABLE_GEMINI_ASSISTANT !== 'false';
@@ -96,6 +97,8 @@ function isTransientGeminiError(error: unknown): boolean {
   return info.code === 429 || info.code >= 500 || /network|timeout|ECONNRESET|ETIMEDOUT|fetch failed/i.test(info.message);
 }
 
+const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
+
 async function generateGeminiContentWithRetry(
   client: GoogleGenAI,
   params: Parameters<GoogleGenAI['models']['generateContent']>[0],
@@ -107,6 +110,18 @@ async function generateGeminiContentWithRetry(
       return await client.models.generateContent(params);
     } catch (err) {
       lastError = err;
+      const info = parseGeminiErrorInfo(err);
+      if ((info.reason === 'NOT_FOUND' || info.code === 404) && params.model !== GEMINI_FALLBACK_MODEL) {
+        const fallbackConfig = params.config ? { ...params.config } : undefined;
+        if (fallbackConfig && 'thinkingConfig' in fallbackConfig) {
+          delete (fallbackConfig as Record<string, unknown>).thinkingConfig;
+        }
+        return await client.models.generateContent({
+          ...params,
+          model: GEMINI_FALLBACK_MODEL,
+          config: fallbackConfig,
+        });
+      }
       if (!isTransientGeminiError(err) || attempt === maxAttempts) {
         throw err;
       }
@@ -177,7 +192,45 @@ function setCachedAiText(keyParts: string[], value: string): void {
 }
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 if (corsOrigins.length) app.use(cors({ origin: corsOrigins }));
+
+function requireAccessTokenIfConfigured(req: Request, res: Response, next: NextFunction): void {
+  const configuredToken = process.env.SAKALA_ACCESS_TOKEN?.trim() || '';
+  if (!configuredToken) {
+    next();
+    return;
+  }
+  const authHeader = req.get('authorization') || '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const altToken = (req.get('x-sakala-token') || '').trim();
+  const presented = bearerToken || altToken;
+  if (!presented) {
+    res.status(401).json({ error: 'Token otorisasi server (SAKALA_ACCESS_TOKEN) diperlukan.' });
+    return;
+  }
+  const expectedDigest = crypto.createHash('sha256').update(configuredToken).digest();
+  const actualDigest = crypto.createHash('sha256').update(presented).digest();
+  if (!crypto.timingSafeEqual(expectedDigest, actualDigest)) {
+    res.status(401).json({ error: 'Token otorisasi server tidak valid.' });
+    return;
+  }
+  next();
+}
+
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    next();
+    return;
+  }
+  requireAccessTokenIfConfigured(req, res, next);
+});
 
 const aiJsonParser = express.json({ limit: '16kb', strict: true });
 const workspaceJsonParser = express.json({ limit: '12mb', strict: true });
@@ -280,11 +333,18 @@ app.put('/api/workspace', syncRateLimit, workspaceJsonParser, async (req: Reques
         ? req.body.expectedUpdatedAt
         : null;
     const forceOverwrite = Boolean(req.body?.forceOverwrite);
+    const syncSlices = Boolean(req.body?.syncSlices);
     const result = await saveWorkspaceToNeon(req.body?.state, undefined, {
       expectedUpdatedAt,
       forceOverwrite,
+      syncSlices,
     });
-    res.json({ ok: true, configured: true, updatedAt: result.updatedAt });
+    res.json({
+      ok: true,
+      configured: true,
+      updatedAt: result.updatedAt,
+      sliceUpdatedAt: result.sliceUpdatedAt,
+    });
   } catch (error) {
     if (error instanceof NeonConflictError) {
       res.status(409).json({
@@ -310,6 +370,76 @@ app.put('/api/workspace', syncRateLimit, workspaceJsonParser, async (req: Reques
       ok: false,
       configured: true,
       error: isClientError ? message : 'Gagal menyimpan data ruang kerja ke database Neon.',
+    });
+  }
+});
+
+app.get('/api/workspace/slice/:slice', syncRateLimit, async (req: Request, res: Response) => {
+  try {
+    const record = await loadWorkspaceSliceFromNeon(req.params.slice);
+    res.json(record);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Gagal memuat slice workspace dari Neon.';
+    const isClientError = message.includes('tidak valid');
+    if (!isClientError) {
+      console.error('Neon workspace slice load failed:', message);
+    }
+    res.status(isClientError ? 400 : 502).json({
+      configured: isNeonConfigured(),
+      exists: false,
+      slice: req.params.slice,
+      payload: null,
+      updatedAt: null,
+      error: isClientError ? message : 'Gagal memuat slice data ruang kerja dari database Neon.',
+    });
+  }
+});
+
+app.put('/api/workspace/slice/:slice', syncRateLimit, workspaceJsonParser, async (req: Request, res: Response) => {
+  if (!isNeonConfigured()) {
+    res.status(503).json({
+      ok: false,
+      configured: false,
+      error: 'Database Neon belum dikonfigurasi pada server (DATABASE_URL).',
+    });
+    return;
+  }
+
+  try {
+    const expectedUpdatedAt =
+      typeof req.body?.expectedUpdatedAt === 'string' || req.body?.expectedUpdatedAt === null
+        ? req.body.expectedUpdatedAt
+        : null;
+    const forceOverwrite = Boolean(req.body?.forceOverwrite);
+    const result = await saveWorkspaceSliceToNeon(req.params.slice, req.body?.payload, undefined, {
+      expectedUpdatedAt,
+      forceOverwrite,
+    });
+    res.json({ ok: true, configured: true, slice: result.slice, updatedAt: result.updatedAt });
+  } catch (error) {
+    if (error instanceof NeonConflictError) {
+      res.status(409).json({
+        ok: false,
+        configured: true,
+        conflict: true,
+        serverUpdatedAt: error.serverUpdatedAt,
+        error: error.message,
+      });
+      return;
+    }
+    const message = error instanceof Error ? error.message : 'Gagal menyimpan slice workspace ke Neon.';
+    const isClientError =
+      message.includes('tidak valid') ||
+      message.includes('Payload') ||
+      message.includes('Struktur') ||
+      message.includes('Format');
+    if (!isClientError) {
+      console.error('Neon workspace slice save failed:', message);
+    }
+    res.status(isClientError ? 400 : 502).json({
+      ok: false,
+      configured: true,
+      error: isClientError ? message : 'Gagal menyimpan slice ruang kerja ke database Neon.',
     });
   }
 });
@@ -638,8 +768,8 @@ app.post('/api/ai/parse-roster', aiJsonParser, rateLimit, async (req: Request, r
       },
     });
 
-    const jsonStr = (result.text ?? '[]').trim();
-    const parsed = JSON.parse(jsonStr);
+    const jsonStr = result.text ?? '[]';
+    const parsed = extractJsonFromGeminiText(jsonStr);
     const items = Array.isArray(parsed) ? parsed.slice(0, 250) : [];
     setCachedAiText(['parse-roster', mode, defaultClassName, rawText], JSON.stringify(items));
     res.json({ items });
@@ -683,7 +813,7 @@ app.post('/api/ai/card-rules', aiJsonParser, rateLimit, async (req: Request, res
         },
       },
     });
-    const parsed = JSON.parse((result.text ?? '[]').trim());
+    const parsed = extractJsonFromGeminiText(result.text ?? '[]');
     const rules = Array.isArray(parsed)
       ? parsed.filter((r): r is string => typeof r === 'string' && r.trim().length > 0).slice(0, 5)
       : [];

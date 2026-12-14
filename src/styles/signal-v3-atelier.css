@@ -87,7 +87,7 @@ body {
   font-size: 13.5px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 button, input, select, textarea {
@@ -111,6 +111,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .app-shell {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--ivory);
 }
 
@@ -280,6 +281,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   flex-direction: column;
   transition: margin-left 210ms cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .main-shell-expanded {

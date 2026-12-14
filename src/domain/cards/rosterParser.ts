@@ -125,7 +125,7 @@ export async function parseXlsxFile(file: File): Promise<ParsedTabularSheet> {
       const typeMatch = cXml.match(/\bt="([^"]+)"/);
       const cellType = typeMatch?.[1] ?? '';
 
-      let val = '';
+      let val: string;
       if (cellType === 'inlineStr') {
         val = Array.from(cXml.matchAll(/<t(?:\s+[^>]*)?>([\s\S]*?)<\/t>/g))
           .map((m) => decodeXmlEntities(m[1] ?? ''))

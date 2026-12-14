@@ -2770,6 +2770,7 @@
   @media (min-width: 1021px) {
     .s5-studio-panel-card {
       max-height: calc(100vh - 210px);
+      max-height: calc(100dvh - 210px);
       overflow-y: auto;
       overscroll-behavior-y: contain;
     }

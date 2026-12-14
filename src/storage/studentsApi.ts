@@ -27,14 +27,16 @@ async function requestJson<T extends { error?: string }>(
     res = await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Koneksi ke server Neon melebihi batas waktu. Periksa jaringan lalu coba lagi.');
+      throw new Error('Koneksi ke server Neon melebihi batas waktu. Periksa jaringan lalu coba lagi.', {
+        cause: err,
+      });
     }
-    throw new Error('Gagal terhubung ke server Neon PostgreSQL.');
+    throw new Error('Gagal terhubung ke server Neon PostgreSQL.', { cause: err });
   } finally {
     globalThis.clearTimeout(timer);
   }
 
-  let data: T | null = null;
+  let data: T | null;
   try {
     data = (await res.json()) as T;
   } catch {

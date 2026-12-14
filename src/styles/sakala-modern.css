@@ -81,6 +81,7 @@ html, body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 body {
@@ -124,6 +125,7 @@ body {
 /* ========================================================================= */
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   background: var(--cp-ambient-bg);
   position: relative;
@@ -342,6 +344,7 @@ body {
   flex: 1;
   min-width: 0;
   min-height: calc(100vh - 32px);
+  min-height: calc(100dvh - 32px);
   background: #ffffff;
   border: 1px solid var(--cp-border);
   border-radius: var(--r-xl);
@@ -2826,6 +2829,7 @@ table.data-table tbody tr:hover td {
     border-radius: 0;
     border: none;
     min-height: 100vh;
+    min-height: 100dvh;
   }
   .sakala-topbar {
     padding: 16px;

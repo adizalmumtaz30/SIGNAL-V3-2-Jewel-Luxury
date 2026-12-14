@@ -735,12 +735,11 @@ export async function renderOfficialDocumentPdf(params: {
     for (const row of allRows) {
       const cells = row.content ?? [];
       const labelTxt = cells[0] ? collectPlainTextWithStyle(cells[0]).text.trim() : '';
-      let valueTxt = '';
-      if (isThreeCol) {
-        valueTxt = cells[2] ? collectPlainTextWithStyle(cells[2]).text.trim() : '';
-      } else {
-        valueTxt = (cells[1] ? collectPlainTextWithStyle(cells[1]).text.trim() : '').replace(/^:\s*/, '');
-      }
+      const valueTxt = isThreeCol
+        ? cells[2]
+          ? collectPlainTextWithStyle(cells[2]).text.trim()
+          : ''
+        : (cells[1] ? collectPlainTextWithStyle(cells[1]).text.trim() : '').replace(/^:\s*/, '');
 
       const subLines = valueTxt.split('\n');
       const wrappedAll: string[] = [];

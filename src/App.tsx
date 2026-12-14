@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -11,7 +11,6 @@ import {
   History,
   Home,
   Info,
-  Save,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -56,32 +55,65 @@ import {
   type BackupParseResult,
 } from './storage/db';
 import {
+  diffWorkspaceDomains,
+  extractWorkspaceSlice,
   fetchWorkspaceFromNeon,
   isTestRuntime,
+  pushWorkspaceSliceToNeon,
   pushWorkspaceToNeon,
+  type WorkspaceSliceName,
 } from './storage/neonSync';
-import { WorkloadDashboard } from './components/WorkloadDashboard';
-import { AttendanceScreen } from './components/AttendanceScreen';
-import { PersuratanWorkspace } from './components/persuratan/PersuratanWorkspace';
-import { SchoolCardsScreen } from './components/cards/SchoolCardsScreen';
-import { SettingsScreen } from './components/SettingsScreen';
-import { QuickValidationModal } from './components/QuickValidationModal';
-import { SchedulePdfExportModal } from './components/SchedulePdfExportModal';
-import { EntityEditModal, type EntityEditTarget } from './components/EntityEditModal';
+import type { EntityEditTarget } from './components/EntityEditModal';
+import type { InspectorTarget } from './components/InspectorSlideDrawer';
 import { SlotEditorModal } from './components/SlotEditorModal';
 import { NeonConflictModal } from './components/NeonConflictModal';
 import { detectTeacherGender } from './components/MadrasahTeacherAvatar';
-import { CommandPaletteModal } from './components/CommandPaletteModal';
-import { TimeMachineDrawer } from './components/TimeMachineDrawer';
-import { InspectorSlideDrawer, type InspectorTarget } from './components/InspectorSlideDrawer';
-import { TeacherAssignmentDrawer } from './components/TeacherAssignmentDrawer';
 import { SovereignSidebar, type SovereignSidebarGroup } from './components/SovereignSidebar';
 import { MotionPageTransition } from './components/KpiMotion';
 import { useLenis } from './components/scroll/LenisProvider';
 import { SakalaSplashScreen } from './components/SakalaSplashScreen';
+import { LazyRouteErrorBoundary } from './components/LazyRouteErrorBoundary';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+
+const WorkloadDashboard = lazyWithRetry(() =>
+  import('./components/WorkloadDashboard').then((m) => ({ default: m.WorkloadDashboard })),
+);
+const AttendanceScreen = lazyWithRetry(() =>
+  import('./components/AttendanceScreen').then((m) => ({ default: m.AttendanceScreen })),
+);
+const PersuratanWorkspace = lazyWithRetry(() =>
+  import('./components/persuratan/PersuratanWorkspace').then((m) => ({ default: m.PersuratanWorkspace })),
+);
+const SchoolCardsScreen = lazyWithRetry(() =>
+  import('./components/cards/SchoolCardsScreen').then((m) => ({ default: m.SchoolCardsScreen })),
+);
+const SettingsScreen = lazyWithRetry(() =>
+  import('./components/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
+);
+const QuickValidationModal = lazyWithRetry(() =>
+  import('./components/QuickValidationModal').then((m) => ({ default: m.QuickValidationModal })),
+);
+const SchedulePdfExportModal = lazyWithRetry(() =>
+  import('./components/SchedulePdfExportModal').then((m) => ({ default: m.SchedulePdfExportModal })),
+);
+const EntityEditModal = lazyWithRetry(() =>
+  import('./components/EntityEditModal').then((m) => ({ default: m.EntityEditModal })),
+);
+const CommandPaletteModal = lazyWithRetry(() =>
+  import('./components/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal })),
+);
+const TimeMachineDrawer = lazyWithRetry(() =>
+  import('./components/TimeMachineDrawer').then((m) => ({ default: m.TimeMachineDrawer })),
+);
+const InspectorSlideDrawer = lazyWithRetry(() =>
+  import('./components/InspectorSlideDrawer').then((m) => ({ default: m.InspectorSlideDrawer })),
+);
+const TeacherAssignmentDrawer = lazyWithRetry(() =>
+  import('./components/TeacherAssignmentDrawer').then((m) => ({ default: m.TeacherAssignmentDrawer })),
+);
+import { AppConfirmationModals } from './components/AppConfirmationModals';
 import {
   LoadingScreen,
-  Modal,
   emptyMasterForm,
   getClass,
   getEntry,
@@ -251,6 +283,7 @@ export default function App() {
     fileName: string;
     result: BackupParseResult;
   } | null>(null);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const [pendingMasterDelete, setPendingMasterDelete] = useState<{
     kind: MasterTab;
     id: string;
@@ -258,6 +291,7 @@ export default function App() {
   } | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [neonConflict, setNeonConflict] = useState<{
+    slice?: WorkspaceSliceName;
     serverUpdatedAt: string | null;
     expectedUpdatedAt: string | null;
   } | null>(null);
@@ -321,6 +355,9 @@ export default function App() {
   const skipNextNeonPushRef = useRef(false);
   const neonSyncTimerRef = useRef<number | null>(null);
   const lastKnownNeonUpdatedAtRef = useRef<string | null>(null);
+  const lastKnownSliceUpdatedAtRef = useRef<Partial<Record<WorkspaceSliceName, string | null>>>({});
+  const lastSyncedWorkspaceRef = useRef<AppState | null>(null);
+  const neonWriteQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const neonConflictRef = useRef(false);
   neonConflictRef.current = Boolean(neonConflict);
 
@@ -356,6 +393,7 @@ export default function App() {
           ? 'active'
           : 'inactive';
       }
+      lastSyncedWorkspaceRef.current = normalized;
       setWorkspace(normalized);
       setSelectedClass(normalized.classes.find((item) => item.isActive)?.id ?? '');
       setReady(true);
@@ -389,6 +427,7 @@ export default function App() {
           const { state: migratedRemote } = migrateAppStateSchema(remote.state);
           skipNextNeonPushRef.current = true;
           lastKnownNeonUpdatedAtRef.current = remote.updatedAt ?? null;
+          lastKnownSliceUpdatedAtRef.current = remote.sliceUpdatedAt ?? {};
           setNeonConflict(null);
           setStorageError(null);
           applyHydratedState(migratedRemote);
@@ -406,7 +445,7 @@ export default function App() {
       const initial = createDemoState();
       skipNextNeonPushRef.current = true;
       applyHydratedState(initial);
-      const seedSave = await pushWorkspaceToNeon(initial);
+      const seedSave = await pushWorkspaceToNeon(initial, { syncSlices: true });
       if (!mounted) return;
       if (!seedSave || !seedSave.ok) {
         setStorageError(
@@ -414,6 +453,7 @@ export default function App() {
         );
       } else {
         lastKnownNeonUpdatedAtRef.current = seedSave.updatedAt ?? null;
+        lastKnownSliceUpdatedAtRef.current = seedSave.sliceUpdatedAt ?? {};
         setNeonConflict(null);
         setStorageError(null);
       }
@@ -426,6 +466,76 @@ export default function App() {
       }
     };
   }, []);
+
+  const syncStateToNeon = useCallback(
+    (nextState: AppState, forceFull = false) => {
+      const runSync = async () => {
+        const diff = diffWorkspaceDomains(lastSyncedWorkspaceRef.current, nextState);
+        if (!forceFull && !diff.coreChanged && !diff.attendanceChanged && !diff.persuratanChanged) {
+          lastSyncedWorkspaceRef.current = nextState;
+          return { ok: true, configured: true } as const;
+        }
+
+        if (!forceFull && !diff.coreChanged && diff.attendanceChanged && !diff.persuratanChanged) {
+          const expectedAt = lastKnownSliceUpdatedAtRef.current.attendance ?? null;
+          const res = await pushWorkspaceSliceToNeon(
+            'attendance',
+            extractWorkspaceSlice(nextState, 'attendance'),
+            { expectedUpdatedAt: expectedAt },
+          );
+          if (res?.ok && res.updatedAt) {
+            lastKnownSliceUpdatedAtRef.current = {
+              ...lastKnownSliceUpdatedAtRef.current,
+              attendance: res.updatedAt,
+            };
+            lastSyncedWorkspaceRef.current = nextState;
+          }
+          return { ...res, slice: 'attendance' as WorkspaceSliceName, expectedAt };
+        }
+
+        if (!forceFull && !diff.coreChanged && diff.persuratanChanged && !diff.attendanceChanged) {
+          const expectedAt = lastKnownSliceUpdatedAtRef.current.persuratan ?? null;
+          const res = await pushWorkspaceSliceToNeon(
+            'persuratan',
+            extractWorkspaceSlice(nextState, 'persuratan'),
+            { expectedUpdatedAt: expectedAt },
+          );
+          if (res?.ok && res.updatedAt) {
+            lastKnownSliceUpdatedAtRef.current = {
+              ...lastKnownSliceUpdatedAtRef.current,
+              persuratan: res.updatedAt,
+            };
+            lastSyncedWorkspaceRef.current = nextState;
+          }
+          return { ...res, slice: 'persuratan' as WorkspaceSliceName, expectedAt };
+        }
+
+        const expectedAt = lastKnownNeonUpdatedAtRef.current;
+        const syncSlices = forceFull || diff.attendanceChanged || diff.persuratanChanged;
+        const res = await pushWorkspaceToNeon(nextState, {
+          expectedUpdatedAt: expectedAt,
+          syncSlices,
+        });
+        if (res?.ok) {
+          if (res.updatedAt) {
+            lastKnownNeonUpdatedAtRef.current = res.updatedAt;
+          }
+          if (res.sliceUpdatedAt) {
+            lastKnownSliceUpdatedAtRef.current = {
+              ...lastKnownSliceUpdatedAtRef.current,
+              ...res.sliceUpdatedAt,
+            };
+          }
+          lastSyncedWorkspaceRef.current = nextState;
+        }
+        return { ...res, expectedAt };
+      };
+      const queued = neonWriteQueueRef.current.then(runSync, runSync);
+      neonWriteQueueRef.current = queued.catch(() => undefined);
+      return queued;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!ready || !workspace) return;
@@ -451,17 +561,15 @@ export default function App() {
     neonSyncTimerRef.current = window.setTimeout(async () => {
       neonSyncTimerRef.current = null;
       if (neonConflictRef.current) return;
-      const expectedAt = lastKnownNeonUpdatedAtRef.current;
-      const res = await pushWorkspaceToNeon(workspace, {
-        expectedUpdatedAt: expectedAt,
-      });
-      if (res?.conflict) {
+      const res = await syncStateToNeon(workspace);
+      if ('conflict' in res && res.conflict) {
         const msg =
           res.error ??
           'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
         setNeonConflict({
+          slice: 'slice' in res ? res.slice : undefined,
           serverUpdatedAt: res.serverUpdatedAt ?? null,
-          expectedUpdatedAt: expectedAt,
+          expectedUpdatedAt: res.expectedAt ?? null,
         });
         setStorageError(msg);
         sonnerToast.warning('Konflik revisi database Neon terdeteksi. Pilih tindakan sinkronisasi.');
@@ -469,19 +577,16 @@ export default function App() {
       }
       if (!res || !res.ok) {
         const msg =
-          res?.error ??
+          ('error' in res ? res.error : undefined) ??
           'Gagal menyimpan perubahan ke database Neon PostgreSQL. Segera ekspor backup sebelum menutup.';
         setStorageError(msg);
         sonnerToast.warning('Koneksi database Neon PostgreSQL bermasalah. Segera ekspor backup JSON.');
       } else {
-        if (res.updatedAt) {
-          lastKnownNeonUpdatedAtRef.current = res.updatedAt;
-        }
         setNeonConflict(null);
         setStorageError(null);
       }
     }, 650);
-  }, [workspace, ready]);
+  }, [workspace, ready, syncStateToNeon]);
 
   const notify = useCallback((message: string, kind: ToastData['kind'] = 'success') => {
     if (kind === 'error') {
@@ -502,36 +607,33 @@ export default function App() {
       notify('Koneksi database Neon PostgreSQL berhasil dipulihkan.', 'success');
       return;
     }
-    const expectedAt = lastKnownNeonUpdatedAtRef.current;
-    void pushWorkspaceToNeon(workspace, { expectedUpdatedAt: expectedAt }).then((res) => {
-      if (res?.conflict) {
+    void syncStateToNeon(workspace, true).then((res) => {
+      if ('conflict' in res && res.conflict) {
         const msg =
           res.error ??
           'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
         setNeonConflict({
+          slice: 'slice' in res ? res.slice : undefined,
           serverUpdatedAt: res.serverUpdatedAt ?? null,
-          expectedUpdatedAt: expectedAt,
+          expectedUpdatedAt: res.expectedAt ?? null,
         });
         setStorageError(msg);
         notify('Konflik revisi Neon terdeteksi. Pilih resolusi pada dialog yang muncul.', 'warning');
         return;
       }
       if (res && res.ok) {
-        if (res.updatedAt) {
-          lastKnownNeonUpdatedAtRef.current = res.updatedAt;
-        }
         setNeonConflict(null);
         setStorageError(null);
         notify('Data berhasil disinkronkan ke database Neon PostgreSQL.', 'success');
       } else {
         const msg =
-          res?.error ??
+          ('error' in res ? res.error : undefined) ??
           'Database Neon PostgreSQL masih gagal diakses. Segera ekspor backup sebelum menutup.';
         setStorageError(msg);
         notify('Database Neon PostgreSQL masih gagal diakses. Segera ekspor backup.', 'warning');
       }
     });
-  }, [workspace, notify]);
+  }, [workspace, notify, syncStateToNeon]);
 
   const updateWorkspace = useCallback((updater: (current: AppState) => AppState, markCustom = false) => {
     setWorkspace((current) => {
@@ -541,50 +643,54 @@ export default function App() {
     });
   }, []);
 
-  const persistWorkspaceNow = useCallback(async (nextState: AppState) => {
-    const normalized: AppState = {
-      ...nextState,
-      settings: {
-        ...nextState.settings,
-        databaseMode: 'neon',
-        cloudSyncEnabled: true,
-      },
-    };
-    if (isTestRuntime()) {
+  const persistWorkspaceNow = useCallback(
+    async (nextState: AppState) => {
+      const normalized: AppState = {
+        ...nextState,
+        settings: {
+          ...nextState.settings,
+          databaseMode: 'neon',
+          cloudSyncEnabled: true,
+        },
+      };
+      if (isTestRuntime()) {
+        setStorageError(null);
+        setWorkspace(normalized);
+        return;
+      }
+      if (neonSyncTimerRef.current !== null) {
+        window.clearTimeout(neonSyncTimerRef.current);
+        neonSyncTimerRef.current = null;
+      }
+      skipNextNeonPushRef.current = true;
+      const res = await syncStateToNeon(normalized);
+      if ('conflict' in res && res.conflict) {
+        skipNextNeonPushRef.current = false;
+        const msg =
+          res.error ??
+          'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
+        setNeonConflict({
+          slice: 'slice' in res ? res.slice : undefined,
+          serverUpdatedAt: res.serverUpdatedAt ?? null,
+          expectedUpdatedAt: res.expectedAt ?? null,
+        });
+        setStorageError(msg);
+        throw new Error(msg);
+      }
+      if (!res || !res.ok) {
+        skipNextNeonPushRef.current = false;
+        const msg =
+          ('error' in res ? res.error : undefined) ??
+          'Database Neon PostgreSQL gagal diakses. Segera ekspor backup sebelum menutup.';
+        setStorageError(msg);
+        throw new Error(msg);
+      }
+      setNeonConflict(null);
       setStorageError(null);
       setWorkspace(normalized);
-      return;
-    }
-    skipNextNeonPushRef.current = true;
-    const expectedAt = lastKnownNeonUpdatedAtRef.current;
-    const res = await pushWorkspaceToNeon(normalized, { expectedUpdatedAt: expectedAt });
-    if (res?.conflict) {
-      skipNextNeonPushRef.current = false;
-      const msg =
-        res.error ??
-        'Konflik revisi database Neon terdeteksi. Muat data terbaru atau timpa secara eksplisit.';
-      setNeonConflict({
-        serverUpdatedAt: res.serverUpdatedAt ?? null,
-        expectedUpdatedAt: expectedAt,
-      });
-      setStorageError(msg);
-      throw new Error(msg);
-    }
-    if (!res || !res.ok) {
-      skipNextNeonPushRef.current = false;
-      const msg =
-        res?.error ??
-        'Database Neon PostgreSQL gagal diakses. Segera ekspor backup sebelum menutup.';
-      setStorageError(msg);
-      throw new Error(msg);
-    }
-    if (res.updatedAt) {
-      lastKnownNeonUpdatedAtRef.current = res.updatedAt;
-    }
-    setNeonConflict(null);
-    setStorageError(null);
-    setWorkspace(normalized);
-  }, []);
+    },
+    [syncStateToNeon],
+  );
 
   const handleResolveNeonConflictReload = useCallback(async () => {
     if (isTestRuntime()) return;
@@ -610,6 +716,8 @@ export default function App() {
       };
       skipNextNeonPushRef.current = true;
       lastKnownNeonUpdatedAtRef.current = remote.updatedAt ?? null;
+      lastKnownSliceUpdatedAtRef.current = remote.sliceUpdatedAt ?? {};
+      lastSyncedWorkspaceRef.current = normalized;
       setNeonConflict(null);
       setStorageError(null);
       setWorkspace(normalized);
@@ -632,7 +740,31 @@ export default function App() {
     if (!workspace || isTestRuntime()) return;
     setNeonConflictBusy(true);
     try {
-      const res = await pushWorkspaceToNeon(workspace, { forceOverwrite: true });
+      const conflictSlice = neonConflict?.slice;
+      if (conflictSlice) {
+        const res = await pushWorkspaceSliceToNeon(
+          conflictSlice,
+          extractWorkspaceSlice(workspace, conflictSlice),
+          { forceOverwrite: true },
+        );
+        if (!res || !res.ok) {
+          notify(res?.error ?? 'Gagal menimpa data domain di database Neon PostgreSQL.', 'error');
+          return;
+        }
+        if (res.updatedAt) {
+          lastKnownSliceUpdatedAtRef.current = {
+            ...lastKnownSliceUpdatedAtRef.current,
+            [conflictSlice]: res.updatedAt,
+          };
+        }
+        lastSyncedWorkspaceRef.current = workspace;
+        setNeonConflict(null);
+        setStorageError(null);
+        notify('Data tab ini berhasil disimpan dan menjadi revisi terbaru di Neon.', 'success');
+        return;
+      }
+
+      const res = await pushWorkspaceToNeon(workspace, { forceOverwrite: true, syncSlices: true });
       if (!res || !res.ok) {
         notify(res?.error ?? 'Gagal menimpa data di database Neon PostgreSQL.', 'error');
         return;
@@ -640,15 +772,25 @@ export default function App() {
       if (res.updatedAt) {
         lastKnownNeonUpdatedAtRef.current = res.updatedAt;
       }
+      if (res.sliceUpdatedAt) {
+        lastKnownSliceUpdatedAtRef.current = {
+          ...lastKnownSliceUpdatedAtRef.current,
+          ...res.sliceUpdatedAt,
+        };
+      }
+      lastSyncedWorkspaceRef.current = workspace;
       setNeonConflict(null);
       setStorageError(null);
       notify('Data tab ini berhasil disimpan dan menjadi revisi terbaru di Neon.', 'success');
     } finally {
       setNeonConflictBusy(false);
     }
-  }, [workspace, notify]);
+  }, [workspace, neonConflict, notify]);
 
-  const currentEntries = workspace?.draft ?? workspace?.activeSchedule ?? [];
+  const currentEntries = useMemo(
+    () => workspace?.draft ?? workspace?.activeSchedule ?? [],
+    [workspace],
+  );
   const report = useMemo(() => (workspace ? validateSchedule(workspace, currentEntries, { strictCoverage: true, includeSoftWarnings: true }) : null), [workspace, currentEntries]);
   const masterIssues = useMemo(() => (workspace ? validateMasterData(workspace) : []), [workspace]);
   const activeClassCount = workspace?.classes.filter((item) => item.isActive).length ?? 0;
@@ -1528,7 +1670,8 @@ export default function App() {
   };
 
   const confirmApplyBackupRestore = async () => {
-    if (!pendingBackupRestore) return;
+    if (!pendingBackupRestore || isRestoringBackup) return;
+    setIsRestoringBackup(true);
     const { fileName, result } = pendingBackupRestore;
     try {
       validateAppStateStructure(result.state);
@@ -1551,6 +1694,8 @@ export default function App() {
       );
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Gagal menyimpan pemulihan backup ke Neon PostgreSQL.', 'error');
+    } finally {
+      setIsRestoringBackup(false);
     }
   };
 
@@ -1787,6 +1932,7 @@ export default function App() {
               </div>
             )}
 
+            <LazyRouteErrorBoundary routeKey={screen} onNavigateHome={() => applyNavigation('overview')}>
             <MotionPageTransition screenKey={screen}>
             {/* SCREEN 1: BERANDA RINGKAS (OPERATOR WORKSPACE) */}
             {screen === 'overview' && (
@@ -1844,54 +1990,62 @@ export default function App() {
 
             {/* SCREEN 3: STATISTIK BEBAN GURU (NEW) */}
             {screen === 'workload' && (
-              <WorkloadDashboard
-                state={workspace}
-                onNavigateToSchedule={() => navigate('schedule')}
-                onNavigateToMaster={() => navigate('master')}
-                onNavigateToRequirements={() => navigate('requirements')}
-                onLaunchTeachingSk={(verId) => handleLaunchTeachingSk(verId)}
-              />
+              <Suspense fallback={<LoadingScreen />}>
+                <WorkloadDashboard
+                  state={workspace}
+                  onNavigateToSchedule={() => navigate('schedule')}
+                  onNavigateToMaster={() => navigate('master')}
+                  onNavigateToRequirements={() => navigate('requirements')}
+                  onLaunchTeachingSk={(verId) => handleLaunchTeachingSk(verId)}
+                />
+              </Suspense>
             )}
 
             {/* SCREEN 4: PRESENSI & ABSENSI GURU (NEW) */}
             {screen === 'attendance' && (
-              <AttendanceScreen
-                state={workspace}
-                onUpdateState={updateWorkspace}
-                onNotify={notify}
-                onDirtyChange={setAttendanceDirty}
-              />
+              <Suspense fallback={<LoadingScreen />}>
+                <AttendanceScreen
+                  state={workspace}
+                  onUpdateState={updateWorkspace}
+                  onNotify={notify}
+                  onDirtyChange={setAttendanceDirty}
+                />
+              </Suspense>
             )}
 
             {/* SCREEN S01–S05: PUSAT PERSURATAN & ARSIP + GALERI TEMPLATE + FORM DATA AWAL + DOCUMENT STUDIO + FINALISASI */}
             {screen === 'persuratan' && (
-              <PersuratanWorkspace
-                state={workspace}
-                launchRequest={persuratanLaunch}
-                storageError={storageError}
-                onRetryStorage={retrySaveWorkspace}
-                onUpdateState={updateWorkspace}
-                onPersistState={persistWorkspaceNow}
-                onDirtyChange={(dirty, source) => {
-                  setPersuratanDirty(dirty);
-                  setPersuratanDirtySource(dirty ? source ?? 'intake' : null);
-                }}
-                onNavigateToSettings={() => navigate('settings')}
-                onNotify={notify}
-              />
+              <Suspense fallback={<LoadingScreen />}>
+                <PersuratanWorkspace
+                  state={workspace}
+                  launchRequest={persuratanLaunch}
+                  storageError={storageError}
+                  onRetryStorage={retrySaveWorkspace}
+                  onUpdateState={updateWorkspace}
+                  onPersistState={persistWorkspaceNow}
+                  onDirtyChange={(dirty, source) => {
+                    setPersuratanDirty(dirty);
+                    setPersuratanDirtySource(dirty ? source ?? 'intake' : null);
+                  }}
+                  onNavigateToSettings={() => navigate('settings')}
+                  onNotify={notify}
+                />
+              </Suspense>
             )}
 
             {/* STUDIO KARTU SEKOLAH */}
             {screen === 'cards' && (
-              <SchoolCardsScreen
-                state={workspace}
-                preselectedStudentIds={cardPreselectedStudentIds}
-                onClearPreselectedStudents={() => setCardPreselectedStudentIds([])}
-                onOpenStudentDatabase={() => {
-                  setMasterTab('students');
-                  navigate('master');
-                }}
-              />
+              <Suspense fallback={<LoadingScreen />}>
+                <SchoolCardsScreen
+                  state={workspace}
+                  preselectedStudentIds={cardPreselectedStudentIds}
+                  onClearPreselectedStudents={() => setCardPreselectedStudentIds([])}
+                  onOpenStudentDatabase={() => {
+                    setMasterTab('students');
+                    navigate('master');
+                  }}
+                />
+              </Suspense>
             )}
 
             {/* SCREEN 5: GENERATOR SCREEN */}
@@ -2002,20 +2156,23 @@ export default function App() {
 
             {/* SCREEN 11: PENGATURAN HARI AKTIF & JAM KEGIATAN */}
             {screen === 'settings' && (
-              <SettingsScreen
-                state={workspace}
-                onSettingsChange={handlePeriodConfig}
-                onApplyWeeklyLimitToAllTeachers={handleApplyWeeklyLimitToAllTeachers}
-                onReset={resetWorkspace}
-                onNotify={notify}
-                saved={settingsSaved}
-                onDirtyChange={setSettingsDirty}
-                onRegisterSave={(fn) => {
-                  settingsSaveRef.current = fn;
-                }}
-              />
+              <Suspense fallback={<LoadingScreen />}>
+                <SettingsScreen
+                  state={workspace}
+                  onSettingsChange={handlePeriodConfig}
+                  onApplyWeeklyLimitToAllTeachers={handleApplyWeeklyLimitToAllTeachers}
+                  onReset={resetWorkspace}
+                  onNotify={notify}
+                  saved={settingsSaved}
+                  onDirtyChange={setSettingsDirty}
+                  onRegisterSave={(fn) => {
+                    settingsSaveRef.current = fn;
+                  }}
+                />
+              </Suspense>
             )}
             </MotionPageTransition>
+            </LazyRouteErrorBoundary>
           </div>
 
           <footer className="app-footer" aria-label="Kolofon Sistem SAKALA">
@@ -2083,296 +2240,185 @@ export default function App() {
         onClose={() => setNeonConflict(null)}
       />
 
+      <LazyRouteErrorBoundary routeKey={`${screen}-overlays`} compact>
       {/* Quick Validation Report Modal */}
-      <QuickValidationModal
-        state={workspace}
-        report={report!}
-        masterIssues={masterIssues}
-        isOpen={quickValidationOpen}
-        onClose={() => setQuickValidationOpen(false)}
-        onNavigateToSlot={(classId, day, jpNo) => {
-          setSelectedClass(classId);
-          setHighlightedSlot({ classId, day, jpNo });
-          navigate('schedule');
-        }}
-        onNavigateToScreen={(s) => navigate(s as ScreenId)}
-        onRevalidate={() => {
-          notify('Validasi jadwal selesai diperiksa.', 'info');
-        }}
-        onOpenPdfModal={() => {
-          setQuickValidationOpen(false);
-          setPdfExportOpen(true);
-        }}
-      />
+      {quickValidationOpen && (
+        <Suspense fallback={null}>
+          <QuickValidationModal
+            state={workspace}
+            report={report!}
+            masterIssues={masterIssues}
+            isOpen={quickValidationOpen}
+            onClose={() => setQuickValidationOpen(false)}
+            onNavigateToSlot={(classId, day, jpNo) => {
+              setSelectedClass(classId);
+              setHighlightedSlot({ classId, day, jpNo });
+              navigate('schedule');
+            }}
+            onNavigateToScreen={(s) => navigate(s as ScreenId)}
+            onRevalidate={() => {
+              notify('Validasi jadwal selesai diperiksa.', 'info');
+            }}
+            onOpenPdfModal={() => {
+              setQuickValidationOpen(false);
+              setPdfExportOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* PDF Export Modal */}
-      <SchedulePdfExportModal
-        state={workspace}
-        selectedClassId={selectedClass}
-        isOpen={pdfExportOpen}
-        onClose={() => setPdfExportOpen(false)}
-        onNotify={notify}
-        hardErrorCount={report?.hardErrorCount ?? 0}
-        warningCount={report?.warningCount ?? 0}
-      />
+      {pdfExportOpen && (
+        <Suspense fallback={null}>
+          <SchedulePdfExportModal
+            state={workspace}
+            selectedClassId={selectedClass}
+            isOpen={pdfExportOpen}
+            onClose={() => setPdfExportOpen(false)}
+            onNotify={notify}
+            hardErrorCount={report?.hardErrorCount ?? 0}
+            warningCount={report?.warningCount ?? 0}
+          />
+        </Suspense>
+      )}
 
       {/* Consolidated Entity Edit Modal (Every deletable entity is editable) */}
-      <EntityEditModal
-        isOpen={Boolean(entityModalTarget)}
-        target={entityModalTarget}
-        state={workspace}
-        onClose={() => setEntityModalTarget(null)}
-        onSaveClass={handleSaveClass}
-        onSaveTeacher={handleSaveTeacher}
-        onSaveSubject={handleSaveSubject}
-        onSaveRequirement={handleSaveRequirementFromModal}
-      />
+      {entityModalTarget && (
+        <Suspense fallback={null}>
+          <EntityEditModal
+            isOpen={Boolean(entityModalTarget)}
+            target={entityModalTarget}
+            state={workspace}
+            onClose={() => setEntityModalTarget(null)}
+            onSaveClass={handleSaveClass}
+            onSaveTeacher={handleSaveTeacher}
+            onSaveSubject={handleSaveSubject}
+            onSaveRequirement={handleSaveRequirementFromModal}
+          />
+        </Suspense>
+      )}
 
       {/* V5 Command Palette (Ctrl + K) */}
-      <CommandPaletteModal
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        state={workspace}
-        onNavigate={(targetScreen) => {
-          navigate(targetScreen);
-        }}
-        onOpenStudentsMaster={() => {
-          setMasterTab('students');
-          navigate('master');
-        }}
-        onOpenSubjectsMaster={() => {
-          setMasterTab('subjects');
-          navigate('master');
-        }}
-        onLaunchPersuratan={launchPersuratan}
-        onLaunchTeachingSk={() => handleLaunchTeachingSk(null)}
-        onSelectTeacher={(tch) => {
-          setInspectorTarget({ type: 'teacher', data: tch });
-        }}
-        onSelectClass={(clsId) => {
-          setSelectedClass(clsId);
-          navigate('schedule');
-        }}
-        onOpenValidation={() => setQuickValidationOpen(true)}
-        onOpenTimeMachine={() => setIsTimeMachineOpen(true)}
-        onOpenExportPdf={() => setPdfExportOpen(true)}
-      />
+      {isCommandPaletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPaletteModal
+            isOpen={isCommandPaletteOpen}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            state={workspace}
+            onNavigate={(targetScreen) => {
+              navigate(targetScreen);
+            }}
+            onOpenStudentsMaster={() => {
+              setMasterTab('students');
+              navigate('master');
+            }}
+            onOpenSubjectsMaster={() => {
+              setMasterTab('subjects');
+              navigate('master');
+            }}
+            onLaunchPersuratan={launchPersuratan}
+            onLaunchTeachingSk={() => handleLaunchTeachingSk(null)}
+            onSelectTeacher={(tch) => {
+              setInspectorTarget({ type: 'teacher', data: tch });
+            }}
+            onSelectClass={(clsId) => {
+              setSelectedClass(clsId);
+              navigate('schedule');
+            }}
+            onOpenValidation={() => setQuickValidationOpen(true)}
+            onOpenTimeMachine={() => setIsTimeMachineOpen(true)}
+            onOpenExportPdf={() => setPdfExportOpen(true)}
+          />
+        </Suspense>
+      )}
 
       {/* V5 Time Machine Vault Drawer */}
-      <TimeMachineDrawer
-        isOpen={isTimeMachineOpen}
-        onClose={() => setIsTimeMachineOpen(false)}
-        currentState={workspace}
-        onStateRestored={(newState) => {
-          setWorkspace({ ...newState, dataMode: 'custom' });
-        }}
-        onNotify={notify}
-      />
+      {isTimeMachineOpen && (
+        <Suspense fallback={null}>
+          <TimeMachineDrawer
+            isOpen={isTimeMachineOpen}
+            onClose={() => setIsTimeMachineOpen(false)}
+            currentState={workspace}
+            onStateRestored={(newState) => {
+              setWorkspace({ ...newState, dataMode: 'custom' });
+            }}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
       {/* V5 Slide-Over Inspector Drawer */}
-      <InspectorSlideDrawer
-        isOpen={Boolean(inspectorTarget)}
-        onClose={() => setInspectorTarget(null)}
-        target={inspectorTarget}
-        state={workspace}
-        onSaveTeacher={(updatedTeacher) => {
-          handleSaveTeacher(updatedTeacher, false);
-          setInspectorTarget(null);
-        }}
-        onSaveClass={(updatedClass) => {
-          handleSaveClass(updatedClass, false);
-          setInspectorTarget(null);
-        }}
-        onSaveSubject={(updatedSubject) => {
-          handleSaveSubject(updatedSubject, false);
-          setInspectorTarget(null);
-        }}
-        onNotify={notify}
-      />
+      {inspectorTarget && (
+        <Suspense fallback={null}>
+          <InspectorSlideDrawer
+            isOpen={Boolean(inspectorTarget)}
+            onClose={() => setInspectorTarget(null)}
+            target={inspectorTarget}
+            state={workspace}
+            onSaveTeacher={(updatedTeacher) => {
+              handleSaveTeacher(updatedTeacher, false);
+              setInspectorTarget(null);
+            }}
+            onSaveClass={(updatedClass) => {
+              handleSaveClass(updatedClass, false);
+              setInspectorTarget(null);
+            }}
+            onSaveSubject={(updatedSubject) => {
+              handleSaveSubject(updatedSubject, false);
+              setInspectorTarget(null);
+            }}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
       {/* Tahap 9: Teacher Assignments & Linked Correspondence Drawer */}
-      <TeacherAssignmentDrawer
-        isOpen={Boolean(teacherAssignmentTargetId)}
-        teacher={
-          teacherAssignmentTargetId
-            ? workspace.teachers.find((t) => t.id === teacherAssignmentTargetId) ?? null
-            : null
-        }
-        state={workspace}
-        onClose={() => setTeacherAssignmentTargetId(null)}
-        onUpdateState={(updater) => updateWorkspace(updater, true)}
-        onLaunchPersuratan={launchPersuratan}
-        onNotify={notify}
+      {teacherAssignmentTargetId && (
+        <Suspense fallback={null}>
+          <TeacherAssignmentDrawer
+            isOpen={Boolean(teacherAssignmentTargetId)}
+            teacher={
+              teacherAssignmentTargetId
+                ? workspace.teachers.find((t) => t.id === teacherAssignmentTargetId) ?? null
+                : null
+            }
+            state={workspace}
+            onClose={() => setTeacherAssignmentTargetId(null)}
+            onUpdateState={(updater) => updateWorkspace(updater, true)}
+            onLaunchPersuratan={launchPersuratan}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
+      </LazyRouteErrorBoundary>
+
+      <AppConfirmationModals
+        screen={screen}
+        pendingNavScreen={pendingNavScreen}
+        persuratanDirtySource={persuratanDirtySource}
+        onCancelPendingNav={() => setPendingNavScreen(null)}
+        onDiscardAndNavigate={(target) => {
+          setSettingsDirty(false);
+          setPersuratanDirty(false);
+          setAttendanceDirty(false);
+          setPersuratanDirtySource(null);
+          setPendingNavScreen(null);
+          applyNavigation(target);
+        }}
+        onSaveSettingsAndNavigate={(target) => {
+          settingsSaveRef.current?.();
+          setSettingsDirty(false);
+          setPendingNavScreen(null);
+          applyNavigation(target);
+        }}
+        pendingBackupRestore={pendingBackupRestore}
+        isRestoringBackup={isRestoringBackup}
+        onCancelBackupRestore={() => setPendingBackupRestore(null)}
+        onConfirmBackupRestore={confirmApplyBackupRestore}
+        pendingMasterDelete={pendingMasterDelete}
+        onCancelMasterDelete={() => setPendingMasterDelete(null)}
+        onConfirmMasterDelete={confirmExecuteMasterDelete}
       />
-
-      {/* Unsaved Changes Guard Modal */}
-      {pendingNavScreen && (
-        <Modal
-          title="Perubahan Belum Disimpan"
-          subtitle={
-            screen === 'persuratan'
-              ? persuratanDirtySource === 'studio'
-                ? 'Editor Naskah memiliki suntingan surat yang belum disimpan sebagai draf.'
-                : 'Formulir Data Awal memiliki isian yang belum disimpan sebagai draf.'
-              : screen === 'attendance'
-              ? 'Daftar presensi harian memiliki perubahan yang belum disimpan.'
-              : 'Pengaturan ruang kerja memiliki suntingan yang belum diterapkan.'
-          }
-          icon={AlertTriangle}
-          onClose={() => setPendingNavScreen(null)}
-        >
-          <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: 'var(--s5-ink-secondary)' }}>
-              {screen === 'persuratan'
-                ? persuratanDirtySource === 'studio'
-                  ? `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Kembali ke Editor Naskah untuk menyimpan draf, atau abaikan perubahan tersebut.`
-                  : `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Kembali ke Formulir Data Awal untuk menyimpan draf, atau abaikan isian sementara tersebut.`
-                : screen === 'attendance'
-                ? `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Kembali ke Presensi Guru untuk menyimpan presensi harian, atau abaikan perubahan sementara.`
-                : `Anda hendak berpindah ke menu ${titleForScreen(pendingNavScreen)}. Simpan perubahan pengaturan terlebih dahulu atau abaikan agar perubahan dikembalikan seperti semula.`}
-            </p>
-            <div className="modal-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
-              <button
-                type="button"
-                className="button button-quiet"
-                onClick={() => setPendingNavScreen(null)}
-              >
-                {screen === 'persuratan'
-                  ? persuratanDirtySource === 'studio'
-                    ? 'Kembali ke Editor Naskah'
-                    : 'Lanjutkan Mengisi Form'
-                  : screen === 'attendance'
-                  ? 'Kembali ke Presensi'
-                  : 'Tetap di Pengaturan'}
-              </button>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => {
-                  const target = pendingNavScreen;
-                  setSettingsDirty(false);
-                  setPersuratanDirty(false);
-                  setAttendanceDirty(false);
-                  setPersuratanDirtySource(null);
-                  setPendingNavScreen(null);
-                  applyNavigation(target);
-                }}
-              >
-                Abaikan Perubahan
-              </button>
-              {screen === 'settings' && (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => {
-                    const target = pendingNavScreen;
-                    settingsSaveRef.current?.();
-                    setSettingsDirty(false);
-                    setPendingNavScreen(null);
-                    applyNavigation(target);
-                  }}
-                >
-                  <Save size={14} />
-                  <span>Simpan &amp; Lanjutkan</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Backup Restore Verification & Confirmation Modal */}
-      {pendingBackupRestore && (
-        <Modal
-          title={
-            pendingBackupRestore.result.verification === 'legacy_unverified'
-              ? 'Peringatan: Backup Lama Tanpa Checksum SHA-256'
-              : 'Konfirmasi Pemulihan Backup Terverifikasi SHA-256'
-          }
-          subtitle={`Berkas: ${pendingBackupRestore.fileName}`}
-          icon={AlertTriangle}
-          onClose={() => setPendingBackupRestore(null)}
-        >
-          <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                background:
-                  pendingBackupRestore.result.verification === 'legacy_unverified' ? '#FEF3C7' : '#ECFDF5',
-                border: `1px solid ${
-                  pendingBackupRestore.result.verification === 'legacy_unverified' ? '#F59E0B' : '#A7F3D0'
-                }`,
-                color:
-                  pendingBackupRestore.result.verification === 'legacy_unverified' ? '#92400E' : '#065F46',
-                fontSize: '12.5px',
-                lineHeight: 1.5,
-              }}
-            >
-              {pendingBackupRestore.result.verification === 'legacy_unverified'
-                ? pendingBackupRestore.result.warnings[0]
-                : 'Checksum SHA-256 cocok. Checksum memverifikasi keutuhan berkas dari kerusakan atau perubahan, bukan enkripsi maupun tanda tangan digital.'}
-            </div>
-            <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: 'var(--s5-ink-secondary)' }}>
-              Data workspace pada database Neon PostgreSQL saat ini akan diganti dengan cadangan berisi{' '}
-              <strong>{pendingBackupRestore.result.state.classes.length} kelas</strong>,{' '}
-              <strong>{pendingBackupRestore.result.state.teachers.length} guru</strong>,{' '}
-              <strong>{pendingBackupRestore.result.state.subjects.length} mapel</strong>, dan{' '}
-              <strong>{pendingBackupRestore.result.state.teacherAssignments?.length ?? 0} penugasan guru</strong>.
-            </p>
-            <div className="modal-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
-              <button
-                type="button"
-                className="button button-quiet"
-                onClick={() => setPendingBackupRestore(null)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={confirmApplyBackupRestore}
-              >
-                {pendingBackupRestore.result.verification === 'legacy_unverified'
-                  ? 'Tetap Pulihkan (Tanpa Verifikasi)'
-                  : 'Pulihkan Sekarang'}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Delete Master Data Confirmation Modal */}
-      {pendingMasterDelete && (
-        <Modal
-          title="Konfirmasi Penghapusan Data Master"
-          subtitle={pendingMasterDelete.label}
-          icon={AlertTriangle}
-          onClose={() => setPendingMasterDelete(null)}
-        >
-          <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: 'var(--s5-ink-secondary)' }}>
-              Hapus <strong>{pendingMasterDelete.label}</strong>? Penempatan jadwal atau alokasi kebutuhan JP yang terkait juga akan ikut dibersihkan secara otomatis.
-            </p>
-            <div className="modal-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
-              <button
-                type="button"
-                className="button button-quiet"
-                onClick={() => setPendingMasterDelete(null)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="button button-danger"
-                onClick={confirmExecuteMasterDelete}
-              >
-                Hapus Permanen
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
 
       {/* Sonner Stacked Notification System (Jewel Luxury Theme) */}
       <Toaster

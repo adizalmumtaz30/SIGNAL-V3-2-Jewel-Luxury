@@ -888,12 +888,14 @@ export function AttendancePdfExportModal({
                     />
 
                     <div
+                      data-lenis-prevent="true"
                       style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
                         gap: '6px',
                         maxHeight: '146px',
                         overflowY: 'auto',
+                        overscrollBehavior: 'contain',
                         padding: '2px',
                       }}
                     >

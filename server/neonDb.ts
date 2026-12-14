@@ -3,10 +3,22 @@ import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 const WORKSPACE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const DEFAULT_WORKSPACE_ID = 'main';
 
+export const WORKSPACE_SLICES = ['attendance', 'persuratan'] as const;
+export type WorkspaceSliceName = (typeof WORKSPACE_SLICES)[number];
+
 export interface NeonWorkspaceRecord {
   configured: boolean;
   exists: boolean;
   state: Record<string, unknown> | null;
+  updatedAt: string | null;
+  sliceUpdatedAt?: Partial<Record<WorkspaceSliceName, string | null>>;
+}
+
+export interface NeonWorkspaceSliceRecord {
+  configured: boolean;
+  exists: boolean;
+  slice: WorkspaceSliceName;
+  payload: Record<string, unknown> | null;
   updatedAt: string | null;
 }
 
@@ -137,6 +149,15 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>, url: string): 
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS sakala_workspace_slices (
+        workspace_id TEXT NOT NULL,
+        slice TEXT NOT NULL,
+        payload JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (workspace_id, slice)
+      )
+    `;
   })().catch((err) => {
     schemaReadyPromise = null;
     schemaReadyForUrl = null;
@@ -225,6 +246,75 @@ export async function checkNeonConnection(): Promise<NeonConnectionStatus> {
   }
 }
 
+export function normalizeWorkspaceSliceName(rawSlice: unknown): WorkspaceSliceName {
+  if (rawSlice === 'attendance' || rawSlice === 'persuratan') {
+    return rawSlice;
+  }
+  throw new Error('Nama slice workspace tidak valid.');
+}
+
+export function extractSlicePayloadFromState(
+  state: Record<string, unknown>,
+  slice: WorkspaceSliceName,
+): Record<string, unknown> {
+  if (slice === 'attendance') {
+    return {
+      attendance: Array.isArray(state.attendance) ? state.attendance : [],
+      holidays: Array.isArray(state.holidays) ? state.holidays : [],
+    };
+  }
+  return {
+    documents: Array.isArray(state.documents) ? state.documents : [],
+    documentVersions: Array.isArray(state.documentVersions) ? state.documentVersions : [],
+    documentAttachments: Array.isArray(state.documentAttachments) ? state.documentAttachments : [],
+    intakeDrafts: Array.isArray(state.intakeDrafts) ? state.intakeDrafts : [],
+    customTemplates: Array.isArray(state.customTemplates) ? state.customTemplates : [],
+    templatePreferences: isPlainObject(state.templatePreferences) ? state.templatePreferences : {},
+  };
+}
+
+export function validateWorkspaceSlicePayload(
+  slice: WorkspaceSliceName,
+  candidate: unknown,
+): Record<string, unknown> {
+  if (!isPlainObject(candidate)) {
+    throw new Error(`Payload slice '${slice}' harus berupa objek JSON yang valid.`);
+  }
+  if (slice === 'attendance') {
+    if (!Array.isArray(candidate.attendance)) {
+      throw new Error("Struktur data 'attendance' harus berupa array.");
+    }
+    if (candidate.holidays !== undefined && !Array.isArray(candidate.holidays)) {
+      throw new Error("Struktur data 'holidays' harus berupa array.");
+    }
+    return extractSlicePayloadFromState(candidate, 'attendance');
+  }
+
+  if (!Array.isArray(candidate.documents)) {
+    throw new Error("Struktur data 'documents' harus berupa array.");
+  }
+  if (candidate.documentVersions !== undefined && !Array.isArray(candidate.documentVersions)) {
+    throw new Error("Struktur data 'documentVersions' harus berupa array.");
+  }
+  if (candidate.documentAttachments !== undefined && !Array.isArray(candidate.documentAttachments)) {
+    throw new Error("Struktur data 'documentAttachments' harus berupa array.");
+  }
+  if (candidate.intakeDrafts !== undefined && !Array.isArray(candidate.intakeDrafts)) {
+    throw new Error("Struktur data 'intakeDrafts' harus berupa array.");
+  }
+  if (candidate.customTemplates !== undefined && !Array.isArray(candidate.customTemplates)) {
+    throw new Error("Struktur data 'customTemplates' harus berupa array.");
+  }
+  if (
+    candidate.templatePreferences !== undefined &&
+    candidate.templatePreferences !== null &&
+    !isPlainObject(candidate.templatePreferences)
+  ) {
+    throw new Error("Struktur data 'templatePreferences' harus berupa objek JSON yang valid.");
+  }
+  return extractSlicePayloadFromState(candidate, 'persuratan');
+}
+
 export async function loadWorkspaceFromNeon(rawWorkspaceId?: unknown): Promise<NeonWorkspaceRecord> {
   const workspaceId = normalizeWorkspaceId(rawWorkspaceId);
   const url = getDatabaseUrl();
@@ -259,11 +349,34 @@ export async function loadWorkspaceFromNeon(rawWorkspaceId?: unknown): Promise<N
   const payload = typeof row?.payload === 'string' ? JSON.parse(row.payload) : row?.payload;
   const validated = validateWorkspacePayload(payload);
 
+  const sliceRows = await sql`
+    SELECT slice, payload, updated_at
+    FROM sakala_workspace_slices
+    WHERE workspace_id = ${workspaceId}
+  `;
+
+  const sliceUpdatedAt: Partial<Record<WorkspaceSliceName, string | null>> = {};
+  for (const sliceRow of sliceRows) {
+    const rawName = sliceRow?.slice;
+    if (rawName !== 'attendance' && rawName !== 'persuratan') continue;
+    const sliceName: WorkspaceSliceName = rawName;
+    const rawSlicePayload =
+      typeof sliceRow.payload === 'string' ? JSON.parse(sliceRow.payload) : sliceRow.payload;
+    try {
+      const normalizedSlice = validateWorkspaceSlicePayload(sliceName, rawSlicePayload);
+      Object.assign(validated, normalizedSlice);
+      sliceUpdatedAt[sliceName] = toIsoStringOrNull(sliceRow.updated_at);
+    } catch {
+      // Ignore malformed slice row and keep base workspace payload
+    }
+  }
+
   return {
     configured: true,
     exists: true,
     state: validated,
     updatedAt: toIsoStringOrNull(row?.updated_at),
+    sliceUpdatedAt,
   };
 }
 
@@ -280,6 +393,7 @@ export class NeonConflictError extends Error {
 export interface SaveWorkspaceOptions {
   expectedUpdatedAt?: string | null;
   forceOverwrite?: boolean;
+  syncSlices?: boolean;
 }
 
 export function isRevisionConflict(
@@ -293,11 +407,193 @@ export function isRevisionConflict(
   return serverMs !== expectedMs;
 }
 
+async function syncAllSlicesForWorkspace(
+  sql: NeonQueryFunction<false, false>,
+  workspaceId: string,
+  state: Record<string, unknown>,
+): Promise<Partial<Record<WorkspaceSliceName, string | null>>> {
+  const sliceUpdatedAt: Partial<Record<WorkspaceSliceName, string | null>> = {};
+  for (const slice of WORKSPACE_SLICES) {
+    const slicePayload = extractSlicePayloadFromState(state, slice);
+    const serialized = JSON.stringify(slicePayload);
+    const rows = await sql`
+      INSERT INTO sakala_workspace_slices (workspace_id, slice, payload, updated_at)
+      VALUES (${workspaceId}, ${slice}, ${serialized}::jsonb, clock_timestamp())
+      ON CONFLICT (workspace_id, slice) DO UPDATE SET
+        payload = EXCLUDED.payload,
+        updated_at = clock_timestamp()
+      RETURNING updated_at
+    `;
+    sliceUpdatedAt[slice] = toIsoStringOrNull(rows[0]?.updated_at);
+  }
+  return sliceUpdatedAt;
+}
+
+export async function loadWorkspaceSliceFromNeon(
+  rawSlice: unknown,
+  rawWorkspaceId?: unknown,
+): Promise<NeonWorkspaceSliceRecord> {
+  const slice = normalizeWorkspaceSliceName(rawSlice);
+  const workspaceId = normalizeWorkspaceId(rawWorkspaceId);
+  const url = getDatabaseUrl();
+  const sql = getSqlClient();
+  if (!sql || !url) {
+    return {
+      configured: false,
+      exists: false,
+      slice,
+      payload: null,
+      updatedAt: null,
+    };
+  }
+
+  await ensureSchema(sql, url);
+  const rows = await sql`
+    SELECT payload, updated_at
+    FROM sakala_workspace_slices
+    WHERE workspace_id = ${workspaceId} AND slice = ${slice}
+    LIMIT 1
+  `;
+
+  if (rows.length > 0) {
+    const rawPayload = typeof rows[0]?.payload === 'string' ? JSON.parse(rows[0].payload) : rows[0]?.payload;
+    return {
+      configured: true,
+      exists: true,
+      slice,
+      payload: validateWorkspaceSlicePayload(slice, rawPayload),
+      updatedAt: toIsoStringOrNull(rows[0]?.updated_at),
+    };
+  }
+
+  const wsRows = await sql`
+    SELECT payload, updated_at
+    FROM sakala_workspaces
+    WHERE id = ${workspaceId}
+    LIMIT 1
+  `;
+  if (wsRows.length === 0) {
+    return {
+      configured: true,
+      exists: false,
+      slice,
+      payload: null,
+      updatedAt: null,
+    };
+  }
+  const wsPayload = typeof wsRows[0]?.payload === 'string' ? JSON.parse(wsRows[0].payload) : wsRows[0]?.payload;
+  const validatedWs = validateWorkspacePayload(wsPayload);
+  return {
+    configured: true,
+    exists: true,
+    slice,
+    payload: extractSlicePayloadFromState(validatedWs, slice),
+    updatedAt: null,
+  };
+}
+
+export async function saveWorkspaceSliceToNeon(
+  rawSlice: unknown,
+  rawPayload: unknown,
+  rawWorkspaceId?: unknown,
+  options?: Omit<SaveWorkspaceOptions, 'syncSlices'>,
+): Promise<{ slice: WorkspaceSliceName; updatedAt: string }> {
+  const slice = normalizeWorkspaceSliceName(rawSlice);
+  const workspaceId = normalizeWorkspaceId(rawWorkspaceId);
+  const validatedSlice = validateWorkspaceSlicePayload(slice, rawPayload);
+  const url = getDatabaseUrl();
+  const sql = getSqlClient();
+  if (!sql || !url) {
+    throw new Error('DATABASE_URL belum dikonfigurasi pada server.');
+  }
+
+  let expectedIso: string | null = null;
+  if (
+    options?.expectedUpdatedAt !== undefined &&
+    options.expectedUpdatedAt !== null &&
+    String(options.expectedUpdatedAt).trim() !== ''
+  ) {
+    const parsedExpected = new Date(String(options.expectedUpdatedAt).trim());
+    if (Number.isNaN(parsedExpected.getTime())) {
+      throw new Error('Format expectedUpdatedAt tidak valid.');
+    }
+    expectedIso = parsedExpected.toISOString();
+  }
+
+  await ensureSchema(sql, url);
+  const serializedPayload = JSON.stringify(validatedSlice);
+
+  if (expectedIso && !options?.forceOverwrite) {
+    const updatedRows = await sql`
+      UPDATE sakala_workspace_slices
+      SET
+        payload = ${serializedPayload}::jsonb,
+        updated_at = clock_timestamp()
+      WHERE workspace_id = ${workspaceId}
+        AND slice = ${slice}
+        AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', ${expectedIso}::timestamptz)
+      RETURNING updated_at
+    `;
+    if (updatedRows.length > 0) {
+      const updatedAt = toIsoStringOrNull(updatedRows[0]?.updated_at) ?? new Date().toISOString();
+      return { slice, updatedAt };
+    }
+
+    const existingRows = await sql`
+      SELECT updated_at
+      FROM sakala_workspace_slices
+      WHERE workspace_id = ${workspaceId} AND slice = ${slice}
+      LIMIT 1
+    `;
+    if (existingRows.length > 0) {
+      const serverUpdatedAt = toIsoStringOrNull(existingRows[0]?.updated_at);
+      throw new NeonConflictError(
+        `Data domain '${slice}' di Neon PostgreSQL telah diubah oleh sesi atau tab lain. Muat ulang data terbaru atau pilih timpa.`,
+        serverUpdatedAt,
+      );
+    }
+
+    const insertedRows = await sql`
+      INSERT INTO sakala_workspace_slices (workspace_id, slice, payload, updated_at)
+      VALUES (${workspaceId}, ${slice}, ${serializedPayload}::jsonb, clock_timestamp())
+      ON CONFLICT (workspace_id, slice) DO NOTHING
+      RETURNING updated_at
+    `;
+    if (insertedRows.length > 0) {
+      const updatedAt = toIsoStringOrNull(insertedRows[0]?.updated_at) ?? new Date().toISOString();
+      return { slice, updatedAt };
+    }
+
+    const raceRows = await sql`
+      SELECT updated_at
+      FROM sakala_workspace_slices
+      WHERE workspace_id = ${workspaceId} AND slice = ${slice}
+      LIMIT 1
+    `;
+    const raceUpdatedAt = toIsoStringOrNull(raceRows[0]?.updated_at);
+    throw new NeonConflictError(
+      `Data domain '${slice}' di Neon PostgreSQL telah diubah oleh sesi atau tab lain. Muat ulang data terbaru atau pilih timpa.`,
+      raceUpdatedAt,
+    );
+  }
+
+  const rows = await sql`
+    INSERT INTO sakala_workspace_slices (workspace_id, slice, payload, updated_at)
+    VALUES (${workspaceId}, ${slice}, ${serializedPayload}::jsonb, clock_timestamp())
+    ON CONFLICT (workspace_id, slice) DO UPDATE SET
+      payload = EXCLUDED.payload,
+      updated_at = clock_timestamp()
+    RETURNING updated_at
+  `;
+  const updatedAt = toIsoStringOrNull(rows[0]?.updated_at) ?? new Date().toISOString();
+  return { slice, updatedAt };
+}
+
 export async function saveWorkspaceToNeon(
   rawState: unknown,
   rawWorkspaceId?: unknown,
   options?: SaveWorkspaceOptions,
-): Promise<{ updatedAt: string }> {
+): Promise<{ updatedAt: string; sliceUpdatedAt?: Partial<Record<WorkspaceSliceName, string | null>> }> {
   const workspaceId = normalizeWorkspaceId(rawWorkspaceId);
   const validatedState = validateWorkspacePayload(rawState);
   const url = getDatabaseUrl();
@@ -346,7 +642,10 @@ export async function saveWorkspaceToNeon(
     `;
     if (updatedRows.length > 0) {
       const updatedAt = toIsoStringOrNull(updatedRows[0]?.updated_at) ?? new Date().toISOString();
-      return { updatedAt };
+      const sliceUpdatedAt = options?.syncSlices
+        ? await syncAllSlicesForWorkspace(sql, workspaceId, validatedState)
+        : undefined;
+      return { updatedAt, sliceUpdatedAt };
     }
 
     const existingRows = await sql`
@@ -371,7 +670,8 @@ export async function saveWorkspaceToNeon(
     `;
     if (insertedRows.length > 0) {
       const updatedAt = toIsoStringOrNull(insertedRows[0]?.updated_at) ?? new Date().toISOString();
-      return { updatedAt };
+      const sliceUpdatedAt = await syncAllSlicesForWorkspace(sql, workspaceId, validatedState);
+      return { updatedAt, sliceUpdatedAt };
     }
 
     const raceRows = await sql`
@@ -400,7 +700,10 @@ export async function saveWorkspaceToNeon(
   `;
 
   const updatedAt = toIsoStringOrNull(rows[0]?.updated_at) ?? new Date().toISOString();
-  return { updatedAt };
+  const sliceUpdatedAt = options?.syncSlices
+    ? await syncAllSlicesForWorkspace(sql, workspaceId, validatedState)
+    : undefined;
+  return { updatedAt, sliceUpdatedAt };
 }
 
 export interface NeonPhotoCrop {

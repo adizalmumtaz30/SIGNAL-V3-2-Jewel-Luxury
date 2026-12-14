@@ -92,7 +92,7 @@ export function QuickValidationModal({
       isOpen={isOpen}
       onClose={onClose}
       ariaLabel="Laporan Pemeriksaan Cepat Jadwal"
-      panelStyle={{ maxWidth: '820px', width: '92vw', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}
+      panelStyle={{ maxWidth: '820px', width: '92vw', maxHeight: 'min(88dvh, 88vh)', display: 'flex', flexDirection: 'column' }}
       onBackdropMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
         {/* Modal Head */}
@@ -196,7 +196,10 @@ export function QuickValidationModal({
         )}
 
         {/* Scrollable Issue List */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '14px 20px', minHeight: '180px' }}>
+        <div
+          data-lenis-prevent="true"
+          style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '14px 20px', minHeight: '180px' }}
+        >
           {currentList.length === 0 ? (
             <div className="empty-state" style={{ padding: '30px' }}>
               <CheckCircle2 size={32} color="#1f6952" aria-hidden="true" />

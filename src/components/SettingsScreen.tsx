@@ -2626,7 +2626,7 @@ export function SettingsScreen({
                   <div className="s5-emblem-row">
                     <div className="s5-emblem-ring">
                       {(logoUrl || getDefaultMadrasahLogo()) ? (
-                        <img src={logoUrl || getDefaultMadrasahLogo()} alt="Logo Madrasah" />
+                        <img src={logoUrl || getDefaultMadrasahLogo()} alt="Logo Madrasah" width={52} height={52} />
                       ) : (
                         <span
                           aria-label="Logo Madrasah"

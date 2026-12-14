@@ -83,6 +83,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
   const [weeklyJP, setWeeklyJP] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [quickTemplateId, setQuickTemplateId] = useState('SYS-TPL-04');
+  const [isSaving, setIsSaving] = useState(false);
 
   const profile = useMemo(
     () => (teacher ? getTeacherOperationalProfile(state, teacher.id) : null),
@@ -95,6 +96,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
     setFormOpen(false);
     setEditingId(undefined);
     setFormError(null);
+    setIsSaving(false);
   }, [teacher?.id, isOpen]);
 
   const subjectById = useMemo(() => new Map(state.subjects.map((s) => [s.id, s])), [state.subjects]);
@@ -129,6 +131,8 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
 
   const handleSaveAssignment = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
     setFormError(null);
     try {
       const parsedJp = weeklyJP.trim() ? Number(weeklyJP.trim()) : undefined;
@@ -157,6 +161,8 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
       }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menyimpan penugasan guru.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -280,7 +286,8 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
 
         <div
           className="s5-drawer-body"
-          style={{ padding: '16px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}
+          data-lenis-prevent="true"
+          style={{ padding: '16px 20px', overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: '16px' }}
         >
           {/* 1. Verified Official Teaching Workload Snapshot */}
           <section
@@ -435,7 +442,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                     style={{ height: '34px', borderRadius: '6px', border: '1px solid #C5D4CD', padding: '0 9px', fontSize: '12.5px' }}
                   />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '8px' }}>
                   <div>
                     <label htmlFor="ta-type" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                       Jenis Penugasan
@@ -469,7 +476,7 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                     />
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '8px' }}>
                   <div>
                     <label htmlFor="ta-start" style={{ fontSize: '12px', fontWeight: 700, color: '#27443D', display: 'block', marginBottom: '3px' }}>
                       TMT / Mulai
@@ -516,9 +523,9 @@ export const TeacherAssignmentDrawer: React.FC<TeacherAssignmentDrawerProps> = (
                   >
                     Batal
                   </button>
-                  <button type="submit" className="button button-primary button-sm">
+                  <button type="submit" className="button button-primary button-sm" disabled={isSaving}>
                     <Save size={13} aria-hidden="true" />
-                    <span>Simpan Penugasan</span>
+                    <span>{isSaving ? 'Menyimpan…' : 'Simpan Penugasan'}</span>
                   </button>
                 </div>
               </form>

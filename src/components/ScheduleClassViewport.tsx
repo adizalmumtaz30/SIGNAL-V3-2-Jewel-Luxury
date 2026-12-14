@@ -268,7 +268,13 @@ export function ScheduleClassViewport({
         </div>
       </div>
 
-      <div ref={canvasRef} className="scv-scroll-canvas" data-lenis-prevent>
+      <div
+        ref={canvasRef}
+        className="scv-scroll-canvas"
+        data-lenis-prevent={isMaximized ? 'true' : undefined}
+        data-lenis-inline-scroll={!isMaximized ? 'true' : undefined}
+        data-lenis-prevent-horizontal={!isMaximized ? 'true' : undefined}
+      >
         <div
           className="scv-table-sizer"
           style={{
@@ -292,7 +298,7 @@ export function ScheduleClassViewport({
 
       <div
         className="scv-bottom-zoom-bar"
-        data-lenis-prevent
+        data-lenis-prevent={isMaximized ? 'true' : undefined}
         role="group"
         aria-label={`Kontrol zoom jadwal Kelas ${classNameValue}`}
       >

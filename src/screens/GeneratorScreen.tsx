@@ -629,7 +629,7 @@ export function GeneratorScreen({
         return (
           <MotionModalDialog
             ariaLabel={`Pratinjau ${previewCandidate.label}`}
-            panelStyle={{ maxWidth: '640px', width: '92vw' }}
+            panelStyle={{ maxWidth: '640px', width: '92vw', maxHeight: 'min(88dvh, 88vh)' }}
             onClose={() => setPreviewCandidate(null)}
             onBackdropMouseDown={(e) => e.target === e.currentTarget && setPreviewCandidate(null)}
           >
@@ -675,7 +675,10 @@ export function GeneratorScreen({
                 <div style={{ fontSize: '12px', fontWeight: 700, color: '#0B2923', marginBottom: '8px' }}>
                   Ringkasan Cakupan Per Rombel ({activeClasses.length} kelas)
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                <div
+                  data-lenis-prevent="true"
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '8px', maxHeight: '220px', overflowY: 'auto', overscrollBehavior: 'contain' }}
+                >
                   {activeClasses.map((cls) => {
                     const placed = previewCandidate.entries.filter((e) => e.classId === cls.id).length;
                     const target = state.requirements.filter((r) => r.classId === cls.id).reduce((s, r) => s + r.requiredJP, 0);

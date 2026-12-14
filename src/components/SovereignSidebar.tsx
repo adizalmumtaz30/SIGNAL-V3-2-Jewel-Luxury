@@ -267,7 +267,7 @@ export function SovereignSidebar({
               aria-label="SAKALA — Kembali ke Beranda"
             >
               <div className="v3-brandmark">
-                <img src="/sakala-mark.png" alt="Logo SAKALA" />
+                <img src="/sakala-mark.png" alt="Logo SAKALA" width={40} height={40} />
                 <span className="v3-brandmark-sheen" aria-hidden="true" />
               </div>
 

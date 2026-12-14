@@ -2669,7 +2669,7 @@ export function SchoolCardsScreen({
             })}
           </div>
 
-          <Card className="s5-studio-panel-card" data-lenis-prevent="true">
+          <Card className="s5-studio-panel-card" data-lenis-inline-scroll="true">
             <div
               role="tabpanel"
               id="s5-studio-tabpanel"

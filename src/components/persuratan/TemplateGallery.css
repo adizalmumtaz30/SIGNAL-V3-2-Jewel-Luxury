@@ -665,8 +665,10 @@
 @media (min-width: 1100px) {
   .s02-card-list {
     max-height: calc(100vh - 320px);
+    max-height: calc(100dvh - 320px);
     min-height: 360px;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding-right: 4px;
   }
 }
@@ -920,7 +922,9 @@
 @media (min-width: 1100px) {
   .s02-preview-col {
     max-height: calc(100vh - 280px);
+    max-height: calc(100dvh - 280px);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

@@ -92,7 +92,7 @@ export function SakalaSplashScreen({
         <div className="sakala-splash-crest-wrap" aria-hidden="true">
           <div className="sakala-splash-aperture" />
           <div className="sakala-splash-tile">
-            <img src="/sakala-mark.png" alt="" />
+            <img src="/sakala-mark.png" alt="" width={72} height={72} />
             <div className="sakala-splash-sheen" />
           </div>
         </div>

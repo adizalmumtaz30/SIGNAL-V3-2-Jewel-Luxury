@@ -2256,7 +2256,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
             )}
 
           {/* Dedicated Figma Pro Daily Attendance Table (.s5-daily-table) */}
-          <div className="s5-daily-table-wrap">
+          <div className="s5-daily-table-wrap" data-lenis-inline-scroll="true" data-lenis-prevent-horizontal="true">
             <table className="data-table s5-daily-table">
               <thead>
                 <tr>
@@ -2683,12 +2683,14 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                 </div>
               </div>
               <div
+                data-lenis-prevent="true"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
                   gap: '8px',
                   maxHeight: '165px',
                   overflowY: 'auto',
+                  overscrollBehavior: 'contain',
                   border: '0.75px solid #D5E0DA',
                   padding: '12px',
                   borderRadius: '12px',
@@ -4085,7 +4087,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                 </span>
               </div>
 
-              <div className="s5-kaldik-scroll" data-lenis-prevent="true">
+              <div className="s5-kaldik-scroll" data-lenis-inline-scroll="true">
                 {groupedCatalogEvents.length === 0 ? (
                   <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: '0.75rem', color: '#526861' }}>
                     Tidak ada agenda libur resmi pada bulan ini. Pilih bulan lain atau &ldquo;Semua Bulan&rdquo;.
@@ -4320,7 +4322,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
               </div>
 
               {/* Registered Holiday Figma Pro Table (Fixed Compact Height = Zero Outer Scroll) */}
-              <div className="data-table-wrap s5-figma-table-wrap s5-holiday-table-scroll" data-lenis-prevent="true">
+              <div className="data-table-wrap s5-figma-table-wrap s5-holiday-table-scroll" data-lenis-inline-scroll="true" data-lenis-prevent-horizontal="true">
                 <table className="data-table s5-figma-table">
                   <thead>
                     <tr>

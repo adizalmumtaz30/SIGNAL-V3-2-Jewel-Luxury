@@ -50,6 +50,13 @@ export function AiConflictHelper({
   const [healthAvailable, setHealthAvailable] = useState<boolean | null>(
     initialHealthAvailable !== undefined ? initialHealthAvailable : null
   );
+  const askAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      askAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!guideOpen) return;
@@ -86,7 +93,9 @@ export function AiConflictHelper({
       return;
     }
     let cancelled = false;
-    fetch('/api/health')
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timerId = controller ? window.setTimeout(() => controller.abort(), 5000) : null;
+    fetch('/api/health', { signal: controller?.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { aiAvailable?: boolean } | null) => {
         if (!cancelled) {
@@ -97,9 +106,14 @@ export function AiConflictHelper({
         if (!cancelled) {
           setHealthAvailable(false);
         }
+      })
+      .finally(() => {
+        if (timerId !== null) window.clearTimeout(timerId);
       });
     return () => {
       cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+      controller?.abort();
     };
   }, [geminiEnabledInSettings, initialHealthAvailable]);
 
@@ -130,6 +144,11 @@ export function AiConflictHelper({
             .join('\n')
         : 'Tidak ada bentrok keras terdeteksi pada jadwal.';
 
+    askAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    askAbortRef.current = controller;
+    const timerId = controller ? window.setTimeout(() => controller.abort(), 25_000) : null;
+
     try {
       const res = await fetch('/api/ai/explain', {
         method: 'POST',
@@ -138,6 +157,7 @@ export function AiConflictHelper({
           issue: issueSummary,
           question: questionToSend,
         }),
+        signal: controller?.signal,
       });
 
       const data = (await res.json()) as { answer?: string; error?: string };
@@ -148,12 +168,19 @@ export function AiConflictHelper({
       setLastAskedQuestion(questionToSend);
       setCustomQuestion('');
     } catch (err) {
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Asisten AI sementara tidak dapat merespons. Sistem deterministik SAKALA tetap berjalan normal.'
+        isAbort
+          ? 'Permintaan ke asisten AI melebihi batas waktu. Sistem deterministik SAKALA tetap berjalan normal.'
+          : err instanceof Error
+            ? err.message
+            : 'Asisten AI sementara tidak dapat merespons. Sistem deterministik SAKALA tetap berjalan normal.'
       );
     } finally {
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (askAbortRef.current === controller) {
+        askAbortRef.current = null;
+      }
       setLoading(false);
     }
   };

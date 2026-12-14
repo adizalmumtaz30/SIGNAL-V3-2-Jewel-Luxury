@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -445,6 +445,8 @@ export function CorrespondenceCenter({
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [inspectedDoc, setInspectedDoc] = useState<DocumentRecord | null>(null);
   const { confirmed: drawerNumberCopied, trigger: triggerDrawerNumberCopied, reset: resetDrawerNumberCopied } = useTransientConfirm(1500);
+  const resetDrawerNumberCopiedRef = useRef(resetDrawerNumberCopied);
+  resetDrawerNumberCopiedRef.current = resetDrawerNumberCopied;
   const [openMenuDocId, setOpenMenuDocId] = useState<string | null>(null);
   const [pendingDeleteDoc, setPendingDeleteDoc] = useState<DocumentRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
@@ -699,11 +701,11 @@ export function CorrespondenceCenter({
     setInspectedDoc(doc);
   };
 
-  const closeDetailModal = () => {
-    resetDrawerNumberCopied();
+  const closeDetailModal = useCallback(() => {
+    resetDrawerNumberCopiedRef.current();
     setInspectedDoc(null);
     setTimeout(() => lastDetailBtnRef.current?.focus(), 0);
-  };
+  }, []);
 
   const handleConfirmDeleteDraft = async () => {
     if (!pendingDeleteDoc || !onDeleteDraft) return;
@@ -862,7 +864,7 @@ export function CorrespondenceCenter({
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [inspectedDoc, pendingDeleteDoc]);
+  }, [inspectedDoc, pendingDeleteDoc, closeDetailModal]);
 
   const tabCounts: Record<CorrespondenceTab, number> = {
     ALL: stats.total,

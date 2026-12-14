@@ -214,7 +214,7 @@ export function sortCorrespondenceDocuments(
 ): DocumentRecord[] {
   const factor = direction === 'asc' ? 1 : -1;
   return [...documents].sort((a, b) => {
-    let cmp = 0;
+    let cmp: number;
     switch (sortKey) {
       case 'documentNumber': {
         const numA = (a.documentNumber ?? a.id).toLowerCase();

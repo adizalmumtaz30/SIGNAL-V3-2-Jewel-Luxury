@@ -45,6 +45,8 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
 }) => {
   const [snapshots, setSnapshots] = useState<StateSnapshot[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [busyAction, setBusyAction] = useState<'create' | 'restore' | 'export' | 'import' | null>(null);
   const [storageInfo, setStorageInfo] = useState({ usageMb: '1.2', quotaMb: '500', percent: 1 });
   const [newLabel, setNewLabel] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -64,6 +66,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
       console.error('Failed to load snapshots:', e);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -71,21 +74,27 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
     if (isOpen) {
       setConfirmRestoreId(null);
       setPendingImport(null);
-      loadData();
+      setBusyAction(null);
+      setHasLoaded(false);
+      setLoading(true);
+      void loadData();
     }
   }, [isOpen]);
 
   const handleCreateMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLabel.trim()) return;
+    if (!newLabel.trim() || busyAction) return;
+    setBusyAction('create');
     try {
       await createSnapshot(currentState, newLabel.trim(), 'manual_milestone', true);
       setNewLabel('');
       setIsCreating(false);
       onNotify('Titik tonggak baru berhasil disimpan dan diamankan!', 'success');
-      loadData();
-    } catch (err) {
+      await loadData();
+    } catch {
       onNotify('Gagal menyimpan titik tonggak.', 'error');
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -119,6 +128,8 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
   };
 
   const executeRestore = async (id: string) => {
+    if (busyAction) return;
+    setBusyAction('restore');
     try {
       const restored = await restoreSnapshot(currentState, id);
       if (restored) {
@@ -130,15 +141,21 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal memulihkan data dari snapshot.';
       onNotify(msg, 'error');
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleExportFile = async () => {
+    if (busyAction) return;
+    setBusyAction('export');
     try {
       await exportSignalFile(currentState);
       onNotify('Berkas cadangan .sakala (ber-checksum SHA-256) berhasil diunduh.', 'success');
-    } catch (err) {
+    } catch {
       onNotify('Gagal mengekspor berkas cadangan.', 'error');
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -157,7 +174,8 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
   };
 
   const confirmExecuteImport = async () => {
-    if (!pendingImport) return;
+    if (!pendingImport || busyAction) return;
+    setBusyAction('import');
     const { fileName, parsed } = pendingImport;
     try {
       await createSnapshot(currentState, `Pra-Impor Berkas: ${fileName}`, 'pre_rollback', true);
@@ -180,6 +198,8 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal memulihkan berkas cadangan.';
       onNotify(msg, 'error');
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -249,7 +269,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
         </div>
 
         {/* Body */}
-        <div className="s5-drawer-body">
+        <div className="s5-drawer-body" data-lenis-prevent="true">
           {/* Storage Health Ribbon */}
           <div
             style={{
@@ -289,6 +309,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
             <button
               type="button"
               onClick={() => setIsCreating(!isCreating)}
+              disabled={busyAction !== null}
               className="button button-primary button-sm"
               style={{ flex: 1 }}
             >
@@ -298,15 +319,18 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
             <button
               type="button"
               onClick={handleExportFile}
+              disabled={busyAction !== null}
               className="button button-secondary button-sm"
+              style={{ minWidth: '126px' }}
               title="Unduh Berkas Cadangan Terverifikasi SHA-256 .sakala"
             >
               <Download size={14} aria-hidden="true" />
-              <span>Ekspor .sakala</span>
+              <span>{busyAction === 'export' ? 'Mengekspor…' : 'Ekspor .sakala'}</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
+              disabled={busyAction !== null}
               className="button button-secondary button-sm"
               title="Pulihkan dari Berkas .sakala, .signal, atau .json"
             >
@@ -380,6 +404,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 <button
                   type="button"
                   className="button button-sm button-secondary"
+                  disabled={busyAction !== null}
                   onClick={() => setPendingImport(null)}
                 >
                   Batal
@@ -387,9 +412,13 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 <button
                   type="button"
                   className="button button-sm button-primary"
+                  disabled={busyAction !== null}
+                  style={{ minWidth: '148px' }}
                   onClick={confirmExecuteImport}
                 >
-                  {pendingImport.parsed.verification === 'legacy_unverified'
+                  {busyAction === 'import'
+                    ? 'Memulihkan…'
+                    : pendingImport.parsed.verification === 'legacy_unverified'
                     ? 'Tetap Pulihkan'
                     : 'Ya, Pulihkan Sekarang'}
                 </button>
@@ -440,6 +469,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
                 <button
                   type="button"
+                  disabled={busyAction !== null}
                   onClick={() => setIsCreating(false)}
                   style={{
                     padding: '5px 10px',
@@ -454,6 +484,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 </button>
                 <button
                   type="submit"
+                  disabled={busyAction !== null || !newLabel.trim()}
                   style={{
                     padding: '5px 12px',
                     borderRadius: '6px',
@@ -462,10 +493,11 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                     color: '#FFFFFF',
                     fontSize: '12px',
                     fontWeight: 700,
-                    cursor: 'pointer',
+                    minWidth: '104px',
+                    cursor: busyAction !== null ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  Simpan Titik
+                  {busyAction === 'create' ? 'Menyimpan…' : 'Simpan Titik'}
                 </button>
               </div>
             </form>
@@ -512,12 +544,33 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               <Clock size={12} />
               <span>Snapshot Otomatis ({autoSnapshots.length})</span>
             </div>
-            {loading && (
-              <div style={{ textAlign: 'center', padding: '20px 10px', color: '#687E77', fontSize: '12px' }}>
-                Memuat riwayat titik pemulihan...
+            {(loading || !hasLoaded) && (
+              <div
+                aria-busy="true"
+                aria-label="Memuat riwayat titik pemulihan"
+                style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '4px 0' }}
+              >
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      height: '88px',
+                      borderRadius: '10px',
+                      background: '#F0F4F1',
+                      border: '1px solid #E1E9E5',
+                      padding: '12px',
+                      display: 'grid',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ width: '58%', height: '14px', borderRadius: '4px', background: '#DCE6E1' }} />
+                    <div style={{ width: '40%', height: '11px', borderRadius: '4px', background: '#E5ECE8' }} />
+                    <div style={{ width: '78%', height: '11px', borderRadius: '4px', background: '#E8EFEA' }} />
+                  </div>
+                ))}
               </div>
             )}
-            {!loading && autoSnapshots.length === 0 && starredSnapshots.length === 0 && (
+            {!loading && hasLoaded && autoSnapshots.length === 0 && starredSnapshots.length === 0 && (
               <div
                 style={{
                   textAlign: 'center',
@@ -529,7 +582,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
                 Belum ada snapshot tersimpan. Snapshot akan dibuat otomatis saat Anda menyusun jadwal.
               </div>
             )}
-            {autoSnapshots.map((snap) => renderSnapshotCard(snap))}
+            {!loading && hasLoaded && autoSnapshots.map((snap) => renderSnapshotCard(snap))}
           </div>
         </div>
 
@@ -647,6 +700,7 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               <button
                 type="button"
                 className="button button-sm button-secondary"
+                disabled={busyAction !== null}
                 onClick={() => setConfirmRestoreId(null)}
               >
                 Batal
@@ -654,9 +708,11 @@ export const TimeMachineDrawer: React.FC<TimeMachineDrawerProps> = ({
               <button
                 type="button"
                 className="button button-sm button-primary"
+                disabled={busyAction !== null}
+                style={{ minWidth: '132px' }}
                 onClick={() => executeRestore(snap.id)}
               >
-                Ya, Pulihkan Titik Ini
+                {busyAction === 'restore' ? 'Memulihkan…' : 'Ya, Pulihkan Titik Ini'}
               </button>
             </div>
           </div>

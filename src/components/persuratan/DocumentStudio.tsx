@@ -194,7 +194,7 @@ interface StudioSlashCommandItem {
 const SLASH_COMMANDS: StudioSlashCommandItem[] = [
   { id: 'table', command: '/tabel', label: 'Tabel Rincian 3×3', description: 'Sisipkan tabel baru dengan baris header' },
   { id: 'jadwal', command: '/jadwal', label: 'Blok Hari / Tanggal / Tempat', description: 'Blok rincian acara titik dua sejajar (borderless)' },
-  { id: 'beban', command: '/beban', label: 'Tabel Beban Mengajar Guru', description: 'Tarik otomatis data jadwal & JP guru aktif dari SIGNAL' },
+  { id: 'beban', command: '/beban', label: 'Tabel Beban Mengajar Guru', description: 'Tarik otomatis data jadwal & JP guru aktif dari SAKALA' },
   { id: 'konsiderans', command: '/konsiderans', label: 'Konsiderans SK Resmi', description: 'Sisipkan Menimbang, Mengingat & Memutuskan dengan indent presisi' },
   { id: 'tembusanYth', command: '/tembusan', label: 'Blok Tembusan Yth.', description: 'Sisipkan daftar tembusan bernomor standar dinas' },
   { id: 'salam', command: '/salam', label: 'Salam Pembuka & Penutup', description: 'Sisipkan Assalamu’alaikum & Wassalamu’alaikum' },
@@ -1346,7 +1346,7 @@ export function DocumentStudio({
     [docJson]
   );
   const lintIssues = useMemo(() => {
-    if (!editor) return [];
+    if (!editor || !docJson) return [];
     return findIndonesianLintIssues(editor.state.doc);
   }, [editor, docJson]);
   const { wordCount, charCount } = useMemo(() => {
@@ -4213,7 +4213,7 @@ export function DocumentStudio({
               </button>
             </div>
 
-            <div className="s01-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '55vh', overflowY: 'auto' }}>
+            <div className="s01-modal-body" data-lenis-prevent="true" style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: 'min(55dvh, 55vh)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
               {sourceDiff.items.length === 0 ? (
                 <p style={{ margin: 0, color: '#4f6b63' }}>
                   Dokumen ini tidak memiliki data rujukan terikat untuk dibandingkan.
@@ -4447,7 +4447,7 @@ export function DocumentStudio({
                 <X size={16} />
               </button>
             </div>
-            <div className="s01-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '65vh', overflowY: 'auto' }}>
+            <div className="s01-modal-body" data-lenis-prevent="true" style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: 'min(65dvh, 65vh)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
               <div className="s04-merge-teacher-grid">
                 {(state.teachers ?? []).map((t) => {
                   const checked = selectedMergeTeacherIds.includes(t.id);

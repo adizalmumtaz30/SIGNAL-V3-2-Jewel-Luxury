@@ -466,7 +466,6 @@ function drawFittedTextElement(
   let lo = Math.max(8, minFont - 2);
   let hi = maxFont;
   let chosenSize = lo;
-  let chosenLines: string[] = [displayText];
 
   for (let iter = 0; iter < 12 && lo <= hi; iter += 1) {
     const mid = Math.floor((lo + hi) / 2);
@@ -479,7 +478,6 @@ function drawFittedTextElement(
 
     if (lines.length <= maxLines && totalHeight <= height + 2 && !anyWordOverflow) {
       chosenSize = mid;
-      chosenLines = lines;
       lo = mid + 1;
     } else {
       hi = mid - 1;
@@ -488,7 +486,7 @@ function drawFittedTextElement(
 
   // Final measure pass
   ctx.font = canvasFontString(style, chosenSize);
-  chosenLines = isSingleLine
+  const chosenLines = isSingleLine
     ? [displayText]
     : wrapWordsIntoLines(ctx, displayText, Math.max(20, width - 4)).slice(0, maxLines);
   ctx.save();
@@ -775,8 +773,8 @@ export async function renderElementsToCanvasDataUrl(params: {
     if (bgImg) {
       const imgRatio = bgImg.width / Math.max(1, bgImg.height);
       const cardRatio = dims.width / dims.height;
-      let dw = dims.width;
-      let dh = dims.height;
+      let dw: number;
+      let dh: number;
       let dx = 0;
       let dy = 0;
       if (imgRatio > cardRatio) {
@@ -975,8 +973,8 @@ export async function renderElementsToCanvasDataUrl(params: {
                 : DEFAULT_PHOTO_CROP;
             const srcRatio = img.width / Math.max(1, img.height);
             const dstRatio = innerW / innerH;
-            let baseW = innerW;
-            let baseH = innerH;
+            let baseW: number;
+            let baseH: number;
             if (srcRatio > dstRatio) {
               baseH = innerH;
               baseW = baseH * srcRatio;

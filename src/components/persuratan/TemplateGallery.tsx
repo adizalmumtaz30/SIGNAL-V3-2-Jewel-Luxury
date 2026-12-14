@@ -740,7 +740,7 @@ export function TemplateGallery({
               )}
             </div>
           ) : (
-            <div className={`s02-card-list ${viewMode === 'grid' ? 'is-grid' : ''}`}>
+            <div className={`s02-card-list ${viewMode === 'grid' ? 'is-grid' : ''}`} data-lenis-inline-scroll="true">
               {filteredTemplates.map((tpl) => {
                 const isSelected = previewTemplate?.id === tpl.id;
                 const isFavorite = favSet.has(tpl.id);
@@ -842,7 +842,7 @@ export function TemplateGallery({
         </div>
 
         {/* RIGHT COLUMN (392px): Live Authentic Document Preview Panel */}
-        <aside className="s02-preview-col" aria-label="Panel Pratinjau Template">
+        <aside className="s02-preview-col" data-lenis-inline-scroll="true" aria-label="Panel Pratinjau Template">
           {previewTemplate ? (
             <>
               <div className="s02-preview-header">

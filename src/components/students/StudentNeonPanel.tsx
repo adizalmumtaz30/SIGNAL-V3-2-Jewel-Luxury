@@ -743,6 +743,8 @@ export function StudentNeonPanel({
                             src={s.photoDataUrl}
                             alt={`Foto ${s.fullName}`}
                             className="s5-student-avatar-thumb"
+                            width={34}
+                            height={44}
                           />
                         ) : (
                           <span
@@ -907,7 +909,7 @@ export function StudentNeonPanel({
             <div className="s5-student-photo-edit-row">
               <div className="s5-student-photo-preview-box">
                 {formState.photoDataUrl ? (
-                  <img src={formState.photoDataUrl} alt="Preview foto siswa" />
+                  <img src={formState.photoDataUrl} alt="Preview foto siswa" width={60} height={78} />
                 ) : (
                   <span>{studentInitials(formState.fullName || 'Siswa')}</span>
                 )}

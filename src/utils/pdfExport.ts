@@ -335,7 +335,7 @@ export function renderOfficialKopSurat(
   doc.setLineWidth(isCompact ? 0.45 : 0.6);
   doc.line(marginX, bandTopY, pageWidth - marginX, bandTopY);
 
-  let bandBottomY = bandTopY;
+  let bandBottomY: number;
   if (kop.addressBandLine) {
     const addrTextY = bandTopY + (isCompact ? 3.1 : 4.1);
     doc.setFont('times', 'normal');
@@ -2505,12 +2505,9 @@ export function exportAttendanceRecapPDF(
   if (appendMonthlyAppendixPage) {
     doc.addPage(getPaperDimensions(paperSize, 'landscape'), 'landscape');
     const landW = doc.internal.pageSize.getWidth();
-    let appY = 8;
-    if (options?.kopSurat !== false) {
-      appY = renderOfficialKopSurat(doc, state, 8, options, true);
-    } else {
-      appY = 14;
-    }
+    let appY = options?.kopSurat !== false
+      ? renderOfficialKopSurat(doc, state, 8, options, true)
+      : 14;
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);

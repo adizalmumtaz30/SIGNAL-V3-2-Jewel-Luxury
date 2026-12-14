@@ -319,7 +319,9 @@ export function LivePreviewViewport({
       <div
         ref={canvasRef}
         className="lpv-scroll-canvas"
-        data-lenis-prevent
+        data-lenis-prevent={isMaximized ? 'true' : undefined}
+        data-lenis-inline-scroll={!isMaximized ? 'true' : undefined}
+        data-lenis-prevent-horizontal={!isMaximized ? 'true' : undefined}
         style={
           !isMaximized && compactMaxHeight
             ? {
@@ -365,7 +367,7 @@ export function LivePreviewViewport({
       {/* Bottom Zoom Slider Bar Inside Preview */}
       <div
         className="lpv-bottom-zoom-bar"
-        data-lenis-prevent
+        data-lenis-prevent={isMaximized ? 'true' : undefined}
         role="group"
         aria-label="Kontrol zoom pratinjau dokumen"
       >

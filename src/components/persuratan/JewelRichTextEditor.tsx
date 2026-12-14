@@ -967,10 +967,11 @@ function JewelControlledSurface({
   editorClassName = '',
   ssrFallback,
 }: Omit<JewelRichTextEditorProps, 'content' | 'onChange' | 'extraExtensions' | 'editorProps'>) {
+  const editorDoc = editor?.state.doc;
   const lintIssues = useMemo(() => {
-    if (!editor) return [];
-    return findIndonesianLintIssues(editor.state.doc);
-  }, [editor, editor?.state.doc]);
+    if (!editorDoc) return [];
+    return findIndonesianLintIssues(editorDoc);
+  }, [editorDoc]);
 
   const handleFixAllLint = useCallback(() => {
     if (!editor) return;
