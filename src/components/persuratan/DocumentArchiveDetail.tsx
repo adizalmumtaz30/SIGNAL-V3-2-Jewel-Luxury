@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, Modal, TelemetrySpecPill, ViewCounterCapsule } from '../ScreenPrimitives';
-import { copyTextSafe, useTransientConfirm } from '../KpiMotion';
+import { MotionModalDialog, copyTextSafe, useTransientConfirm } from '../KpiMotion';
 import type { AppState } from '../../domain/types';
 import type {
   DocumentAttachmentMeta,
@@ -1600,27 +1600,18 @@ export function DocumentArchiveDetail({
       </div>
 
       {/* Non-Destructive Revision Modal */}
-      {revisionModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isBusy) setRevisionModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isBusy) {
-              e.stopPropagation();
-              setRevisionModalOpen(false);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s06-revision-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={revisionModalOpen}
+        onClose={() => {
+          if (!isBusy) setRevisionModalOpen(false);
+        }}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget && !isBusy) setRevisionModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s06-revision-modal-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -1677,9 +1668,7 @@ export function DocumentArchiveDetail({
                 <span>Buat Draft Revisi Baru</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
 
       {deleteDraftModalOpen && deleteCheck.allowed && onDeleteDraft && (
         <Modal

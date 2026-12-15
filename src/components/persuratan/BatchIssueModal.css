@@ -13,6 +13,7 @@
 .bim-dialog {
   width: min(640px, 100%);
   max-height: 90vh;
+  max-height: 90dvh;
   background: #ffffff;
   border-radius: 18px;
   border: 1px solid rgba(11, 41, 35, 0.08);

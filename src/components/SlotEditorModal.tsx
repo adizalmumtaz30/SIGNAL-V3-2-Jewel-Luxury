@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, CalendarDays, Clock, Save, ShieldCheck } from 'lucide-react';
 import type { AppState, Day, ScheduleEntry } from '../domain/types';
 import {
@@ -39,6 +39,12 @@ export function SlotEditorModal({
   onClose,
   onSubmit,
 }: SlotEditorModalProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setIsSubmitting(false);
+  }, [editingSlot, editingSubject, editingTeacher, customTeacherName]);
+
   if (!editingSlot) return null;
 
   const slotKbmDef = workspace.slots.find(
@@ -200,7 +206,18 @@ export function SlotEditorModal({
             </div>
           )}
       </div>
-      <form className="modal-form" onSubmit={onSubmit}>
+      <form
+        className="modal-form"
+        onSubmit={(e) => {
+          if (isSubmitting) {
+            e.preventDefault();
+            return;
+          }
+          setIsSubmitting(true);
+          onSubmit(e);
+          window.setTimeout(() => setIsSubmitting(false), 400);
+        }}
+      >
         <div className="field-group">
           <label htmlFor="slot-editor-subject">Mata pelajaran</label>
           <select
@@ -215,7 +232,7 @@ export function SlotEditorModal({
               onChangeTeacher(firstTeacher?.id ?? '');
             }}
           >
-            <option value="">— Kosongkan slot —</option>
+            <option value="">Kosongkan slot (opsional)</option>
             {workspace.subjects
               .filter((subject) => subject.isActive)
               .map((subject) => (
@@ -335,11 +352,19 @@ export function SlotEditorModal({
               marginLeft: 'auto',
             }}
           >
-            <button type="button" className="button button-secondary" onClick={onClose}>
+            <button type="button" className="button button-secondary" onClick={onClose} disabled={isSubmitting}>
               Batal
             </button>
-            <button className="button button-primary" type="submit">
-              <Save size={15} aria-hidden="true" /> Simpan Draft
+            <button className="button button-primary" type="submit" disabled={isSubmitting}>
+              <Save size={15} aria-hidden="true" />
+              <span className="s5-btn-label-stack">
+                <span className={isSubmitting ? 'is-hidden-slot' : undefined} aria-hidden={isSubmitting}>
+                  Simpan Draft
+                </span>
+                <span className={isSubmitting ? undefined : 'is-hidden-slot'} aria-hidden={!isSubmitting}>
+                  Menyimpan…
+                </span>
+              </span>
             </button>
           </div>
         </div>

@@ -33,7 +33,7 @@ interface QuickValidationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateToSlot?: (classId: string, day: Day, jpNo: number) => void;
-  onNavigateToScreen: (screen: 'schedule' | 'master' | 'requirements' | 'settings') => void;
+  onNavigateToScreen: (screen: 'schedule' | 'master' | 'requirements' | 'settings' | 'validation') => void;
   onRevalidate: () => void;
   onOpenPdfModal?: () => void;
 }
@@ -140,9 +140,19 @@ export function QuickValidationModal({
                 : `Tidak ada bentrok keras. Terdapat ${warnings.length} preferensi yang bisa dioptimalkan.`}
             </strong>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button type="button" className="button button-sm button-secondary" onClick={onRevalidate}>
               <RefreshCw size={13} aria-hidden="true" /> Uji Ulang
+            </button>
+            <button
+              type="button"
+              className="button button-sm button-secondary"
+              onClick={() => {
+                onClose();
+                onNavigateToScreen('validation');
+              }}
+            >
+              Buka Audit Lengkap <ArrowRight size={13} aria-hidden="true" />
             </button>
           </div>
         </div>

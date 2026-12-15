@@ -659,6 +659,11 @@ export function ScheduleScreen({
       firstItem?.focus();
     }, 15);
     const handleClose = () => setCellMenu(null);
+    const handleScrollClose = (event: Event) => {
+      const target = event.target as Node | null;
+      if (target && cellMenuRef.current?.contains(target)) return;
+      setCellMenu(null);
+    };
     const handleKey = (e: KeyboardEvent) => {
       if (document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 0) return;
       if (e.key === 'Escape') {
@@ -681,12 +686,14 @@ export function ScheduleScreen({
       }
     };
     window.addEventListener('click', handleClose);
-    window.addEventListener('scroll', handleClose, true);
+    window.addEventListener('scroll', handleScrollClose, true);
+    window.addEventListener('resize', handleClose);
     window.addEventListener('keydown', handleKey);
     return () => {
       window.clearTimeout(focusTimer);
       window.removeEventListener('click', handleClose);
-      window.removeEventListener('scroll', handleClose, true);
+      window.removeEventListener('scroll', handleScrollClose, true);
+      window.removeEventListener('resize', handleClose);
       window.removeEventListener('keydown', handleKey);
     };
   }, [cellMenu]);
@@ -999,9 +1006,18 @@ export function ScheduleScreen({
                 },
               ]
             : []),
+          {
+            id: 'generator-rules',
+            label: 'Aturan Solver & Generator',
+            description: 'Atur seed, batas iterasi & kandidat susunan',
+            icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
+            onClick: () => onNavigate('generator'),
+          },
         ]}
         primaryAction={{
-          label: isGenerating ? 'Menyusun…' : 'Susun Jadwal Otomatis',
+          label: 'Susun Jadwal Otomatis',
+          loadingLabel: 'Menyusun…',
+          loading: isGenerating,
           icon: <WandSparkles size={15} strokeWidth={1.5} />,
           onClick: onGenerate,
           disabled: isGenerating,
@@ -1768,6 +1784,13 @@ export function ScheduleScreen({
                 </div>
               )}
 
+              <div className="s5-touch-swap-hint">
+                <ArrowLeftRight size={14} aria-hidden="true" />
+                <span>
+                  Tip layar sentuh: ketuk tombol <strong>⋮</strong> atau sel mapel untuk ubah jadwal dan tukar posisi slot.
+                </span>
+              </div>
+
               <ScheduleClassViewport
                 classNameValue={selectedClsObj?.name ?? selectedClass}
                 levelLabel={`Tingkat ${selectedClsObj?.level ?? '-'}`}
@@ -1876,7 +1899,22 @@ export function ScheduleScreen({
           className="quick-cell-popover"
           role="menu"
           aria-label={`Aksi cepat slot ${cellMenu.day} JP ${cellMenu.jpNo}`}
-          style={{ top: cellMenu.y, left: cellMenu.x }}
+          style={{
+            top: Math.max(
+              12,
+              Math.min(
+                cellMenu.y,
+                (typeof window !== 'undefined' ? window.innerHeight : 760) - 224,
+              ),
+            ),
+            left: Math.max(
+              12,
+              Math.min(
+                cellMenu.x,
+                (typeof window !== 'undefined' ? window.innerWidth : 1280) - 236,
+              ),
+            ),
+          }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="quick-menu-header">

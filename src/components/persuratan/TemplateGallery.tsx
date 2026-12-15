@@ -24,6 +24,7 @@ import {
 import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { ExpandableSearchBar } from '../ExpandableSearchBar';
 import { ViewCounterCapsule } from '../ScreenPrimitives';
+import { MotionModalDialog } from '../KpiMotion';
 import type { AppState } from '../../domain/types';
 import { computeNextSequentialNumber } from '../../domain/persuratan/finalization/numberingEngine';
 import { getOfficialScheduleBasisStatus } from '../../domain/persuratan/assignments/teacherIntegration';
@@ -1013,27 +1014,18 @@ export function TemplateGallery({
       </div>
 
       {/* Accessible Modal: Clone Template to Madrasah Copy */}
-      {cloneSource && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeCloneModal();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              closeCloneModal();
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s02-clone-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={Boolean(cloneSource)}
+        onClose={closeCloneModal}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) closeCloneModal();
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s02-clone-modal-title"
+      >
+        {cloneSource && (
+          <>
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -1098,9 +1090,9 @@ export function TemplateGallery({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModalDialog>
     </section>
   );
 }

@@ -352,6 +352,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
   const [recapBulkEngaged, setRecapBulkEngaged] = useState(false);
   const [attBulkConfirmDelete, setAttBulkConfirmDelete] = useState(false);
   const [attBulkStatusMode, setAttBulkStatusMode] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const activeTeachers = useMemo(
     () => state.teachers.filter((t) => t.isActive !== false),
@@ -508,6 +509,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
 
   // 1. Save Daily Mass Attendance
   const handleSaveDaily = () => {
+    if (isSaving) return;
+    setIsSaving(true);
     const nowIso = new Date().toISOString();
     onUpdateState((prev) => {
       const prevActiveTeachers = prev.teachers.filter((t) => t.isActive !== false);
@@ -531,6 +534,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
     });
     setDailyDirty(false);
     onNotify(`Presensi harian ${formatLocalDate(currentDate)} berhasil disimpan.`, 'success');
+    window.setTimeout(() => setIsSaving(false), 350);
   };
 
   const handleSetAllPresent = () => {
@@ -544,6 +548,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
   };
 
   const handleSetAllPresentAndSave = () => {
+    if (isSaving) return;
+    setIsSaving(true);
     const updated: Record<string, { status: AttendanceStatus; notes: string }> = { ...dailyEntries };
     for (const t of activeTeachers) {
       updated[t.id] = { notes: updated[t.id]?.notes ?? '', status: 'HADIR' };
@@ -570,6 +576,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
     });
     setDailyDirty(false);
     onNotify(`Seluruh ${activeTeachers.length} guru ditandai Hadir & disimpan (${formatLocalDate(currentDate)}).`, 'success');
+    window.setTimeout(() => setIsSaving(false), 350);
   };
 
   const applyMassMonthRange = (ym: string) => {
@@ -697,6 +704,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
 
   // 2. Save Mass Monthly Attendance (always resolves latest active teachers inside state updater)
   const handleSaveMassMonthly = () => {
+    if (isSaving) return;
     if (!massMonthStartDate || !massMonthEndDate || massMonthStartDate > massMonthEndDate) {
       onNotify('Rentang tanggal tidak valid. Pastikan tanggal mulai tidak melewati tanggal akhir.', 'warning');
       return;
@@ -719,6 +727,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
       return;
     }
 
+    setIsSaving(true);
     const nowIso = new Date().toISOString();
     const noteText = `Input massal ${STATUS_CONFIG[massMonthStatus].label}`;
 
@@ -742,6 +751,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         }),
       };
     });
+    window.setTimeout(() => setIsSaving(false), 350);
 
     // Sync Daily tab entries immediately if currentDate falls inside the applied range
     if (dates.includes(currentDate)) {
@@ -1003,11 +1013,13 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
   // 5. Add / Edit / Delete Holiday
   const handleSaveHoliday = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!newHolidayDate || !newHolidayName.trim()) {
       onNotify('Tanggal dan nama hari libur harus diisi.', 'warning');
       return;
     }
     if (editingHolidayId) {
+      setIsSaving(true);
       onUpdateState((prev) => ({
         ...prev,
         holidays: (prev.holidays ?? [])
@@ -1022,12 +1034,14 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
       setNewHolidayDate('');
       setNewHolidayName('');
       onNotify('Hari libur berhasil diperbarui.', 'success');
+      window.setTimeout(() => setIsSaving(false), 350);
       return;
     }
     if (holidays.some((h) => h.date === newHolidayDate)) {
       onNotify('Tanggal ini sudah terdaftar dalam kalender libur madrasah.', 'warning');
       return;
     }
+    setIsSaving(true);
     const holiday: Holiday = {
       id: `HOL-${Date.now().toString(36)}`,
       date: newHolidayDate,
@@ -1040,6 +1054,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
     setNewHolidayDate('');
     setNewHolidayName('');
     onNotify(`Hari libur "${holiday.name}" ditambahkan.`, 'success');
+    window.setTimeout(() => setIsSaving(false), 350);
   };
 
   const handleHolidayDatePickerChange = (dateVal: string) => {
@@ -2233,24 +2248,28 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                         ? 'Presensi tanggal ini belum tersimpan'
                         : `${unrecordedTeachersCount} pendidik baru belum tercatat pada tanggal ini`}
                     </strong>
-                    <span
+                    <button
+                      type="button"
                       className="s5-info-icon-trigger s5-tooltip-bottom"
-                      tabIndex={0}
-                      role="img"
                       aria-label="Petunjuk pengisian cepat presensi"
                       data-s5-tooltip="Klik status cepat (H / DL / I / S / A) pada tabel atau simpan langsung seluruh guru hadir."
+                      onClick={(e) => {
+                        if (document.activeElement === e.currentTarget) e.currentTarget.blur();
+                        else e.currentTarget.focus();
+                      }}
                     >
                       <HelpCircle size={12} aria-hidden="true" />
-                    </span>
+                    </button>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="button button-primary"
+                  disabled={isSaving}
                   onClick={handleSetAllPresentAndSave}
                   style={{ height: '36px', fontSize: '0.75rem' }}
                 >
-                  <CheckCircle2 size={14} /> Tandai Semua Hadir &amp; Simpan
+                  <CheckCircle2 size={14} /> {isSaving ? 'Menyimpan…' : 'Tandai Semua Hadir & Simpan'}
                 </button>
               </div>
             )}
@@ -2357,9 +2376,10 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
               <button
                 type="button"
                 className="button button-primary button-sm"
+                disabled={isSaving}
                 onClick={handleSaveDaily}
               >
-                <Save size={14} /> Simpan Presensi
+                <Save size={14} /> {isSaving ? 'Menyimpan…' : 'Simpan Presensi'}
               </button>
             }
           />
@@ -2763,10 +2783,11 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
               <button
                 type="button"
                 className="button button-primary"
+                disabled={isSaving}
                 onClick={handleSaveMassMonthly}
                 style={{ height: '38px', padding: '0 20px', fontSize: '0.78125rem' }}
               >
-                <Check size={15} /> Terapkan Presensi ({massPreview.effectiveDates.length} Hari Efektif)
+                <Check size={15} /> {isSaving ? 'Menerapkan…' : `Terapkan Presensi (${massPreview.effectiveDates.length} Hari Efektif)`}
               </button>
             </div>
           </div>
@@ -4237,10 +4258,11 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                   <button
                     type="submit"
                     className="button button-primary"
+                    disabled={isSaving}
                     style={{ height: '34px', padding: '0 12px', fontSize: '0.75rem' }}
                   >
                     {editingHolidayId ? <Save size={14} /> : <Plus size={14} />}
-                    {editingHolidayId ? 'Simpan' : 'Tambah'}
+                    {isSaving ? 'Menyimpan…' : editingHolidayId ? 'Simpan' : 'Tambah'}
                   </button>
                   {editingHolidayId && (
                     <button

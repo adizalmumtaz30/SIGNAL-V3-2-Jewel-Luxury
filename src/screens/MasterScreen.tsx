@@ -115,7 +115,12 @@ export function MasterScreen({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmMode, setBulkConfirmMode] = useState<'delete' | 'toggle-active' | null>(null);
   const [bulkTargetActive, setBulkTargetActive] = useState<boolean>(true);
+  const [submittingAdd, setSubmittingAdd] = useState<boolean>(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setSubmittingAdd(false);
+  }, [addType]);
 
   useEffect(() => {
     setPage(1);
@@ -713,19 +718,35 @@ export function MasterScreen({
         </div>
 
         {addType && (
-          <form className="inline-create-form" onSubmit={onSave}>
+          <form
+            className="inline-create-form"
+            onSubmit={(e) => {
+              if (submittingAdd) {
+                e.preventDefault();
+                return;
+              }
+              setSubmittingAdd(true);
+              onSave(e);
+              window.setTimeout(() => setSubmittingAdd(false), 450);
+            }}
+          >
             <div className="inline-create-title">
               <div className="inline-create-icon" aria-hidden="true"><Plus size={17} /></div>
-              <div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
                 <strong>Tambah {addType === 'class' ? 'Kelas Baru' : addType === 'teacher' ? 'Guru Baru' : 'Mapel Baru'}</strong>
-                <span
-                  tabIndex={0}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                <button
+                  type="button"
+                  className="s5-master-db-badge"
                   data-s5-tooltip="Data disimpan terpusat ke database Neon PostgreSQL."
+                  aria-label="Informasi penyimpanan database Neon PostgreSQL"
+                  onClick={(e) => {
+                    if (document.activeElement === e.currentTarget) e.currentTarget.blur();
+                    else e.currentTarget.focus();
+                  }}
                 >
                   <Database size={12} aria-hidden="true" />
                   <span>Database Neon</span>
-                </span>
+                </button>
               </div>
               <button className="icon-button" type="button" onClick={onCancelAdd} aria-label="Tutup form tambah">
                 <X size={16} aria-hidden="true" />
@@ -831,8 +852,10 @@ export function MasterScreen({
               </>
             )}
             <div className="inline-form-actions">
-              <Button variant="secondary" onClick={onCancelAdd}>Batal</Button>
-              <Button type="submit" icon={Save}>Simpan</Button>
+              <Button variant="secondary" onClick={onCancelAdd} disabled={submittingAdd}>Batal</Button>
+              <Button type="submit" icon={Save} disabled={submittingAdd}>
+                {submittingAdd ? 'Menyimpan…' : 'Simpan'}
+              </Button>
             </div>
           </form>
         )}

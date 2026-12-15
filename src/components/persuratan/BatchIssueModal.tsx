@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, FileStack, Users, X } from 'lucide-react';
+import { MotionModalDialog } from '../KpiMotion';
 import { ExpandableSearchBar } from '../ExpandableSearchBar';
 import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import type { AppState } from '../../domain/types';
@@ -141,26 +142,18 @@ export function BatchIssueModal({
   };
 
   return (
-    <div
-      className="bim-scrim"
-      data-lenis-prevent="true"
-      role="presentation"
-      onMouseDown={(e) => {
+    <MotionModalDialog
+      isOpen={open}
+      onClose={() => {
+        if (!isProcessing) onClose();
+      }}
+      onBackdropMouseDown={(e) => {
         if (e.target === e.currentTarget && !isProcessing) onClose();
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && !isProcessing) {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
+      scrimClassName="bim-scrim"
+      panelClassName="bim-dialog"
+      ariaLabelledBy="bim-modal-title"
     >
-      <div
-        className="bim-dialog p5-modal-pop"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="bim-modal-title"
-      >
         <header className="bim-head">
           <div className="bim-head-title-wrap">
             <span className="bim-head-badge" aria-hidden="true">
@@ -359,7 +352,6 @@ export function BatchIssueModal({
             </button>
           </div>
         </footer>
-      </div>
-    </div>
+    </MotionModalDialog>
   );
 }

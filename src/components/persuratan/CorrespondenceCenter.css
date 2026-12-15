@@ -898,7 +898,7 @@
 .s01-modal-scrim {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 280;
   background: rgba(11, 41, 35, 0.48);
   backdrop-filter: blur(4px);
   display: flex;
@@ -910,6 +910,8 @@
 .s01-modal-panel {
   width: 100%;
   max-width: 560px;
+  max-height: 90vh;
+  max-height: 90dvh;
   background: #ffffff;
   border-radius: 16px;
   border: 1px solid #CBD8D1;
@@ -981,6 +983,8 @@
   font-size: 14px;
   line-height: 1.55;
   color: var(--s5-ink-secondary, #2F443E);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .s01-notice-box {
@@ -1561,10 +1565,17 @@
 
   .s01-table thead th {
     padding: 10px 11px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   .s01-table tbody td {
     padding: 12px 11px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 768px) {
+  .s01-modal-close {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

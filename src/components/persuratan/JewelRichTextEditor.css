@@ -250,7 +250,7 @@
   padding: 7px 10px;
   background: #f5f9f7;
   border-bottom: 1px solid #e1ece7;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #124037;
 }
@@ -326,7 +326,7 @@
 }
 
 .jewel-mention-item-main small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #526861;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -334,9 +334,9 @@
 }
 
 .jewel-mention-cat {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 6px;
   background: #f0f5f2;
   color: #2f443e;
@@ -394,7 +394,7 @@
 }
 
 .jewel-linter-reason {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #526861;
 }
 
@@ -484,7 +484,7 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -521,7 +521,7 @@
   height: 24px;
   padding: 0 8px;
   border-radius: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -548,7 +548,7 @@
   gap: 4px;
   color: #1b5e43;
   font-weight: 600;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -573,7 +573,7 @@
 
   .jewel-rte-statusbar {
     padding: 6px 8px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 }
 

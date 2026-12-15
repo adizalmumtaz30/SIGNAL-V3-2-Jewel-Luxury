@@ -127,6 +127,11 @@ export function RequirementsScreen({
   const [copySourceClassId, setCopySourceClassId] = useState<string>(() => state.classes[0]?.id ?? '');
   const [copyTargetClassId, setCopyTargetClassId] = useState<string>(() => state.classes[1]?.id ?? state.classes[0]?.id ?? '');
   const [pendingDeleteReq, setPendingDeleteReq] = useState<Requirement | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    setIsDeleting(false);
+  }, [pendingDeleteReq]);
 
   useEffect(() => {
     setReqPage(1);
@@ -860,18 +865,21 @@ export function RequirementsScreen({
               </div>
 
               <div className="modal-actions">
-                <Button variant="quiet" onClick={() => setPendingDeleteReq(null)}>
+                <Button variant="quiet" disabled={isDeleting} onClick={() => setPendingDeleteReq(null)}>
                   Batal
                 </Button>
                 <Button
                   variant="danger"
                   icon={Trash2}
+                  disabled={isDeleting}
                   onClick={() => {
+                    if (isDeleting) return;
+                    setIsDeleting(true);
                     onDelete(pendingDeleteReq);
                     setPendingDeleteReq(null);
                   }}
                 >
-                  Ya, Hapus Alokasi
+                  {isDeleting ? 'Menghapus…' : 'Ya, Hapus Alokasi'}
                 </Button>
               </div>
             </div>

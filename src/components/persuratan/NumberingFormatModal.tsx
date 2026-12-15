@@ -448,7 +448,14 @@ export function NumberingFormatModal({
               disabled={isSaving}
             >
               <Check size={14} aria-hidden="true" />
-              <span>{isSaving ? 'Menyimpan…' : 'Simpan Format'}</span>
+              <span className="s5-btn-label-stack">
+                <span className={isSaving ? 'is-hidden-slot' : undefined} aria-hidden={isSaving}>
+                  Simpan Format
+                </span>
+                <span className={isSaving ? undefined : 'is-hidden-slot'} aria-hidden={!isSaving}>
+                  Menyimpan…
+                </span>
+              </span>
             </button>
           </div>
         </footer>

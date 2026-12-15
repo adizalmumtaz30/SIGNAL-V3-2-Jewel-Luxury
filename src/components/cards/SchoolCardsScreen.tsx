@@ -227,7 +227,7 @@ function studentToGlobalIdentity(student: StudentRecord): GlobalCardIdentity {
     fullName: student.fullName,
     gender: student.gender,
     primaryIdLabel: student.nisn ? 'NISN' : 'NIS',
-    primaryIdValue: student.nisn || student.nis || '—',
+    primaryIdValue: student.nisn || student.nis || 'Belum diisi',
     secondaryIdLabel: 'NIS',
     secondaryIdValue: student.nis || '',
     unitOrClass: student.className || 'VII-A',
@@ -358,6 +358,7 @@ export function SchoolCardsScreen({
 
   // Mobile sticky viewport check, Nudge D-Pad step, Canva zoom & popovers
   const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [mobileStagePinned, setMobileStagePinned] = useState(false);
   const [nudgeStep, setNudgeStep] = useState<1 | 5>(1);
   const [stageZoom, setStageZoom] = useState<StageZoomOption>('fit');
   const [alignPopoverOpen, setAlignPopoverOpen] = useState(false);
@@ -1898,8 +1899,8 @@ export function SchoolCardsScreen({
 
       {/* Main Responsive Split-Screen Workspace */}
       <div className="s5-studio-split">
-        {/* LEFT (Desktop) / STICKY TOP 55% (Mobile < 768px): Stage Column */}
-        <div className="s5-studio-stage-col">
+        {/* LEFT (Desktop) / OPTIONAL PINNED TOP (Mobile < 768px): Stage Column */}
+        <div className={`s5-studio-stage-col ${mobileStagePinned ? 'is-pinned-mobile' : ''}`}>
           <Card className="s5-studio-stage-card">
             {/* Unified Global Identity Dropdown Switcher */}
             <div className="s5-live-switcher" role="region" aria-label="Pilih Pemegang Kartu Global">
@@ -2492,6 +2493,16 @@ export function SchoolCardsScreen({
                     {historyState.activeSide === 'front' ? 'Balik ke Belakang' : 'Lihat Depan'}
                   </span>
                 </button>
+                {isMobileViewport && (
+                  <button
+                    type="button"
+                    className={`s5-stage-flip-btn s5-mobile-pin-btn ${mobileStagePinned ? 'is-active' : ''}`}
+                    aria-pressed={mobileStagePinned}
+                    onClick={() => setMobileStagePinned((v) => !v)}
+                  >
+                    <span>{mobileStagePinned ? 'Lepas Pratinjau' : 'Sematkan Pratinjau'}</span>
+                  </button>
+                )}
               </div>
             </div>
 

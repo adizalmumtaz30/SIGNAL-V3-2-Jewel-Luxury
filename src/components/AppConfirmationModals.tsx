@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Save } from 'lucide-react';
 import type { BackupParseResult } from '../storage/db';
 import { Modal, titleForScreen, type MasterTab, type ScreenId } from './ScreenPrimitives';
@@ -33,6 +34,12 @@ export function AppConfirmationModals({
   onCancelMasterDelete,
   onConfirmMasterDelete,
 }: AppConfirmationModalsProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    setConfirmingDelete(false);
+  }, [pendingMasterDelete]);
+
   return (
     <>
       {pendingNavScreen && (
@@ -147,14 +154,18 @@ export function AppConfirmationModals({
                 type="button"
                 className="button button-primary"
                 disabled={isRestoringBackup}
-                style={{ minWidth: '154px' }}
                 onClick={onConfirmBackupRestore}
               >
-                {isRestoringBackup
-                  ? 'Memulihkan…'
-                  : pendingBackupRestore.result.verification === 'legacy_unverified'
-                  ? 'Tetap Pulihkan (Tanpa Verifikasi)'
-                  : 'Pulihkan Sekarang'}
+                <span className="s5-btn-label-stack">
+                  <span className={isRestoringBackup ? 'is-hidden-slot' : undefined} aria-hidden={isRestoringBackup}>
+                    {pendingBackupRestore.result.verification === 'legacy_unverified'
+                      ? 'Tetap Pulihkan (Tanpa Verifikasi)'
+                      : 'Pulihkan Sekarang'}
+                  </span>
+                  <span className={isRestoringBackup ? undefined : 'is-hidden-slot'} aria-hidden={!isRestoringBackup}>
+                    Memulihkan…
+                  </span>
+                </span>
               </button>
             </div>
           </div>
@@ -176,6 +187,7 @@ export function AppConfirmationModals({
               <button
                 type="button"
                 className="button button-quiet"
+                disabled={confirmingDelete}
                 onClick={onCancelMasterDelete}
               >
                 Batal
@@ -183,9 +195,14 @@ export function AppConfirmationModals({
               <button
                 type="button"
                 className="button button-danger"
-                onClick={onConfirmMasterDelete}
+                disabled={confirmingDelete}
+                onClick={() => {
+                  if (confirmingDelete) return;
+                  setConfirmingDelete(true);
+                  onConfirmMasterDelete();
+                }}
               >
-                Hapus Permanen
+                {confirmingDelete ? 'Menghapus…' : 'Hapus Permanen'}
               </button>
             </div>
           </div>

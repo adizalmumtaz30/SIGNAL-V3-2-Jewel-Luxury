@@ -80,6 +80,7 @@ import {
 } from '../../domain/persuratan/studio/contentGenerator';
 import type { KopIdentityOverrideInput, KopRenderMode } from '../../domain/kopIdentity';
 import { OfficialKopSuratPreview } from '../OfficialKopSuratPreview';
+import { MotionModalDialog } from '../KpiMotion';
 import {
   detectRasterImageMimeFromBytes,
   extractPlainTextAndTokens,
@@ -3906,27 +3907,19 @@ export function DocumentStudio({
         />
       )}
 
-      {isDeleteConfirmOpen && onDeleteDraft && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
+      {onDeleteDraft && (
+        <MotionModalDialog
+          isOpen={isDeleteConfirmOpen}
+          onClose={() => {
+            if (!isDeleting) setIsDeleteConfirmOpen(false);
+          }}
+          onBackdropMouseDown={(e) => {
             if (e.target === e.currentTarget && !isDeleting) setIsDeleteConfirmOpen(false);
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isDeleting) {
-              e.stopPropagation();
-              setIsDeleteConfirmOpen(false);
-            }
-          }}
+          scrimClassName="s01-modal-scrim"
+          panelClassName="s01-modal-panel"
+          ariaLabelledBy="s04-delete-draft-title"
         >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s04-delete-draft-title"
-          >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon is-danger" aria-hidden="true">
@@ -3979,31 +3972,19 @@ export function DocumentStudio({
                 <span>{isDeleting ? 'Menghapus…' : 'Ya, Hapus Draft'}</span>
               </button>
             </div>
-          </div>
-        </div>
+        </MotionModalDialog>
       )}
 
-      {isResetConfirmOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setIsResetConfirmOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setIsResetConfirmOpen(false);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s04-reset-draft-title"
-          >
+      <MotionModalDialog
+        isOpen={isResetConfirmOpen}
+        onClose={() => setIsResetConfirmOpen(false)}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) setIsResetConfirmOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s04-reset-draft-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -4051,31 +4032,18 @@ export function DocumentStudio({
                 <span>Ya, Susun Ulang Naskah</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
 
-      {isImageModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setIsImageModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setIsImageModalOpen(false);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s04-image-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={isImageModalOpen}
+        onClose={() => setIsImageModalOpen(false)}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) setIsImageModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s04-image-modal-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -4177,31 +4145,20 @@ export function DocumentStudio({
                 <span>Sisipkan Logo Madrasah</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
 
-      {isDiffModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setIsDiffModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setIsDiffModalOpen(false);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel s04-diff-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s04-diff-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={isDiffModalOpen}
+        onClose={() => setIsDiffModalOpen(false)}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) setIsDiffModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel s04-diff-modal"
+        ariaLabelledBy="s04-diff-modal-title"
+      >
+        {isDiffModalOpen && (
+          <>
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -4314,30 +4271,22 @@ export function DocumentStudio({
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
-      {isCheckpointModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setIsCheckpointModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setIsCheckpointModalOpen(false);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s04-checkpoint-title"
-          >
+          </>
+        )}
+      </MotionModalDialog>
+
+      <MotionModalDialog
+        isOpen={isCheckpointModalOpen}
+        onClose={() => setIsCheckpointModalOpen(false)}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) setIsCheckpointModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s04-checkpoint-title"
+      >
+        {isCheckpointModalOpen && (
+          <>
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -4414,31 +4363,22 @@ export function DocumentStudio({
                 </ul>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModalDialog>
 
-      {isMailMergeModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setIsMailMergeModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setIsMailMergeModalOpen(false);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel s04-diff-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s04-mailmerge-title"
-          >
+      <MotionModalDialog
+        isOpen={isMailMergeModalOpen}
+        onClose={() => setIsMailMergeModalOpen(false)}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) setIsMailMergeModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel s04-diff-modal"
+        ariaLabelledBy="s04-mailmerge-title"
+      >
+        {isMailMergeModalOpen && (
+          <>
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -4532,9 +4472,9 @@ export function DocumentStudio({
                 Tutup
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModalDialog>
     </section>
   );
 }

@@ -29,7 +29,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { KpiAnimatedNumber, KpiMotionCard, copyTextSafe, useTransientConfirm } from '../KpiMotion';
+import { KpiAnimatedNumber, KpiMotionCard, MotionModalDialog, copyTextSafe, useTransientConfirm } from '../KpiMotion';
 import { ExpandableSearchBar } from '../ExpandableSearchBar';
 import {
   JewelSegmentedBar,
@@ -1795,27 +1795,16 @@ export function CorrespondenceCenter({
       )}
 
       {/* Modal: Buat Dokumen / Pilih Jalur Pembuatan */}
-      {isCreateModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeCreateModal();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              closeCreateModal();
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s01-create-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={isCreateModalOpen}
+        onClose={closeCreateModal}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) closeCreateModal();
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s01-create-modal-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -1881,32 +1870,22 @@ export function CorrespondenceCenter({
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
 
       {/* Modal: Catat Surat Masuk */}
-      {isIncomingModalOpen && onPersistState && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
+      {onPersistState && (
+        <MotionModalDialog
+          isOpen={isIncomingModalOpen}
+          onClose={() => {
+            if (!isSavingIncoming) setIsIncomingModalOpen(false);
+          }}
+          onBackdropMouseDown={(e) => {
             if (e.target === e.currentTarget && !isSavingIncoming) setIsIncomingModalOpen(false);
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isSavingIncoming) {
-              e.stopPropagation();
-              setIsIncomingModalOpen(false);
-            }
-          }}
+          scrimClassName="s01-modal-scrim"
+          panelClassName="s01-modal-panel s01-incoming-modal"
+          ariaLabelledBy="s01-incoming-modal-title"
         >
-          <div
-            className="s01-modal-panel s01-incoming-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s01-incoming-modal-title"
-          >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -2078,8 +2057,7 @@ export function CorrespondenceCenter({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </MotionModalDialog>
       )}
 
       {/* Slide-Over Inspector Drawer: Ringkasan Metadata & Pratinjau Mini Dokumen */}
@@ -2428,27 +2406,20 @@ export function CorrespondenceCenter({
       })()}
 
       {/* Accessible Modal: Konfirmasi Hapus Draft */}
-      {pendingDeleteDoc && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isDeleting) setPendingDeleteDoc(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isDeleting) {
-              e.stopPropagation();
-              setPendingDeleteDoc(null);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s01-delete-draft-title"
-          >
+      <MotionModalDialog
+        isOpen={Boolean(pendingDeleteDoc)}
+        onClose={() => {
+          if (!isDeleting) setPendingDeleteDoc(null);
+        }}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget && !isDeleting) setPendingDeleteDoc(null);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s01-delete-draft-title"
+      >
+        {pendingDeleteDoc && (
+          <>
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon is-danger" aria-hidden="true">
@@ -2495,9 +2466,9 @@ export function CorrespondenceCenter({
                 <span>{isDeleting ? 'Menghapus…' : 'Ya, Hapus Draft'}</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModalDialog>
     </section>
   );
 }

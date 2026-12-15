@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
+import { MotionModalDialog } from '../KpiMotion';
 import type { AppState } from '../../domain/types';
 import type { DocumentIntakeDraft } from '../../domain/persuratan/types';
 import type { DocumentTemplate } from '../../domain/persuratan/templates/types';
@@ -792,27 +793,16 @@ export function PersuratanWorkspace({
       </div>
 
       {/* Unsaved Form / Editor Changes Guard Modal (Safe Emerald Stay CTA + Quiet Danger Leave) */}
-      {pendingTransition && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setPendingTransition(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setPendingTransition(null);
-            }
-          }}
-        >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s03-unsaved-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={Boolean(pendingTransition)}
+        onClose={() => setPendingTransition(null)}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget) setPendingTransition(null);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s03-unsaved-modal-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -848,7 +838,7 @@ export function PersuratanWorkspace({
                 onClick={() => {
                   const target = pendingTransition;
                   setPendingTransition(null);
-                  executeTransition(target);
+                  if (target) executeTransition(target);
                 }}
               >
                 Keluar Tanpa Simpan
@@ -862,9 +852,7 @@ export function PersuratanWorkspace({
                 {dirtySource === 'studio' ? 'Lanjutkan Menyunting Naskah' : 'Lanjutkan Mengisi Form'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
     </div>
   );
 }

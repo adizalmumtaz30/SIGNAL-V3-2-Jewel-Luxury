@@ -9,7 +9,6 @@ import {
   FileSpreadsheet,
   GraduationCap,
   ImagePlus,
-  Loader2,
   Minus,
   Plus,
   RefreshCw,
@@ -678,9 +677,61 @@ export function StudentNeonPanel({
 
       {/* Table */}
       {loading ? (
-        <div className="s5-student-loading-box" role="status">
-          <Loader2 size={20} className="spin" aria-hidden="true" />
-          <span>Memuat data induk siswa dari Neon PostgreSQL…</span>
+        <div
+          className="data-table-wrap"
+          role="status"
+          aria-live="polite"
+          aria-label="Memuat data induk siswa dari Neon PostgreSQL…"
+        >
+          <table className="data-table s5-student-skeleton-table">
+            <thead>
+              <tr>
+                <th className="s5-checkbox-col" />
+                <th scope="col">Siswa</th>
+                <th scope="col">NISN / NIS</th>
+                <th scope="col">Kelas</th>
+                <th scope="col">TTL / Wali</th>
+                <th scope="col">Status</th>
+                <th scope="col" style={{ textAlign: 'right' }}>
+                  Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <tr key={idx}>
+                  <td className="s5-checkbox-col">
+                    <span className="s5-skeleton-block s5-student-skel-check" />
+                  </td>
+                  <td>
+                    <div className="s5-student-cell">
+                      <span className="s5-skeleton-block s5-student-skel-avatar" />
+                      <div className="s5-student-skel-stack">
+                        <span className="s5-skeleton-block s5-student-skel-name" />
+                        <span className="s5-skeleton-block s5-student-skel-sub" />
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className="s5-skeleton-block s5-student-skel-nisn" />
+                  </td>
+                  <td>
+                    <span className="s5-skeleton-block s5-student-skel-pill" />
+                  </td>
+                  <td>
+                    <span className="s5-skeleton-block s5-student-skel-ttl" />
+                  </td>
+                  <td>
+                    <span className="s5-skeleton-block s5-student-skel-pill" />
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <span className="s5-skeleton-block s5-student-skel-action" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <span className="sr-only">Memuat data induk siswa…</span>
         </div>
       ) : paginatedStudents.length > 0 ? (
         <div className="data-table-wrap" data-lenis-prevent-horizontal="true">
@@ -769,8 +820,8 @@ export function StudentNeonPanel({
                     </td>
                     <td>
                       <div className="s5-tnum" style={{ fontSize: '12.5px' }}>
-                        <strong style={{ display: 'block', color: '#0F2922' }}>
-                          {s.nisn || '—'}
+                        <strong style={{ display: 'block', color: s.nisn ? '#0F2922' : '#647972', fontWeight: s.nisn ? 600 : 500 }}>
+                          {s.nisn || 'Belum diisi'}
                         </strong>
                         {s.nis && <small style={{ color: '#526861' }}>NIS: {s.nis}</small>}
                       </div>
@@ -779,8 +830,8 @@ export function StudentNeonPanel({
                       <span className="code-pill s5-tnum">{s.className || 'Belum Diatur'}</span>
                     </td>
                     <td>
-                      <div style={{ fontSize: '12.5px', color: '#27433A' }}>
-                        <span>{birthStr || '—'}</span>
+                      <div style={{ fontSize: '12.5px', color: birthStr ? '#27433A' : '#647972' }}>
+                        <span>{birthStr || 'Belum diisi'}</span>
                         {s.guardianName && (
                           <small style={{ display: 'block', color: '#526861' }}>
                             Wali: {s.guardianName}

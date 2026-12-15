@@ -11,6 +11,7 @@ import {
   History,
   Home,
   Info,
+  Search,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -74,6 +75,11 @@ import { useLenis } from './components/scroll/LenisProvider';
 import { SakalaSplashScreen } from './components/SakalaSplashScreen';
 import { LazyRouteErrorBoundary } from './components/LazyRouteErrorBoundary';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import {
+  ModalSuspenseFallback,
+  NeonSyncStatusBanner,
+  RouteContentSkeleton,
+} from './components/ShellFeedback';
 
 const WorkloadDashboard = lazyWithRetry(() =>
   import('./components/WorkloadDashboard').then((m) => ({ default: m.WorkloadDashboard })),
@@ -1814,7 +1820,7 @@ export default function App() {
         onClickVault={() => {
           navigate('history');
           notify(
-            `Vault aktif · ${workspace.history.length} versi jadwal & ${documentCount} arsip tersinkron di database Neon PostgreSQL.`,
+            `Arsip & riwayat aktif · ${workspace.history.length} versi jadwal & ${documentCount} dokumen tersinkron di database Neon PostgreSQL.`,
             'success'
           );
         }}
@@ -1849,6 +1855,16 @@ export default function App() {
           </div>
 
           <div className="sakala-header-controls">
+            <button
+              type="button"
+              className="s5-topbar-search-btn s5-tooltip-bottom"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              aria-label="Pencarian cepat (Ctrl+K)"
+              data-s5-tooltip="Pencarian cepat (Ctrl+K)"
+            >
+              <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+
             {/* Riwayat Versi & Cadangan Trigger */}
             <button
               className="s5-time-machine-btn is-icon-only s5-tooltip-bottom"
@@ -1902,20 +1918,26 @@ export default function App() {
 
         <div className="content-scroll">
           <div className="page-frame">
+            {storageError && (
+              <NeonSyncStatusBanner
+                message={storageError}
+                onRetry={retrySaveWorkspace}
+              />
+            )}
+
             {workspace.dataMode === 'demo' && (
               <div className="demo-banner">
                 <div className="demo-banner-main">
                   <div className="demo-banner-icon" aria-hidden="true"><Sparkles size={15} /></div>
                   <strong>Mode Demo</strong>
-                  <span
+                  <button
+                    type="button"
                     className="s5-info-icon-trigger s5-tooltip-bottom"
-                    tabIndex={0}
-                    role="img"
                     aria-label="Informasi dataset demonstrasi"
                     data-s5-tooltip="Jadwal dan presensi sudah terverifikasi. Sesuaikan data madrasah Anda sebelum mencetak."
                   >
                     <Info size={12} aria-hidden="true" />
-                  </span>
+                  </button>
                 </div>
                 <div className="demo-banner-actions">
                   <button type="button" onClick={() => navigate('master')}>Sesuaikan Data <ArrowRight size={14} /></button>
@@ -1990,7 +2012,7 @@ export default function App() {
 
             {/* SCREEN 3: STATISTIK BEBAN GURU (NEW) */}
             {screen === 'workload' && (
-              <Suspense fallback={<LoadingScreen />}>
+              <Suspense fallback={<RouteContentSkeleton />}>
                 <WorkloadDashboard
                   state={workspace}
                   onNavigateToSchedule={() => navigate('schedule')}
@@ -2003,7 +2025,7 @@ export default function App() {
 
             {/* SCREEN 4: PRESENSI & ABSENSI GURU (NEW) */}
             {screen === 'attendance' && (
-              <Suspense fallback={<LoadingScreen />}>
+              <Suspense fallback={<RouteContentSkeleton />}>
                 <AttendanceScreen
                   state={workspace}
                   onUpdateState={updateWorkspace}
@@ -2015,7 +2037,7 @@ export default function App() {
 
             {/* SCREEN S01–S05: PUSAT PERSURATAN & ARSIP + GALERI TEMPLATE + FORM DATA AWAL + DOCUMENT STUDIO + FINALISASI */}
             {screen === 'persuratan' && (
-              <Suspense fallback={<LoadingScreen />}>
+              <Suspense fallback={<RouteContentSkeleton />}>
                 <PersuratanWorkspace
                   state={workspace}
                   launchRequest={persuratanLaunch}
@@ -2035,7 +2057,7 @@ export default function App() {
 
             {/* STUDIO KARTU SEKOLAH */}
             {screen === 'cards' && (
-              <Suspense fallback={<LoadingScreen />}>
+              <Suspense fallback={<RouteContentSkeleton />}>
                 <SchoolCardsScreen
                   state={workspace}
                   preselectedStudentIds={cardPreselectedStudentIds}
@@ -2156,7 +2178,7 @@ export default function App() {
 
             {/* SCREEN 11: PENGATURAN HARI AKTIF & JAM KEGIATAN */}
             {screen === 'settings' && (
-              <Suspense fallback={<LoadingScreen />}>
+              <Suspense fallback={<RouteContentSkeleton />}>
                 <SettingsScreen
                   state={workspace}
                   onSettingsChange={handlePeriodConfig}
@@ -2243,7 +2265,7 @@ export default function App() {
       <LazyRouteErrorBoundary routeKey={`${screen}-overlays`} compact>
       {/* Quick Validation Report Modal */}
       {quickValidationOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <QuickValidationModal
             state={workspace}
             report={report!}
@@ -2269,7 +2291,7 @@ export default function App() {
 
       {/* PDF Export Modal */}
       {pdfExportOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <SchedulePdfExportModal
             state={workspace}
             selectedClassId={selectedClass}
@@ -2284,7 +2306,7 @@ export default function App() {
 
       {/* Consolidated Entity Edit Modal (Every deletable entity is editable) */}
       {entityModalTarget && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <EntityEditModal
             isOpen={Boolean(entityModalTarget)}
             target={entityModalTarget}
@@ -2300,7 +2322,7 @@ export default function App() {
 
       {/* V5 Command Palette (Ctrl + K) */}
       {isCommandPaletteOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <CommandPaletteModal
             isOpen={isCommandPaletteOpen}
             onClose={() => setIsCommandPaletteOpen(false)}
@@ -2334,7 +2356,7 @@ export default function App() {
 
       {/* V5 Time Machine Vault Drawer */}
       {isTimeMachineOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <TimeMachineDrawer
             isOpen={isTimeMachineOpen}
             onClose={() => setIsTimeMachineOpen(false)}
@@ -2349,7 +2371,7 @@ export default function App() {
 
       {/* V5 Slide-Over Inspector Drawer */}
       {inspectorTarget && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <InspectorSlideDrawer
             isOpen={Boolean(inspectorTarget)}
             onClose={() => setInspectorTarget(null)}
@@ -2374,7 +2396,7 @@ export default function App() {
 
       {/* Tahap 9: Teacher Assignments & Linked Correspondence Drawer */}
       {teacherAssignmentTargetId && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalSuspenseFallback />}>
           <TeacherAssignmentDrawer
             isOpen={Boolean(teacherAssignmentTargetId)}
             teacher={

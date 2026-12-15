@@ -2436,13 +2436,27 @@
 
   @media (max-width: 767px) {
     .s5-studio-stage-col {
+      position: static;
+      max-height: none;
+      overflow-y: visible;
+      background: #f8faf7;
+      padding-bottom: 4px;
+    }
+
+    .s5-studio-stage-col.is-pinned-mobile {
       position: sticky;
       top: 0;
       z-index: 30;
-      max-height: 55dvh;
+      max-height: 44vh;
+      max-height: 44dvh;
       overflow-y: auto;
-      background: #f8faf7;
+      overscroll-behavior: contain;
       padding-bottom: 6px;
+    }
+
+    .s5-studio-canvas-frame {
+      min-height: 164px;
+      padding: 8px;
     }
 
     .s5-studio-stage-card {
@@ -2577,6 +2591,12 @@
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  .s5-mobile-pin-btn.is-active {
+    background: #064e3b;
+    border-color: #064e3b;
+    color: #ffffff;
   }
 
   /* SmartPhotoFrame Focus & Crop Drawer */
@@ -2748,7 +2768,7 @@
     .s5-studio-tab-btn {
       flex-direction: column;
       gap: 3px;
-      font-size: 10.5px;
+      font-size: 12px;
       padding: 6px 3px;
     }
   }
@@ -3685,6 +3705,7 @@
     .s5-switcher-arrow,
     .s5-nudge-arrows button,
     .s5-canva-icon-btn,
+    .s5-canva-chip-btn,
     .s5-stage-flip-btn {
       min-width: 44px;
       min-height: 44px;

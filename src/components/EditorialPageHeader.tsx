@@ -8,6 +8,8 @@ export interface EditorialHeaderAction {
   onClick: () => void;
   icon?: ReactNode;
   disabled?: boolean;
+  loading?: boolean;
+  loadingLabel?: string;
   title?: string;
   shortcut?: string;
 }
@@ -256,7 +258,18 @@ export function EditorialPageHeader({
                   onClick={secondaryAction.onClick}
                 >
                   {secondaryAction.icon}
-                  <span>{secondaryAction.label}</span>
+                  {secondaryAction.loadingLabel ? (
+                    <span className="s5-btn-label-stack">
+                      <span className={secondaryAction.loading ? 'is-hidden-slot' : undefined} aria-hidden={secondaryAction.loading}>
+                        {secondaryAction.label}
+                      </span>
+                      <span className={secondaryAction.loading ? undefined : 'is-hidden-slot'} aria-hidden={!secondaryAction.loading}>
+                        {secondaryAction.loadingLabel}
+                      </span>
+                    </span>
+                  ) : (
+                    <span>{secondaryAction.label}</span>
+                  )}
                 </button>
               )}
 
@@ -269,7 +282,18 @@ export function EditorialPageHeader({
                   onClick={primaryAction.onClick}
                 >
                   {primaryAction.icon}
-                  <span>{primaryAction.label}</span>
+                  {primaryAction.loadingLabel ? (
+                    <span className="s5-btn-label-stack">
+                      <span className={primaryAction.loading ? 'is-hidden-slot' : undefined} aria-hidden={primaryAction.loading}>
+                        {primaryAction.label}
+                      </span>
+                      <span className={primaryAction.loading ? undefined : 'is-hidden-slot'} aria-hidden={!primaryAction.loading}>
+                        {primaryAction.loadingLabel}
+                      </span>
+                    </span>
+                  ) : (
+                    <span>{primaryAction.label}</span>
+                  )}
                   {primaryAction.shortcut && (
                     <kbd className="s5-btn-kbd">{primaryAction.shortcut}</kbd>
                   )}

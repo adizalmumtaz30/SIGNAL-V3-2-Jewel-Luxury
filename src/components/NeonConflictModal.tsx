@@ -60,7 +60,7 @@ export function NeonConflictModal({
           }}
         >
           <div>
-            <span style={{ display: 'block', fontSize: '11.5px', color: '#4a6b62' }}>
+            <span style={{ display: 'block', fontSize: '12px', color: '#4a6b62' }}>
               Revisi Terakhir Tab Ini
             </span>
             <strong className="s5-tnum" style={{ fontSize: '13px', color: '#103f3e' }}>
@@ -68,7 +68,7 @@ export function NeonConflictModal({
             </strong>
           </div>
           <div>
-            <span style={{ display: 'block', fontSize: '11.5px', color: '#4a6b62' }}>
+            <span style={{ display: 'block', fontSize: '12px', color: '#4a6b62' }}>
               Revisi Terbaru di Neon
             </span>
             <strong className="s5-tnum" style={{ fontSize: '13px', color: '#103f3e' }}>

@@ -354,6 +354,7 @@ export function SettingsScreen({
     left: number;
     openUp: boolean;
   } | null>(null);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
 
   const slotSensors = useSensors(
@@ -366,8 +367,6 @@ export function SettingsScreen({
   const [showCascadeControls, setShowCascadeControls] = useState(false);
   const [showNumberingTechnical, setShowNumberingTechnical] = useState(false);
   const [showSolverTechnical, setShowSolverTechnical] = useState(false);
-  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
-  const headerRef = useRef<HTMLDivElement | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const kopBannerInputRef = useRef<HTMLInputElement | null>(null);
   const lastSyncedSettingsKeyRef = useRef<string>(JSON.stringify(state.settings));
@@ -509,31 +508,6 @@ export function SettingsScreen({
     });
   }, []);
 
-  // Observe luxury header visibility so Floating Save Bar appears only when header is scrolled out
-  useEffect(() => {
-    const el = headerRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const scrollRoot = el.closest('.content-scroll') as HTMLElement | null;
-    const rootEl =
-      scrollRoot && scrollRoot.scrollHeight > scrollRoot.clientHeight + 2
-        ? scrollRoot
-        : null;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry) {
-          setIsHeaderVisible(entry.isIntersecting);
-        }
-      },
-      {
-        root: rootEl,
-        threshold: 0.05,
-      },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   useEffect(() => {
     if (!nonKbmMenuOpen && !insertMenuState) return;
     const handleClickOutside = (event: MouseEvent) => {
@@ -563,7 +537,9 @@ export function SettingsScreen({
         setInsertMenuState(null);
       }
     };
-    const handleScrollClose = () => {
+    const handleScrollClose = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest?.('.s5-row-insert-menu')) return;
       if (insertMenuState) setInsertMenuState(null);
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -949,6 +925,8 @@ export function SettingsScreen({
   };
 
   const handleSave = () => {
+    if (isSavingSettings) return;
+    setIsSavingSettings(true);
     const kbmCount = definitions.filter((d) => d.activityType === 'KBM').length;
     const safeMinVal = Math.max(20, Math.min(90, Number(periodMinutes) || 40));
     const safeMaxWeeklyVal = Math.max(1, Math.min(80, Math.round(Number(maxWeeklyJP) || 24)));
@@ -1002,6 +980,7 @@ export function SettingsScreen({
         state.settings,
       ),
     });
+    window.setTimeout(() => setIsSavingSettings(false), 350);
   };
 
   const handleSaveRef = useRef(handleSave);
@@ -1240,7 +1219,6 @@ export function SettingsScreen({
   return (
     <div className="s5-settings-screen">
       {/* A. Unified Editorial Header */}
-      <div ref={headerRef}>
       <EditorialPageHeader
         kicker="Konfigurasi Madrasah"
         title="Pengaturan Workspace"
@@ -1271,11 +1249,13 @@ export function SettingsScreen({
         }
         primaryAction={{
           label: 'Simpan Pengaturan',
+          loadingLabel: 'Menyimpan…',
+          loading: isSavingSettings,
           icon: <Save size={14} strokeWidth={1.5} />,
           onClick: handleSave,
+          disabled: isSavingSettings,
         }}
       />
-      </div>
 
       {/* B. Sovereign Segmented Tabs + Quiet Live Readout */}
       <JewelSegmentedBar
@@ -1933,14 +1913,19 @@ export function SettingsScreen({
                                       return;
                                     }
                                     const rect = e.currentTarget.getBoundingClientRect();
-                                    const openUp = rect.bottom + 240 > window.innerHeight;
+                                    const menuEstHeight = 250;
+                                    const openUp = rect.bottom + menuEstHeight > window.innerHeight - 12 && rect.top > menuEstHeight;
+                                    const rawTop = openUp ? rect.top - 6 : rect.bottom + 6;
+                                    const safeTop = openUp
+                                      ? Math.max(12, rawTop)
+                                      : Math.min(rawTop, Math.max(12, window.innerHeight - menuEstHeight - 12));
                                     const safeLeft = Math.min(
                                       Math.max(12, rect.right - 220),
-                                      Math.max(12, window.innerWidth - 232),
+                                      Math.max(12, window.innerWidth - 236),
                                     );
                                     setInsertMenuState({
                                       idx,
-                                      top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                      top: safeTop,
                                       left: safeLeft,
                                       openUp,
                                     });
@@ -2979,8 +2964,8 @@ export function SettingsScreen({
         </div>
       )}
 
-      {/* Slim Haute Joaillerie Floating Save Bar — Only visible when Top Header is scrolled out */}
-      {isDirty && !isHeaderVisible && (
+      {/* Slim Floating Save Bar — Always visible whenever settings have unsaved edits */}
+      {isDirty && (
         <div className="s5-floating-save-bar" role="region" aria-label="Bilah simpan cepat pengaturan">
           <div className="s5-floating-save-copy">
             <Save size={15} color="#A8C8BA" aria-hidden="true" />
@@ -2990,6 +2975,7 @@ export function SettingsScreen({
             <button
               type="button"
               className="button button-sm button-quiet s5-floating-save-discard"
+              disabled={isSavingSettings}
               onClick={handleDiscardChanges}
             >
               Kembalikan
@@ -2997,10 +2983,18 @@ export function SettingsScreen({
             <button
               type="button"
               className="button button-sm button-primary s5-floating-save-submit"
+              disabled={isSavingSettings}
               onClick={handleSave}
             >
               <Save size={13} aria-hidden="true" />
-              <span>Simpan Pengaturan</span>
+              <span className="s5-btn-label-stack">
+                <span className={isSavingSettings ? 'is-hidden-slot' : undefined} aria-hidden={isSavingSettings}>
+                  Simpan Pengaturan
+                </span>
+                <span className={isSavingSettings ? undefined : 'is-hidden-slot'} aria-hidden={!isSavingSettings}>
+                  Menyimpan…
+                </span>
+              </span>
             </button>
           </div>
         </div>

@@ -158,7 +158,9 @@ export function OperatorOverviewScreen({
               }
             : occupiedSlots === 0
             ? {
-                label: isGenerating ? 'Menyusun…' : 'Susun Jadwal',
+                label: 'Susun Jadwal',
+                loadingLabel: 'Menyusun…',
+                loading: isGenerating,
                 icon: <WandSparkles size={15} strokeWidth={1.5} aria-hidden="true" />,
                 onClick: onGenerate,
                 disabled: isGenerating,

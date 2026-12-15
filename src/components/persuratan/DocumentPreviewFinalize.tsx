@@ -58,6 +58,7 @@ import { evaluateTataNaskahAuthenticity } from '../../domain/persuratan/studio/t
 import { getEffectivePaperDimensionsMm } from '../../domain/persuratan/studio/contentValidation';
 import { DOCUMENT_KIND_LABELS, DOCUMENT_STATUS_LABELS, formatIndonesianDate } from '../../domain/persuratan/selectors';
 import { LivePreviewViewport } from '../LivePreviewViewport';
+import { MotionModalDialog } from '../KpiMotion';
 import {
   buildSmartVariableValueMap,
   formatChecklistDetailForUser,
@@ -493,9 +494,7 @@ export function DocumentPreviewFinalize({
   const [quickHeadmasterName, setQuickHeadmasterName] = useState(state.settings.headmasterName ?? '');
   const [quickHeadmasterNip, setQuickHeadmasterNip] = useState(state.settings.headmasterNip ?? '');
   const confirmFinalizeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const confirmModalPanelRef = useRef<HTMLDivElement | null>(null);
   const confirmTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const revisionModalPanelRef = useRef<HTMLDivElement | null>(null);
   const revisionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const revisionReasonInputRef = useRef<HTMLTextAreaElement | null>(null);
   const wasConfirmOpenRef = useRef(false);
@@ -505,8 +504,8 @@ export function DocumentPreviewFinalize({
     if (isConfirmModalOpen) {
       wasConfirmOpenRef.current = true;
       const t = window.setTimeout(() => {
-        confirmModalPanelRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
-      }, 15);
+        confirmFinalizeBtnRef.current?.focus();
+      }, 25);
       return () => window.clearTimeout(t);
     }
     if (wasConfirmOpenRef.current) {
@@ -1544,46 +1543,18 @@ export function DocumentPreviewFinalize({
       </div>
 
       {/* Modal 1: Confirmation before Finalizing */}
-      {isConfirmModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isSubmitting) setIsConfirmModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isSubmitting) {
-              e.stopPropagation();
-              setIsConfirmModalOpen(false);
-              return;
-            }
-            if (e.key === 'Tab' && confirmModalPanelRef.current) {
-              const focusables = Array.from(
-                confirmModalPanelRef.current.querySelectorAll<HTMLElement>(
-                  'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-                )
-              );
-              if (focusables.length === 0) return;
-              const first = focusables[0]!;
-              const last = focusables[focusables.length - 1]!;
-              if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last.focus();
-              } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first.focus();
-              }
-            }
-          }}
-        >
-          <div
-            ref={confirmModalPanelRef}
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s05-finalize-confirm-title"
-          >
+      <MotionModalDialog
+        isOpen={isConfirmModalOpen}
+        onClose={() => {
+          if (!isSubmitting) setIsConfirmModalOpen(false);
+        }}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget && !isSubmitting) setIsConfirmModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s05-finalize-confirm-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -1666,51 +1637,21 @@ export function DocumentPreviewFinalize({
                 <span>{isSubmitting ? 'Menerbitkan…' : 'Terbitkan & Unduh PDF'}</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
 
       {/* Modal 2: Create Non-Destructive Revision */}
-      {isRevisionModalOpen && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isSubmitting) setIsRevisionModalOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isSubmitting) {
-              e.stopPropagation();
-              setIsRevisionModalOpen(false);
-              return;
-            }
-            if (e.key === 'Tab' && revisionModalPanelRef.current) {
-              const focusables = Array.from(
-                revisionModalPanelRef.current.querySelectorAll<HTMLElement>(
-                  'textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-                )
-              );
-              if (focusables.length === 0) return;
-              const first = focusables[0]!;
-              const last = focusables[focusables.length - 1]!;
-              if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last.focus();
-              } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first.focus();
-              }
-            }
-          }}
-        >
-          <div
-            ref={revisionModalPanelRef}
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s05-revision-modal-title"
-          >
+      <MotionModalDialog
+        isOpen={isRevisionModalOpen}
+        onClose={() => {
+          if (!isSubmitting) setIsRevisionModalOpen(false);
+        }}
+        onBackdropMouseDown={(e) => {
+          if (e.target === e.currentTarget && !isSubmitting) setIsRevisionModalOpen(false);
+        }}
+        scrimClassName="s01-modal-scrim"
+        panelClassName="s01-modal-panel"
+        ariaLabelledBy="s05-revision-modal-title"
+      >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon" aria-hidden="true">
@@ -1772,9 +1713,7 @@ export function DocumentPreviewFinalize({
                 <span>{isSubmitting ? 'Membuat Draft Revisi…' : 'Buat Draft Revisi Baru'}</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </MotionModalDialog>
     </section>
   );
 }

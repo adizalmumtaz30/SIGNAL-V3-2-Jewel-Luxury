@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { ExpandableSearchBar } from '../ExpandableSearchBar';
+import { MotionModalDialog } from '../KpiMotion';
 import type { AppState } from '../../domain/types';
 import type { DocumentIntakeDraft } from '../../domain/persuratan/types';
 import type { DocumentTemplate } from '../../domain/persuratan/templates/types';
@@ -2415,27 +2416,19 @@ export function DocumentIntakeForm({
         />
       )}
 
-      {isDeleteConfirmOpen && onDeleteDraft && (
-        <div
-          className="s01-modal-scrim"
-          data-lenis-prevent="true"
-          role="presentation"
-          onMouseDown={(e) => {
+      {onDeleteDraft && (
+        <MotionModalDialog
+          isOpen={isDeleteConfirmOpen}
+          onClose={() => {
+            if (!isDeleting) setIsDeleteConfirmOpen(false);
+          }}
+          onBackdropMouseDown={(e) => {
             if (e.target === e.currentTarget && !isDeleting) setIsDeleteConfirmOpen(false);
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !isDeleting) {
-              e.stopPropagation();
-              setIsDeleteConfirmOpen(false);
-            }
-          }}
+          scrimClassName="s01-modal-scrim"
+          panelClassName="s01-modal-panel"
+          ariaLabelledBy="s03-delete-draft-title"
         >
-          <div
-            className="s01-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="s03-delete-draft-title"
-          >
             <div className="s01-modal-head">
               <div className="s01-modal-title-wrap">
                 <div className="s01-modal-icon is-danger" aria-hidden="true">
@@ -2488,8 +2481,7 @@ export function DocumentIntakeForm({
                 <span>{isDeleting ? 'Menghapus…' : 'Ya, Hapus Draft'}</span>
               </button>
             </div>
-          </div>
-        </div>
+        </MotionModalDialog>
       )}
     </section>
   );

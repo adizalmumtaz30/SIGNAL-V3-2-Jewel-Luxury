@@ -143,7 +143,9 @@ export function GeneratorScreen({
             : undefined
         }
         primaryAction={{
-          label: isGenerating ? 'Sedang Menyusun…' : 'Susun Jadwal Otomatis',
+          label: 'Susun Jadwal Otomatis',
+          loadingLabel: 'Sedang Menyusun…',
+          loading: isGenerating,
           icon: <WandSparkles size={15} strokeWidth={1.5} />,
           onClick: triggerGenerateWithOptions,
           disabled: isGenerating || preflightErrors.length > 0,
