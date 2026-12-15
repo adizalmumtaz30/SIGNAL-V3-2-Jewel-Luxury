@@ -406,6 +406,12 @@
   max-width: 100%;
   box-sizing: border-box;
   box-shadow: 0 2px 10px rgba(22, 53, 44, 0.03);
+  contain: layout style;
+}
+
+.master-matrix-row-container + .master-matrix-row-container {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
 }
 
 .master-matrix-row-header {
@@ -464,8 +470,11 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: visible;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  scroll-behavior: auto;
   padding-bottom: 8px;
 }
 
@@ -478,6 +487,10 @@
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 1px 4px rgba(22, 53, 44, 0.04);
+}
+
+.master-class-weekly-block:not(.is-maximized) {
+  contain: layout style paint;
 }
 
 .master-class-block-header {
@@ -581,9 +594,21 @@
 }
 
 .master-class-weekly-table thead th.col-time-th {
-  width: 76px;
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
   text-align: left;
-  padding-left: 8px;
+  padding: 6px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.master-class-weekly-table.is-single-mode thead th.col-time-th {
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
 }
 
 .master-class-weekly-table tbody td {
@@ -600,25 +625,53 @@
 .jp-row-header {
   background: #f8faf8;
   border-right: 1px solid #dbe5de;
-  padding: 4px 6px;
+  padding: 5px 7px;
   text-align: left;
-  white-space: nowrap;
+  vertical-align: middle;
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
+  white-space: normal;
+  overflow: hidden;
+  box-sizing: border-box;
+  background-clip: padding-box;
+}
+
+.master-class-weekly-table.is-single-mode .jp-row-header {
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
 }
 
 .jp-row-header strong {
   display: block;
+  max-width: 100%;
   font-size: 0.75rem;
   font-weight: 700;
   color: #1a4237;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.18;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow: hidden;
+}
+
+.jp-row-header.non-kbm strong {
+  margin-bottom: 2px;
 }
 
 .jp-row-header small {
   display: block;
+  max-width: 100%;
   font-size: 0.75rem;
   color: #5c756d;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Master Matrix Cells */
@@ -734,49 +787,25 @@
 }
 
 .master-non-kbm-slot.upacara {
-  background: repeating-linear-gradient(
-    -45deg,
-    #fffdf7,
-    #fffdf7 5px,
-    #faf3e3 5px,
-    #faf3e3 10px
-  );
+  background: #fdf8ec;
   border: 1px solid #ebd8b5;
   color: #7b5919;
 }
 
 .master-non-kbm-slot.religi {
-  background: repeating-linear-gradient(
-    -45deg,
-    #f5fbf7,
-    #f5fbf7 5px,
-    #e7f6ed 5px,
-    #e7f6ed 10px
-  );
+  background: #edf8f1;
   border: 1px solid #bce2cf;
   color: #17543d;
 }
 
 .master-non-kbm-slot.istirahat {
-  background: repeating-linear-gradient(
-    -45deg,
-    #f8faf9,
-    #f8faf9 5px,
-    #edf3ef 5px,
-    #edf3ef 10px
-  );
+  background: #f3f7f5;
   border: 1px dashed #cadad0;
   color: #36534b;
 }
 
 .master-non-kbm-slot.out-of-kbm {
-  background: repeating-linear-gradient(
-    -45deg,
-    #fafbfb,
-    #fafbfb 5px,
-    #f2f5f4 5px,
-    #f2f5f4 10px
-  );
+  background: #f7f9f8;
   border: 1px dashed #dbe5df;
   color: #7d968e;
   font-style: italic;
@@ -982,9 +1011,9 @@ table.schedule-table thead th,
 }
 
 .schedule-table th.schedule-time-column {
-  width: 84px;
-  min-width: 84px;
-  max-width: 84px;
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
   text-align: center;
   background: #eef5f1;
   color: #154236;
@@ -994,6 +1023,8 @@ table.schedule-table thead th,
   position: sticky;
   left: 0;
   z-index: 8;
+  overflow: hidden;
+  box-sizing: border-box;
   box-shadow: 2px 0 5px rgba(22, 53, 44, 0.04);
 }
 
@@ -1013,15 +1044,18 @@ table.schedule-table thead th,
   background: #f7faf8;
   border-bottom: 1px solid #e8efe9;
   border-right: 1px solid #dce6e0;
-  padding: 6px 4px;
+  padding: 6px 6px;
   text-align: center;
   vertical-align: middle;
-  width: 84px;
-  min-width: 84px;
-  max-width: 84px;
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
   position: sticky;
   left: 0;
   z-index: 4;
+  overflow: hidden;
+  box-sizing: border-box;
+  background-clip: padding-box;
   box-shadow: 2px 0 5px rgba(22, 53, 44, 0.04);
 }
 
@@ -1031,7 +1065,11 @@ table.schedule-table thead th,
   font-weight: 700;
   color: #154236;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow: hidden;
 }
 
 .schedule-table tbody th.period-heading small {
@@ -1040,7 +1078,11 @@ table.schedule-table thead th,
   font-weight: 600;
   color: #4a685e;
   font-variant-numeric: tabular-nums;
-  margin-top: 1px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
 }
 
 .schedule-table tbody th.period-heading.non-kbm-heading {
@@ -1089,37 +1131,19 @@ table.schedule-table tbody td,
 }
 
 .non-kbm-card.is-upacara {
-  background: repeating-linear-gradient(
-    -45deg,
-    #fffdf7,
-    #fffdf7 5px,
-    #faf3e3 5px,
-    #faf3e3 10px
-  );
+  background: #fdf8ec;
   border: 1px solid #ebd8b5;
   color: #7b5919;
 }
 
 .non-kbm-card.is-religi {
-  background: repeating-linear-gradient(
-    -45deg,
-    #f5fbf7,
-    #f5fbf7 5px,
-    #e7f6ed 5px,
-    #e7f6ed 10px
-  );
+  background: #edf8f1;
   border: 1px solid #bce2cf;
   color: #17543d;
 }
 
 .non-kbm-card.is-istirahat {
-  background: repeating-linear-gradient(
-    -45deg,
-    #f8faf9,
-    #f8faf9 5px,
-    #edf3ef 5px,
-    #edf3ef 10px
-  );
+  background: #f3f7f5;
   border: 1px dashed #cadad0;
   color: #36534b;
 }
@@ -1632,7 +1656,7 @@ table.schedule-table tbody td,
 }
 
 .density-compact .jp-row-header {
-  padding: 2px 4px;
+  padding: 3px 6px;
 }
 
 .density-compact .jp-row-header strong {
@@ -1795,7 +1819,7 @@ table.schedule-table tbody td,
 }
 
 /* ========================================================================= */
-/* --- 8. SYNCHRONIZED CROSSHAIR & RULER GUIDES ---                          */
+/* --- 8. SYNCHRONIZED CROSSHAIR & RULER GUIDES (ZERO-JS CSS HOVER) ---      */
 /* ========================================================================= */
 .ruler-col-active {
   background: #e2ede6;
@@ -1815,6 +1839,51 @@ table.schedule-table tbody td,
 .ruler-crosshair-active {
   background: rgba(36, 99, 94, 0.05);
   box-shadow: inset 0 0 0 1px rgba(33, 111, 90, 0.3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html:not(.lenis-scrolling) .master-class-weekly-table tbody tr:hover th.jp-row-header {
+    background: #e2ede6;
+    border-right: 3px solid #216f5a;
+  }
+
+  html:not(.lenis-scrolling) .master-class-weekly-table tbody tr:hover th.jp-row-header strong {
+    color: #0f362c;
+  }
+
+  html:not(.lenis-scrolling) .master-class-weekly-table tbody td:hover {
+    background: rgba(36, 99, 94, 0.05);
+    box-shadow: inset 0 0 0 1px rgba(33, 111, 90, 0.3);
+  }
+
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(2):hover) thead th:nth-child(2),
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(3):hover) thead th:nth-child(3),
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(4):hover) thead th:nth-child(4),
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(5):hover) thead th:nth-child(5),
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(6):hover) thead th:nth-child(6),
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(7):hover) thead th:nth-child(7),
+  html:not(.lenis-scrolling) .master-class-weekly-table:has(tbody td:nth-child(8):hover) thead th:nth-child(8) {
+    background: #e2ede6;
+    color: #0f362c;
+    border-bottom: 2px solid #216f5a;
+  }
+}
+
+html.lenis-scrolling .master-slot-btn:hover,
+html.lenis-scrolling .teacher-matrix-slot-cell:hover,
+html.lenis-scrolling .schedule-cell.has-entry:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+html.lenis-scrolling .master-slot-btn,
+html.lenis-scrolling .master-empty-slot,
+html.lenis-scrolling .teacher-matrix-slot-cell,
+html.lenis-scrolling .schedule-cell,
+html.lenis-scrolling .editor-shortcut-btn,
+html.lenis-scrolling .scv-zoom-fit-btn,
+html.lenis-scrolling .quick-cell-trigger {
+  transition: none;
 }
 
 /* ========================================================================= */
@@ -2868,12 +2937,19 @@ table.schedule-table tbody td,
 .scv-scroll-canvas {
   flex: 1;
   min-height: 160px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: clip;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
+  scroll-behavior: auto;
   padding: 8px;
   background: #fbfdfc;
 }
 
 .scv-class-block.is-maximized .scv-scroll-canvas {
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 16px;
 }
 
@@ -3005,6 +3081,12 @@ table.schedule-table tbody td,
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   gap: 18px;
   align-items: start;
+  contain: layout style;
+}
+
+.teacher-matrix-grid > .scv-class-block:not(.is-maximized):nth-child(n + 4) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 460px;
 }
 
 .teacher-matrix-slot-cell {

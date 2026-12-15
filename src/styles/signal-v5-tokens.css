@@ -94,7 +94,7 @@
    ========================================================================== */
 .s5-crown-bar {
   height: 56px;
-  background: rgba(255, 255, 254, 0.97);
+  background: #FFFFFE;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom: 0.75px solid #D3DFD9;
@@ -105,6 +105,9 @@
   position: sticky;
   top: 0;
   z-index: 50;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: layout style;
   box-shadow: 0 1px 4px rgba(11, 41, 35, 0.03);
 }
 
@@ -1373,7 +1376,7 @@ table.s5-figma-table tbody tr.s5-row-selected:hover td {
   height: 60px;
   min-height: 60px;
   padding: 0 26px;
-  background: rgba(255, 255, 254, 0.97);
+  background: #FFFFFE;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom: 0.75px solid #D3DFD9;
@@ -1385,6 +1388,8 @@ table.s5-figma-table tbody tr.s5-row-selected:hover td {
   position: sticky;
   top: 0;
   z-index: 40;
+  transform: translateZ(0);
+  backface-visibility: hidden;
   contain: layout style;
   transition: background 0.2s ease, box-shadow 0.2s ease;
 }
@@ -4475,9 +4480,10 @@ table.s5-calm-table tbody tr:hover .s5-slot-insert-btn,
 }
 
 .main-shell {
-  background:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(168, 200, 186, 0.1), transparent 65%),
-    var(--s5-canvas-base);
+  background-color: var(--s5-canvas-base);
+  background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(168, 200, 186, 0.1), transparent 65%);
+  background-size: 100% 420px;
+  background-repeat: no-repeat;
   min-width: 0;
 }
 
@@ -5610,11 +5616,11 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   height: 42px;
   min-height: 42px;
   padding: 0 1.38em;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.13);
   color: #F4F8F6;
   border: 1px solid rgba(203, 216, 209, 0.3);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
@@ -6047,6 +6053,13 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
     width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
     padding 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 1025px) {
+  .sidebar {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
 }
 
 .sidebar.sidebar-collapsed {
@@ -8449,16 +8462,20 @@ body {
   overflow-x: clip;
 }
 
+html.lenis,
+html.lenis body {
+  scroll-behavior: auto;
+}
+
 html[data-lenis-locked="true"],
 html[data-lenis-locked="true"] body {
   overflow: hidden;
   overscroll-behavior: none;
 }
 
-[data-lenis-prevent],
+html.lenis [data-lenis-prevent],
+html.lenis [data-lenis-prevent-vertical],
 .lpv-maximized-portal,
-.lpv-stage.is-maximized .lpv-scroll-canvas,
-.scv-class-block.is-maximized .scv-scroll-canvas,
 .s5-drawer-body,
 .s5-palette-results,
 .modal-scrim,
@@ -8469,13 +8486,37 @@ html[data-lenis-locked="true"] body {
   overscroll-behavior: contain;
 }
 
-[data-lenis-prevent-horizontal],
-[data-lenis-inline-scroll],
-.scv-scroll-canvas,
-.lpv-scroll-canvas,
-.s5-daily-table-wrap {
+/* Match/beat lenis.css (.lenis [data-lenis-prevent-horizontal] specificity 0,2,0)
+   so vertical page wheel gestures never stall in Lenis.hasNestedScroll() when crossing horizontal tracks/tables. */
+html.lenis [data-lenis-prevent-horizontal]:not([data-lenis-prevent]):not([data-lenis-prevent-vertical]),
+html.lenis [data-lenis-inline-scroll]:not([data-lenis-prevent]):not([data-lenis-prevent-vertical]),
+html.lenis .scv-scroll-canvas,
+html.lenis .lpv-scroll-canvas,
+html.lenis .s5-daily-table-wrap,
+html.lenis .master-matrix-horizontal-track,
+html.lenis .data-table-wrap,
+html.lenis .s5-figma-table-wrap,
+html.lenis .s5-calm-table-wrap,
+html.lenis .candidate-table-wrap,
+html.lenis .s5-rombel-table-wrap,
+html.lenis .s5-jewel-seg-scroll {
   overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
+}
+
+html.lenis .lpv-stage.is-maximized .lpv-scroll-canvas,
+html.lenis .scv-class-block.is-maximized .scv-scroll-canvas {
+  overscroll-behavior: contain;
+}
+
+html.lenis-scrolling .panel,
+html.lenis-scrolling .kpi-card,
+html.lenis-scrolling .s5-kpi-card,
+html.lenis-scrolling .card,
+html.lenis-scrolling .surface-card,
+html.lenis-scrolling .s5-snapshot-card,
+html.lenis-scrolling .data-table tbody tr {
+  transition: none;
 }
 
 html[data-lenis-motion="reduced"] {

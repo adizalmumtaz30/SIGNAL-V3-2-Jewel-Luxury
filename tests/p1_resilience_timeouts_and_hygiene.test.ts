@@ -150,4 +150,56 @@ describe('P1 Resilience, Network Timeouts, Error Recovery & Code Hygiene', () =>
     expect(serverSrc).toContain('extractJsonFromGeminiText');
     expect(serverSrc).not.toMatch(/\bSIGNAL\b/);
   });
+
+  it('5. Seluruh ResizeObserver menunda update state ke requestAnimationFrame dan memiliki cleanup + guard event', () => {
+    for (const file of [
+      'src/components/ScheduleClassViewport.tsx',
+      'src/components/LivePreviewViewport.tsx',
+      'src/components/persuratan/DocumentStudio.tsx',
+      'src/components/cards/CardStudioCanvas.tsx',
+      'src/components/ui/JewelSegmentedControl.tsx',
+    ]) {
+      const src = readProjectFile(file);
+      expect(src).toContain('new ResizeObserver');
+      expect(src).toContain('requestAnimationFrame');
+      expect(src).toContain('cancelAnimationFrame');
+    }
+
+    const mainSrc = readProjectFile('src/main.tsx');
+    expect(mainSrc).toContain('ResizeObserver loop completed with undelivered notifications.');
+  });
+
+  it('6. Kolom JP/WAKTU terkendali dari overflow ke Senin dan guliran Jadwal bebas hover-rerender & trap vertikal', () => {
+    const schedCss = readProjectFile('src/styles/schedule-redesign.css');
+    expect(schedCss).toContain('width: 104px;');
+    expect(schedCss).toContain('white-space: normal;');
+    expect(schedCss).toContain('overflow: hidden;');
+    expect(schedCss).toContain('overflow-x: auto;\n  overflow-y: clip;');
+    expect(schedCss).toContain('html.lenis-scrolling .master-slot-btn:hover');
+    expect(schedCss).toContain('content-visibility: auto;');
+    expect(schedCss).not.toContain('repeating-linear-gradient');
+
+    const schedSrc = readProjectFile('src/screens/ScheduleScreen.tsx');
+    expect(schedSrc).not.toContain('setHoveredCoordinate');
+    expect(schedSrc).not.toContain('<div className="unplaced-bank-dock" data-lenis-prevent>');
+
+    const viewportSrc = readProjectFile('src/components/ScheduleClassViewport.tsx');
+    expect(viewportSrc).not.toContain('data-lenis-inline-scroll');
+    expect(viewportSrc).toContain('Math.ceil(naturalHeight * scale)');
+
+    const tokensCss = readProjectFile('src/styles/signal-v5-tokens.css');
+    expect(tokensCss).toContain(
+      'html.lenis [data-lenis-prevent-horizontal]:not([data-lenis-prevent]):not([data-lenis-prevent-vertical])',
+    );
+    expect(tokensCss).toContain('background: #FFFFFE;');
+    expect(tokensCss).toContain('background-size: 100% 420px;');
+
+    const lenisSrc = readProjectFile('src/components/scroll/LenisProvider.tsx');
+    expect(lenisSrc).toContain('pendingResizeFrameRef');
+    expect(lenisSrc).toContain('isDirectLenisPreventElement');
+    expect(lenisSrc).toContain('node.matches(LENIS_PREVENT_SELECTORS)');
+    expect(lenisSrc).toContain('autoRaf: true');
+    expect(lenisSrc).toContain('content: rootEl');
+  });
 });
+

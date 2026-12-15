@@ -360,13 +360,24 @@ export function CardStudioCanvas({
       if (maxStageHeightPx && maxStageHeightPx > 80) {
         nextScale = Math.min(nextScale, (maxStageHeightPx - 12) / dims.height);
       }
-      setAutoScale(Math.max(0.18, Math.min(1, nextScale)));
+      const clamped = Math.max(0.18, Math.min(1, nextScale));
+      setAutoScale((prev) => (Math.abs(prev - clamped) < 0.0005 ? prev : clamped));
     };
 
     recalc();
-    const ro = new ResizeObserver(recalc);
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        recalc();
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, [dims.width, dims.height, fixedScale, maxStageHeightPx]);
 
   const effectiveScale = useMemo(() => {

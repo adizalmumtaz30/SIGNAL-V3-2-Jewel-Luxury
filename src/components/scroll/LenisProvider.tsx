@@ -39,6 +39,20 @@ function readReducedMotionPreference(): boolean {
   return window.matchMedia(PREFERS_REDUCED_MOTION_QUERY).matches;
 }
 
+const LENIS_PREVENT_SELECTORS =
+  '[data-lenis-prevent], [data-lenis-prevent-wheel], [data-lenis-prevent-touch], [role="dialog"][aria-modal="true"], .modal-scrim, .modal-panel, .s5-drawer-overlay, .s5-drawer-body, .s01-modal-scrim, .bim-scrim, .nfm-scrim, .s5-palette-overlay, .s5-palette-results, .lpv-maximized-portal, .sidebar, [data-doc-editor="true"], .jewel-rte-shell, select, textarea, input[type="range"]';
+
+/**
+ * Fast O(1) direct element check used inside Lenis's composedPath loop so each
+ * wheel/touch event avoids repeated DOM ancestor traversals.
+ */
+export function isDirectLenisPreventElement(node: EventTarget | null): boolean {
+  if (typeof Element === 'undefined' || !(node instanceof Element)) {
+    return false;
+  }
+  return node.matches(LENIS_PREVENT_SELECTORS);
+}
+
 /**
  * Menentukan apakah node target berada di dalam kontainer khusus (matriks jadwal,
  * kanvas zoom, pratinjau dokumen, modal, drawer, popover, atau kontrol editor)
@@ -48,24 +62,7 @@ export function shouldPreventLenisScroll(node: EventTarget | null): boolean {
   if (typeof Element === 'undefined' || !(node instanceof Element)) {
     return false;
   }
-
-  if (
-    node.closest(
-      '[data-lenis-prevent], [data-lenis-prevent-wheel], [data-lenis-prevent-touch]',
-    )
-  ) {
-    return true;
-  }
-
-  if (
-    node.closest(
-      '[role="dialog"][aria-modal="true"], .modal-scrim, .modal-panel, .s5-drawer-overlay, .s5-drawer-body, .s01-modal-scrim, .bim-scrim, .nfm-scrim, .s5-palette-overlay, .s5-palette-results, .lpv-maximized-portal, .sidebar, [data-doc-editor="true"], .jewel-rte-shell, select, textarea, input[type="range"]',
-    )
-  ) {
-    return true;
-  }
-
-  return false;
+  return Boolean(node.closest(LENIS_PREVENT_SELECTORS));
 }
 
 function hasOpenOverlayLock(): boolean {
@@ -78,7 +75,7 @@ function hasOpenOverlayLock(): boolean {
 function resetInlineScrollCache(): void {
   if (typeof document === 'undefined') return;
   const inlineScrollers = document.querySelectorAll<HTMLElement & { _lenis?: unknown }>(
-    '[data-lenis-inline-scroll], .scv-scroll-canvas, .lpv-scroll-canvas, .s5-daily-table-wrap',
+    '[data-lenis-inline-scroll], [data-lenis-prevent-horizontal], .scv-scroll-canvas, .lpv-scroll-canvas, .s5-daily-table-wrap, .master-matrix-horizontal-track, .data-table-wrap',
   );
   inlineScrollers.forEach((el) => {
     if ('_lenis' in el) {
@@ -185,7 +182,7 @@ export function LenisProvider({ children }: { children: ReactNode }) {
     };
   }, [lenisInstance]);
 
-  // Siklus hidup Lenis client-side dengan pencegahan duplikasi instance (HMR / StrictMode)
+  // Siklus hidup Lenis client-side dengan autoRaf (0 idle wakeups) dan pencegahan duplikasi instance
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return;
@@ -211,17 +208,17 @@ export function LenisProvider({ children }: { children: ReactNode }) {
 
     const instance = new Lenis({
       wrapper: window,
-      content: document.body,
+      content: rootEl,
       eventsTarget: window,
       smoothWheel: true,
       syncTouch: false,
       allowNestedScroll: true,
-      lerp: 0.1,
+      lerp: 0.14,
       wheelMultiplier: 1,
       autoResize: true,
-      autoRaf: false,
+      autoRaf: true,
       respectReducedMotion: true,
-      prevent: (node) => shouldPreventLenisScroll(node),
+      prevent: isDirectLenisPreventElement,
     });
 
     lenisRef.current = instance;
@@ -233,41 +230,16 @@ export function LenisProvider({ children }: { children: ReactNode }) {
     }
     setLenisInstance(instance);
 
-    let rafId = 0;
-    const runFrame = (time: number) => {
-      if (document.hidden) {
-        rafId = 0;
-        return;
-      }
-      instance.raf(time);
-      rafId = window.requestAnimationFrame(runFrame);
-    };
-
-    const startLoop = () => {
-      if (!rafId && !document.hidden) {
-        rafId = window.requestAnimationFrame(runFrame);
-      }
-    };
-
     const handleVisibilityChange = () => {
-      if (document.hidden) {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      } else {
-        startLoop();
+      if (document.hidden && instance.isScrolling === 'smooth') {
+        instance.reset();
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    startLoop();
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-      }
       if (lenisRef.current === instance) {
         lenisRef.current = null;
       }
@@ -287,9 +259,29 @@ export function LenisProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const pendingResizeFrameRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (pendingResizeFrameRef.current && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(pendingResizeFrameRef.current);
+        pendingResizeFrameRef.current = 0;
+      }
+    };
+  }, []);
+
   const resize = useCallback(() => {
-    resetInlineScrollCache();
-    lenisRef.current?.resize();
+    if (typeof window === 'undefined') {
+      resetInlineScrollCache();
+      lenisRef.current?.resize();
+      return;
+    }
+    if (pendingResizeFrameRef.current) return;
+    pendingResizeFrameRef.current = window.requestAnimationFrame(() => {
+      pendingResizeFrameRef.current = 0;
+      resetInlineScrollCache();
+      lenisRef.current?.resize();
+    });
   }, []);
 
   const value = useMemo<LenisContextValue>(

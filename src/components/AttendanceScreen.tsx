@@ -3341,7 +3341,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                         <span>Simpan presensi harian atau input massal terlebih dahulu untuk melihat grafik analitik.</span>
                       </div>
                     ) : effectiveRecapChartMode === 'monthly' ? (
-                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                      <ResponsiveContainer width="100%" height={210} debounce={50} initialDimension={{ width: 520, height: 210 }}>
                         <BarChart
                           data={recapAnalytics.monthlyTrendData}
                           margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
@@ -3387,7 +3387,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                         </BarChart>
                       </ResponsiveContainer>
                     ) : (
-                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                      <ResponsiveContainer width="100%" height={210} debounce={50} initialDimension={{ width: 520, height: 210 }}>
                         <BarChart
                           data={recapAnalytics.statusData}
                           margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
@@ -3816,7 +3816,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                         <span>Simpan presensi harian atau input massal terlebih dahulu untuk melihat grafik analitik.</span>
                       </div>
                     ) : effectiveRecapChartMode === 'monthly' ? (
-                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                      <ResponsiveContainer width="100%" height={210} debounce={50} initialDimension={{ width: 520, height: 210 }}>
                         <BarChart
                           data={recapAnalytics.monthlyTrendData}
                           margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
@@ -3862,7 +3862,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                         </BarChart>
                       </ResponsiveContainer>
                     ) : (
-                      <ResponsiveContainer width="100%" height={210} initialDimension={{ width: 520, height: 210 }}>
+                      <ResponsiveContainer width="100%" height={210} debounce={50} initialDimension={{ width: 520, height: 210 }}>
                         <BarChart
                           data={recapAnalytics.statusData}
                           margin={{ top: 14, right: 12, left: -12, bottom: 4 }}

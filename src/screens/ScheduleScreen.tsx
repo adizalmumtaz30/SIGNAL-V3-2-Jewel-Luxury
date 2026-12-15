@@ -136,19 +136,13 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
   swapTargetMap,
   onExecuteSwapTarget,
 }: WeeklyClassMatrixTableProps) {
-  const [hoveredCoordinate, setHoveredCoordinate] = useState<{ day: Day; jpNo: number } | null>(null);
-
   return (
     <table className={`master-class-weekly-table ${interactiveMode === 'single' ? 'is-single-mode' : ''}`}>
       <thead>
         <tr>
           <th scope="col" className="col-time-th">JP / WAKTU</th>
           {activeDays.map((day) => (
-            <th
-              key={day}
-              scope="col"
-              className={hoveredCoordinate?.day === day ? 'ruler-col-active' : ''}
-            >
+            <th key={day} scope="col">
               {day}
             </th>
           ))}
@@ -160,7 +154,11 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
           if (!tRow.isKbm) {
             return (
               <tr key={`agenda-${tRow.order}`}>
-                <th scope="row" className="jp-row-header non-kbm">
+                <th
+                  scope="row"
+                  className="jp-row-header non-kbm"
+                  title={`${tRow.defaultLabel} (${timeStr})`}
+                >
                   <strong>{tRow.defaultLabel}</strong>
                   <small className="s5-tnum">{timeStr}</small>
                 </th>
@@ -194,10 +192,7 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
           const jpNo = tRow.jpNo!;
           return (
             <tr key={jpNo}>
-              <th
-                scope="row"
-                className={`jp-row-header ${hoveredCoordinate?.jpNo === jpNo ? 'ruler-row-active' : ''}`}
-              >
+              <th scope="row" className="jp-row-header">
                 <strong className="s5-tnum">JP {String(jpNo).padStart(2, '0')}</strong>
                 <small className="s5-tnum">{timeStr}</small>
               </th>
@@ -205,9 +200,6 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
               {activeDays.map((day) => {
                 const slotDef = teachingSlotByKey.get(`${day}|${jpNo}`);
                 const blocked = isSlotBlocked(slotDef);
-                const isCrosshair =
-                  hoveredCoordinate?.day === day &&
-                  hoveredCoordinate?.jpNo === jpNo;
                 const isOver =
                   (interactiveMode === 'single' || dragOverTarget?.classId === clsId) &&
                   dragOverTarget?.day === day &&
@@ -230,12 +222,7 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                     : 'lainnya';
 
                   return (
-                    <td
-                      key={day}
-                      className={isCrosshair ? 'ruler-crosshair-active' : ''}
-                      onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
-                      onMouseLeave={() => setHoveredCoordinate(null)}
-                    >
+                    <td key={day}>
                       <div
                         className={`master-non-kbm-slot ${actClass} ${isOutOfKbm ? 'out-of-kbm' : ''}`}
                         title={
@@ -257,10 +244,7 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                   return (
                     <td
                       key={day}
-                      className={isCrosshair ? 'ruler-crosshair-active' : ''}
                       style={{ position: 'relative' }}
-                      onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
-                      onMouseLeave={() => setHoveredCoordinate(null)}
                       onDragOver={(e) => {
                         if (draggedSlotClassId === clsId || hasAnyDrag) {
                           e.preventDefault();
@@ -383,10 +367,7 @@ const WeeklyClassMatrixTable = memo(function WeeklyClassMatrixTable({
                 return (
                   <td
                     key={day}
-                    className={isCrosshair ? 'ruler-crosshair-active' : ''}
                     style={{ position: 'relative' }}
-                    onMouseEnter={() => setHoveredCoordinate({ day, jpNo })}
-                    onMouseLeave={() => setHoveredCoordinate(null)}
                     onDragOver={(e) => {
                       if (draggedSlotClassId === clsId || hasAnyDrag) {
                         e.preventDefault();
@@ -1579,7 +1560,11 @@ export function ScheduleScreen({
                               if (!tRow.isKbm) {
                                 return (
                                   <tr key={`t-agenda-${teacher.id}-${tRow.order}`}>
-                                    <th scope="row" className="jp-row-header non-kbm">
+                                    <th
+                                      scope="row"
+                                      className="jp-row-header non-kbm"
+                                      title={`${tRow.defaultLabel} (${timeStr})`}
+                                    >
                                       <strong>{tRow.defaultLabel}</strong>
                                       <small className="s5-tnum">{timeStr}</small>
                                     </th>
@@ -1803,7 +1788,7 @@ export function ScheduleScreen({
                 </button>
               </div>
 
-              <div className="unplaced-bank-dock" data-lenis-prevent>
+              <div className="unplaced-bank-dock">
                 <div className="unplaced-dock-header" style={{ flexWrap: 'wrap', gap: '8px' }}>
                   <div className="unplaced-dock-title">
                     <BookOpen size={16} color="#154236" aria-hidden="true" />

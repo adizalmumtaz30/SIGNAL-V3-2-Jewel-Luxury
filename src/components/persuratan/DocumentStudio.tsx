@@ -1318,7 +1318,8 @@ export function DocumentStudio({
     const measure = () => {
       const h = paperEl.scrollHeight;
       const w = paperEl.offsetWidth || dims.widthMm * MM_TO_PX;
-      setEstimatedPages(Math.max(1, Math.ceil(h / singlePagePx)));
+      const nextPages = Math.max(1, Math.ceil(h / singlePagePx));
+      setEstimatedPages((prev) => (prev === nextPages ? prev : nextPages));
       setPaperSizePx((prev) =>
         prev && prev.width === w && prev.height === h ? prev : { width: w, height: h }
       );
@@ -1329,10 +1330,20 @@ export function DocumentStudio({
     };
 
     measure();
-    const ro = new ResizeObserver(() => measure());
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        measure();
+      });
+    });
     ro.observe(paperEl);
     if (vpEl) ro.observe(vpEl);
-    return () => ro.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, [pageSettings.paperSize, pageSettings.orientation, docJson, drawerOpen, outlineOpen, isCanvasMaximized, zoomMode]);
 
   const canonicalDocJson = useMemo(

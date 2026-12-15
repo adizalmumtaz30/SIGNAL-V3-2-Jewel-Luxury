@@ -1219,7 +1219,7 @@ export function WorkloadDashboard({
                       Belum ada hari KBM aktif untuk divisualisasikan.
                     </div>
                   ) : (
-                    <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 560, height: 220 }}>
+                    <ResponsiveContainer width="100%" height={220} debounce={50} initialDimension={{ width: 560, height: 220 }}>
                       <BarChart
                         data={dailyDistribution.items}
                         margin={{ top: 14, right: 12, left: -12, bottom: 4 }}
@@ -1335,7 +1335,7 @@ export function WorkloadDashboard({
                       Tidak ada data guru yang sesuai filter saat ini.
                     </div>
                   ) : (
-                    <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 560, height: 220 }}>
+                    <ResponsiveContainer width="100%" height={220} debounce={50} initialDimension={{ width: 560, height: 220 }}>
                       <BarChart
                         data={teacherChartData}
                         margin={{ top: 14, right: 12, left: -12, bottom: 4 }}

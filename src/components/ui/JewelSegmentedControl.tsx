@@ -362,9 +362,16 @@ export function JewelSegmentedControl<T extends string = string>({
       }
     };
 
+    let rafId = 0;
     const ro =
       typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(syncLayout)
+        ? new ResizeObserver(() => {
+            if (rafId) window.cancelAnimationFrame(rafId);
+            rafId = window.requestAnimationFrame(() => {
+              rafId = 0;
+              syncLayout();
+            });
+          })
         : null;
     if (ro && trackRef.current) {
       ro.observe(trackRef.current);
@@ -382,6 +389,7 @@ export function JewelSegmentedControl<T extends string = string>({
 
     return () => {
       cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
       ro?.disconnect();
     };
   }, [activeIndex, applyImmediate, items, measured, measureChip]);

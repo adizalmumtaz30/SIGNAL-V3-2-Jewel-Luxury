@@ -53,18 +53,30 @@ export function ScheduleClassViewport({
 
     const updateWidth = () => {
       const next = el.clientWidth;
-      if (next > 60) setContainerWidth(next);
+      if (next > 60) {
+        setContainerWidth((prev) => (prev === next ? prev : next));
+      }
     };
     updateWidth();
 
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateWidth);
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateWidth();
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, [isMaximized, variant]);
 
   const innerAvailableWidth = Math.max(220, containerWidth - (isMaximized ? 32 : 8));
-  const minTableWidth = variant === 'single' ? 740 : 650;
+  const minTableWidth = variant === 'single' ? 760 : 680;
   const tableBaseWidth =
     variant === 'single' || isMaximized
       ? Math.max(minTableWidth, innerAvailableWidth)
@@ -84,10 +96,20 @@ export function ScheduleClassViewport({
     updateContent();
 
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateContent);
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateContent();
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [tableBaseWidth, isMaximized, children]);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [tableBaseWidth, isMaximized]);
 
   useEffect(() => {
     if (isMaximized) {
@@ -220,7 +242,7 @@ export function ScheduleClassViewport({
   const naturalWidth = contentSize?.width ?? tableBaseWidth;
   const naturalHeight = contentSize?.height ?? 420;
   const scaledWidth = Math.max(120, Math.round(naturalWidth * scale));
-  const scaledHeight = Math.max(120, Math.round(naturalHeight * scale));
+  const scaledHeight = Math.max(120, Math.ceil(naturalHeight * scale));
 
   const blockNode = (
     <div
@@ -272,7 +294,6 @@ export function ScheduleClassViewport({
         ref={canvasRef}
         className="scv-scroll-canvas"
         data-lenis-prevent={isMaximized ? 'true' : undefined}
-        data-lenis-inline-scroll={!isMaximized ? 'true' : undefined}
         data-lenis-prevent-horizontal={!isMaximized ? 'true' : undefined}
       >
         <div

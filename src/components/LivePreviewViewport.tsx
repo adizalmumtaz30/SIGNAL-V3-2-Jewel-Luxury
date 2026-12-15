@@ -100,14 +100,26 @@ export function LivePreviewViewport({
 
     const updateWidth = () => {
       const next = el.clientWidth;
-      if (next > 40) setContainerWidth(next);
+      if (next > 40) {
+        setContainerWidth((prev) => (prev === next ? prev : next));
+      }
     };
     updateWidth();
 
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateWidth);
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateWidth();
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, [isMaximized, paperWidthMm, paperHeightMm]);
 
   // Observe natural rendered content size so CSS transform scale leaves zero dead vertical gap
@@ -125,10 +137,20 @@ export function LivePreviewViewport({
     updateContent();
 
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateContent);
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateContent();
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [paperWidthPx, paperHeightPx, isMaximized, children]);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [paperWidthPx, paperHeightPx, isMaximized]);
 
   // Focus into maximized dialog on open, trap Tab inside, and restore trigger focus on close
   useEffect(() => {
