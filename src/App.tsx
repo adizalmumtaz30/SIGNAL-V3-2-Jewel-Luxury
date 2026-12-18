@@ -14,10 +14,9 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
   UserCheck,
   Users,
-  WandSparkles,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -142,6 +141,7 @@ import { HistoryAndBackupScreen } from './screens/HistoryAndBackupScreen';
 import type { PersuratanLaunchRequest } from './domain/persuratan/types';
 import { buildSkTeachingLaunchPayload } from './domain/persuratan/assignments/teacherIntegration';
 import { createSnapshot } from './storage/snapshotEngine';
+import { getPersonalOperatorIdentity } from './utils/personalIdentity';
 
 export {
   OperatorOverviewScreen,
@@ -167,7 +167,7 @@ const navGroups: NavGroup[] = [
       { id: 'overview', label: 'Beranda', icon: Home },
       { id: 'master', label: 'Data Master', icon: DatabaseIcon },
       { id: 'requirements', label: 'Kebutuhan & Alokasi', icon: BookOpen },
-      { id: 'generator', label: 'Generator Jadwal', icon: WandSparkles },
+      { id: 'generator', label: 'Penyusun Jadwal', icon: SlidersHorizontal },
     ],
   },
   {
@@ -206,15 +206,7 @@ function csvCell(value: string) { return `"${value.replaceAll('"', '""')}"`; }
 export default function App() {
   const [workspace, setWorkspace] = useState<AppState | null>(null);
   const [ready, setReady] = useState(false);
-  const [showIntroSplash, setShowIntroSplash] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-      return window.sessionStorage.getItem('sakala_intro_seen') !== '1';
-    } catch {
-      return false;
-    }
-  });
+  const [showIntroSplash, setShowIntroSplash] = useState<boolean>(false);
   const handleIntroSplashDone = useCallback(() => {
     try {
       window.sessionStorage.setItem('sakala_intro_seen', '1');
@@ -1845,7 +1837,7 @@ export default function App() {
             </button>
             <div className="s5-topbar-inline-brand">
               <span className="s5-topbar-route-title">
-                {screen === 'overview' ? 'Ringkasan Operasional' : currentTitle}
+                {screen === 'overview' ? 'Beranda' : currentTitle}
               </span>
               <span className="s5-topbar-sep" aria-hidden="true" />
               <span className="s5-topbar-school-meta" aria-label="Identitas madrasah aktif">
@@ -1903,16 +1895,21 @@ export default function App() {
               )}
             </button>
 
-            {/* Admin Avatar Ring */}
-            <button
-              type="button"
-              className="s5-admin-ring s5-tooltip-bottom"
-              onClick={() => navigate('settings')}
-              data-s5-tooltip="Operator Madrasah · Pengaturan Identitas"
-              aria-label="Profil Operator Madrasah"
-            >
-              OP
-            </button>
+            {/* Personal Operator / School Monogram */}
+            {(() => {
+              const identity = getPersonalOperatorIdentity(workspace.settings);
+              return (
+                <button
+                  type="button"
+                  className="s5-admin-ring s5-tooltip-bottom"
+                  onClick={() => navigate('settings')}
+                  data-s5-tooltip={identity.tooltip}
+                  aria-label={identity.tooltip}
+                >
+                  {identity.initials}
+                </button>
+              );
+            })()}
           </div>
         </header>
 
@@ -1928,13 +1925,13 @@ export default function App() {
             {workspace.dataMode === 'demo' && (
               <div className="demo-banner">
                 <div className="demo-banner-main">
-                  <div className="demo-banner-icon" aria-hidden="true"><Sparkles size={15} /></div>
-                  <strong>Mode Demo</strong>
+                  <div className="demo-banner-icon" aria-hidden="true"><BookOpen size={15} /></div>
+                  <strong>Data Contoh Madrasah</strong>
                   <button
                     type="button"
                     className="s5-info-icon-trigger s5-tooltip-bottom"
-                    aria-label="Informasi dataset demonstrasi"
-                    data-s5-tooltip="Jadwal dan presensi sudah terverifikasi. Sesuaikan data madrasah Anda sebelum mencetak."
+                    aria-label="Informasi data contoh madrasah"
+                    data-s5-tooltip="Jadwal dan presensi ini adalah contoh awal. Ganti dengan data madrasah Anda sebelum dicetak."
                   >
                     <Info size={12} aria-hidden="true" />
                   </button>
@@ -1946,7 +1943,7 @@ export default function App() {
                     className="demo-banner-close"
                     onClick={() => updateWorkspace((current) => ({ ...current, dataMode: 'custom' }))}
                     aria-label="Sembunyikan banner"
-                    data-s5-tooltip="Tutup mode demo"
+                    data-s5-tooltip="Sembunyikan info data contoh"
                   >
                     <X size={14} />
                   </button>
@@ -2197,31 +2194,22 @@ export default function App() {
             </LazyRouteErrorBoundary>
           </div>
 
-          <footer className="app-footer" aria-label="Kolofon Sistem SAKALA">
+          <footer className="app-footer" aria-label="Kolofon Madrasah">
             <div className="s5-colophon-brand">
-              <span className="s5-colophon-wordmark">© 2026 SAKALA Academic Studio</span>
-              <span className="s5-colophon-divider" aria-hidden="true" />
-              <span className="s5-colophon-school">
+              <span className="s5-colophon-wordmark">
                 {workspace.settings.schoolName || 'Madrasah Tsanawiyah'}
               </span>
               <span className="s5-colophon-divider" aria-hidden="true" />
-              <span className="s5-colophon-sub">Tata Kelola Jadwal, Presensi &amp; Persuratan</span>
+              <span className="s5-colophon-school">
+                Tahun Pelajaran {workspace.settings.academicYear} · Semester {workspace.settings.semester}
+              </span>
+              <span className="s5-colophon-divider" aria-hidden="true" />
+              <span className="s5-colophon-sub">SAKALA</span>
             </div>
             <div className="s5-colophon-telemetry">
-              <span
-                className={`s5-live-db-pill ${storageError ? 'is-error' : 'is-healthy'}`}
-                role="status"
-              >
-                <span
-                  className={`s5-live-pulse-dot ${storageError ? 'is-error' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {storageError
-                    ? 'Sinkronisasi terganggu · Mode lokal'
-                    : 'Database Neon PostgreSQL aktif'}
-                </span>
-                {storageError && (
+              {storageError ? (
+                <span className="s5-live-db-pill is-error" role="status">
+                  <span>Penyimpanan tertunda · Mode lokal</span>
                   <button
                     type="button"
                     className="s5-live-retry-btn"
@@ -2229,8 +2217,12 @@ export default function App() {
                   >
                     Coba Hubungkan Ulang
                   </button>
-                )}
-              </span>
+                </span>
+              ) : (
+                <span className="s5-colophon-saved" role="status">
+                  Tersimpan otomatis
+                </span>
+              )}
             </div>
           </footer>
         </div>

@@ -10,7 +10,6 @@ import {
   Palette,
   Printer,
   SlidersHorizontal,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import type { AppState } from '../domain/types';
@@ -454,13 +453,13 @@ export function SchedulePdfExportModal({
     id: ExportType;
     title: string;
     sub: string;
-    icon: typeof Sparkles;
+    icon: typeof Layers;
   }> = [
     {
       id: 'all_single_page',
       title: 'Semua Kelas Terpadu',
       sub: includeRecapPage ? 'Matriks + Rekap JP & TTD' : 'Matriks Seluruh Kelas',
-      icon: Sparkles,
+      icon: Layers,
     },
     {
       id: 'class',

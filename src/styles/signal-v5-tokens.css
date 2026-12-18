@@ -423,6 +423,8 @@
   max-width: 90vw;
   background: #FFFFFF;
   border-left: 0.75px solid #CCD8D2;
+  border-radius: 14px 0 0 14px;
+  overflow: hidden;
   box-shadow: var(--s5-shadow-drawer);
   z-index: 210;
   display: flex;
@@ -938,32 +940,27 @@
   pointer-events: none;
 }
 
-/* Tier 2 Porcelain Editorial Page Header */
+/* Tier 2 Canvas-Integrated Editorial Page Header */
 .s5-page-header {
   position: relative;
   overflow: visible;
   z-index: 20;
-  margin-bottom: 0;
+  margin-bottom: 4px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 20px;
+  align-items: flex-end;
+  gap: 16px 20px;
   flex-wrap: wrap;
-  padding: 20px 24px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #FFFFFF 0%, #F7FAF8 62%, #EEF4F1 100%);
-  border: 0.75px solid #D3DFD9;
-  box-shadow: var(--s5-shadow-resting), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  padding: 4px 2px 16px;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(18, 64, 55, 0.11);
+  box-shadow: none;
 }
 
 .s5-page-header::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 24px;
-  right: 24px;
-  height: 1.5px;
-  background: linear-gradient(90deg, rgba(18, 64, 55, 0.55), rgba(168, 200, 186, 0.7), transparent);
+  display: none;
 }
 
 /* .s5-page-kicker, .s5-page-title, and .s5-page-subtitle live cleanly in sakala-design-system.css (@layer figma-components) */
@@ -2920,9 +2917,10 @@ body {
 .page-heading-kicker,
 .hero .kicker,
 .overview-focal-kicker {
-  font-size: 0.75rem;
+  font-size: 0.78125rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .btn,
@@ -2941,7 +2939,8 @@ body {
 .master-class-weekly-table th {
   font-size: 0.78125rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
+  text-transform: none;
 }
 
 .tbl td,
@@ -4700,11 +4699,11 @@ table.s5-calm-table tbody tr:hover .s5-slot-insert-btn,
 }
 
 .s5-panel-kicker {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--s5-gold-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: #536B63;
   margin-bottom: 2px;
 }
 
@@ -4730,12 +4729,12 @@ table.s5-rombel-table {
 }
 
 table.s5-rombel-table thead th {
-  background: #F6F9F7;
-  color: var(--s5-ink-tertiary);
-  font-size: 12px;
+  background: #F7FAF8;
+  color: #4E665E;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 11px 14px;
   border-bottom: 1px solid #E3EBE6;
   text-align: left;
@@ -4911,7 +4910,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   margin-top: 1px;
 }
 
-/* Right Obsidian Priority Workflow Panel */
+/* Right Warm Archival Checklist Note Panel */
 .panel.s5-priority-panel {
   display: flex;
   flex-direction: column;
@@ -4920,18 +4919,20 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  background: #FAF7F0;
+  border: 1px solid #E5DFD0;
+  color: #142D26;
 }
 
 .s5-priority-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.36em 0.9em;
-  border-radius: 8px;
-  background: rgba(168, 200, 186, 0.16);
-  border: 0.75px solid rgba(203, 216, 209, 0.42);
-  color: #DCECE4;
-  font-family: var(--font-mono);
+  padding: 0.25em 0.7em;
+  border-radius: 7px;
+  background: #F1ECE0;
+  border: 1px solid #DFD7C4;
+  color: #4D625A;
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -4947,26 +4948,26 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.065);
-  border: 0.75px solid rgba(255, 255, 255, 0.13);
-  color: #FFFFFF;
+  padding: 13px 14px;
+  border-radius: 11px;
+  background: #FFFFFF;
+  border: 1px solid #E6E0D3;
+  color: #142D26;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .s5-priority-step:hover {
-  background: rgba(255, 255, 255, 0.115);
-  border-color: rgba(203, 216, 209, 0.45);
-  transform: translateY(-1px);
+  background: #FCFDFB;
+  border-color: #B7CBC1;
+  box-shadow: 0 3px 10px rgba(15, 38, 32, 0.05);
 }
 
 .s5-priority-num {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -4976,15 +4977,15 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 }
 
 .s5-priority-num.is-done {
-  background: rgba(82, 196, 152, 0.22);
-  border: 0.75px solid rgba(82, 196, 152, 0.55);
-  color: #8DE0BC;
+  background: #E9F5EF;
+  border: 1px solid #C4E2D3;
+  color: #165B43;
 }
 
 .s5-priority-num.is-pending {
-  background: rgba(168, 200, 186, 0.16);
-  border: 0.75px solid rgba(203, 216, 209, 0.42);
-  color: #DCECE4;
+  background: #F7F2E6;
+  border: 1px solid #E4D8BE;
+  color: #7D5518;
 }
 
 .s5-priority-copy {
@@ -4994,17 +4995,22 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 
 .s5-priority-copy strong {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #F4F8F6;
+  color: #102B24;
   line-height: 1.3;
 }
 
 .s5-priority-copy small {
   display: block;
-  font-size: 12px;
-  color: rgba(215, 231, 223, 0.82);
+  font-size: 12.5px;
+  color: #556C64;
   margin-top: 2px;
+}
+
+.s5-priority-chevron {
+  color: #758B83;
+  flex-shrink: 0;
 }
 
 .s5-priority-actions {
@@ -6099,7 +6105,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   width: calc(100% - 76px);
 }
 
-/* 25.0 Ambient Platinum-Sage Spotlight & Khatam Octagram Ornaments */
+/* 25.0 Calm Archival Sidebar Depth */
 .sakala-sidebar-ambient {
   position: absolute;
   top: -42px;
@@ -6108,9 +6114,8 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   height: 240px;
   background: radial-gradient(
     circle,
-    rgba(168, 200, 186, 0.14) 0%,
-    rgba(77, 115, 104, 0.06) 45%,
-    transparent 72%
+    rgba(168, 200, 186, 0.05) 0%,
+    transparent 70%
   );
   pointer-events: none;
   z-index: 0;
@@ -6120,7 +6125,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   position: absolute;
   width: 184px;
   height: 184px;
-  opacity: 0.055;
+  opacity: 0.025;
   pointer-events: none;
   z-index: 0;
 }
@@ -6137,7 +6142,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 
 .sidebar.sidebar-collapsed .sakala-sidebar-ornament.is-top {
   right: -68px;
-  opacity: 0.045;
+  opacity: 0.02;
 }
 
 .sakala-tooltip-anchor {
@@ -6153,7 +6158,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   flex-shrink: 0;
 }
 
-/* 25.1 Brand Header, Sheen Sweep & Institutional Context Strip */
+/* 25.1 Brand Header & Institutional Context Strip */
 .sakala-brand {
   position: relative;
   z-index: 1;
@@ -6199,13 +6204,10 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
-  border: 1px solid rgba(203, 216, 209, 0.42);
-  border-radius: 12px;
+  border: 1px solid rgba(203, 216, 209, 0.32);
+  border-radius: 11px;
   background: #0D2720;
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.28),
-    0 0 0 3px rgba(168, 200, 186, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
 
@@ -6219,22 +6221,11 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 }
 
 .v3-brandmark-sheen {
-  position: absolute;
-  inset: -40%;
-  z-index: 2;
-  background: linear-gradient(
-    115deg,
-    transparent 35%,
-    rgba(244, 248, 246, 0.34) 50%,
-    transparent 65%
-  );
-  transform: translateX(-125%) rotate(12deg);
-  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
-  pointer-events: none;
+  display: none;
 }
 
 .sakala-brand-btn:hover .v3-brandmark-sheen {
-  transform: translateX(125%) rotate(12deg);
+  display: none;
 }
 
 .sakala-brand-info {
@@ -7916,12 +7907,10 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   display: grid;
   place-items: center;
   padding: 24px;
-  background-color: #F8FAF8;
-  color: #0B2923;
+  background-color: #FAF8F4;
+  color: #102B24;
   overflow: hidden;
-  transition:
-    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 240ms ease;
 }
 
 .sakala-splash.is-intro-overlay {
@@ -7930,29 +7919,7 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
 
 .sakala-splash.is-exiting {
   opacity: 0;
-  transform: scale(1.015);
   pointer-events: none;
-}
-
-.sakala-splash-atmosphere {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(62% 52% at 50% 42%, rgba(18, 64, 55, 0.055) 0%, transparent 70%),
-    radial-gradient(40% 35% at 50% 56%, rgba(168, 200, 186, 0.14) 0%, transparent 72%);
-}
-
-.sakala-splash-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, rgba(18, 64, 55, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(18, 64, 55, 0.028) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(circle at 50% 48%, #000 10%, transparent 68%);
-  -webkit-mask-image: radial-gradient(circle at 50% 48%, #000 10%, transparent 68%);
 }
 
 .sakala-splash-stage {
@@ -7960,40 +7927,25 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
+  gap: 16px;
   text-align: center;
 }
 
 .sakala-splash-crest-wrap {
   position: relative;
-  width: 96px;
-  height: 96px;
   display: grid;
   place-items: center;
 }
 
-.sakala-splash-aperture {
-  position: absolute;
-  inset: 0;
-  border-radius: 26px;
-  border: 0.75px solid rgba(18, 64, 55, 0.11);
-  background: rgba(255, 255, 255, 0.45);
-  animation: sakalaSplashApertureIn 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
 .sakala-splash-tile {
   position: relative;
-  width: 72px;
-  height: 72px;
-  border-radius: 20px;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
   overflow: hidden;
-  background: #0F352E;
-  border: 1px solid rgba(18, 64, 55, 0.18);
-  box-shadow:
-    0 20px 44px -14px rgba(11, 41, 35, 0.25),
-    0 4px 12px rgba(11, 41, 35, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  animation: sakalaSplashCrestIn 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  background: #12382E;
+  border: 1px solid rgba(18, 64, 55, 0.16);
+  box-shadow: 0 8px 20px -8px rgba(11, 41, 35, 0.22);
 }
 
 .sakala-splash-tile img {
@@ -8003,53 +7955,30 @@ table.s5-rombel-table tbody tr:hover .s5-row-launch-link {
   object-fit: cover;
 }
 
-.sakala-splash-sheen {
-  position: absolute;
-  inset: 0;
-  width: 55%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(237, 243, 240, 0.28) 50%,
-    transparent 100%
-  );
-  pointer-events: none;
-  animation: sakalaSplashSheen 950ms cubic-bezier(0.16, 1, 0.3, 1) 180ms 1 both;
-}
-
 .sakala-splash-wordmark-group {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  animation: sakalaSplashTextIn 480ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+  gap: 6px;
 }
 
 .sakala-splash-title {
   margin: 0;
   font-family: var(--font-serif, 'Fraunces', Georgia, serif);
-  font-size: clamp(1.5rem, 2.5vw, 1.875rem);
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-indent: 0.18em;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
   line-height: 1.1;
-  color: #0B2923;
-}
-
-.sakala-splash-rule {
-  width: 28px;
-  height: 1.5px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #CBD8D1, transparent);
+  color: #102B24;
 }
 
 .sakala-splash-subtitle {
   margin: 0;
   font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.02em;
-  color: #4E645D;
+  color: #536B63;
 }
 
 .sakala-splash-rail {

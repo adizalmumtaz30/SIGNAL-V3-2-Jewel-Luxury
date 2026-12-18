@@ -16,11 +16,30 @@
     --sakala-space-6: 24px;
     --sakala-space-8: 32px;
 
-    --sakala-radius-xs: 6px;
-    --sakala-radius-sm: 8px;
-    --sakala-radius-md: 10px;
-    --sakala-radius-lg: 14px;
-    --sakala-radius-xl: 16px;
+    /* Unified 4-Tier Concentric Radius Scale (Priority 2) */
+    --sakala-r-surface: 18px;
+    --sakala-r-card: 14px;
+    --sakala-r-control: 10px;
+    --sakala-r-pill: 999px;
+
+    /* Align all legacy token families to the 4 concentric tiers */
+    --sakala-radius-xs: var(--sakala-r-control);
+    --sakala-radius-sm: var(--sakala-r-control);
+    --sakala-radius-md: var(--sakala-r-control);
+    --sakala-radius-lg: var(--sakala-r-card);
+    --sakala-radius-xl: var(--sakala-r-surface);
+
+    --s5-r-xs: var(--sakala-r-control);
+    --s5-r-sm: var(--sakala-r-control);
+    --s5-r-md: var(--sakala-r-control);
+    --s5-r-lg: var(--sakala-r-surface);
+
+    --r-xs: var(--sakala-r-control);
+    --r-sm: var(--sakala-r-control);
+    --r-md: var(--sakala-r-card);
+    --r-lg: var(--sakala-r-card);
+    --r-xl: var(--sakala-r-surface);
+    --r-pill: var(--sakala-r-pill);
 
     --sakala-border-hairline: 1px solid #dce6e0;
     --sakala-border-strong: 1px solid #c9d7d0;
@@ -58,9 +77,12 @@
   .s5-editorial-summary-bar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
-    border: var(--sakala-border-hairline);
-    border-radius: var(--sakala-radius-lg);
-    background: var(--sakala-surface-subtle);
+    border-top: 1px solid rgba(18, 64, 55, 0.07);
+    border-bottom: 1px solid rgba(18, 64, 55, 0.07);
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+    background: #f5f9f6;
     overflow: hidden;
   }
 
@@ -70,7 +92,7 @@
     gap: 4px;
     padding: 14px 18px;
     border: none;
-    box-shadow: 1px 0 0 0 #e2ebe6, 0 1px 0 0 #e2ebe6;
+    box-shadow: 1px 0 0 0 rgba(18, 64, 55, 0.06), 0 1px 0 0 rgba(18, 64, 55, 0.06);
     background: transparent;
     text-align: left;
     cursor: pointer;
@@ -78,7 +100,7 @@
   }
 
   .s5-editorial-stat:hover {
-    background: #eef5f1;
+    background: #ebf3ee;
   }
 
   .s5-editorial-stat:focus-visible {
@@ -124,9 +146,9 @@
     font-size: 0.78125rem;
     color: #4b635d;
     padding: 12px 14px;
-    border-radius: var(--sakala-radius-md);
-    background: #f9fbf9;
-    border: 1px dashed #cdd9d3;
+    border-radius: var(--sakala-r-control);
+    background: #f3f7f4;
+    border: none;
   }
 
   /* ------------------------------------------------------------------------
@@ -141,10 +163,10 @@
     flex-wrap: wrap;
     gap: 10px 12px;
     padding: 10px 14px;
-    background: #ffffff;
-    border: 1px solid #dce6e0;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(17, 42, 34, 0.035);
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(18, 64, 55, 0.065);
+    border-radius: var(--sakala-r-card);
+    box-shadow: 0 1px 2px rgba(11, 41, 35, 0.025);
   }
 
   .s5-schedule-toolbar-left {
@@ -161,9 +183,9 @@
     gap: 7px;
     height: 34px;
     padding: 0.35em 0.9em;
-    border-radius: var(--sakala-radius-sm);
-    background: #f4f8f6;
-    border: 1px solid #dce6e0;
+    border-radius: var(--sakala-r-control);
+    background: #eef4f0;
+    border: none;
     font-size: var(--sakala-fs-xs);
     font-weight: 600;
     color: #16483f;
@@ -539,11 +561,11 @@
   }
 
   .s5-page-kicker {
-    font-size: var(--sakala-fs-2xs);
-    font-weight: 600;
-    color: var(--s5-gold-muted, #45685E);
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 0.78125rem;
+    font-weight: 500;
+    color: var(--s5-ink-tertiary, #536B63);
+    letter-spacing: 0.005em;
+    text-transform: none;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -552,101 +574,50 @@
   .s5-page-kicker::before {
     content: "";
     display: inline-block;
-    width: 16px;
+    width: 12px;
     height: 1.5px;
     background: var(--s5-gold-metallic, #4D7368);
     border-radius: 1px;
+    opacity: 0.7;
     flex-shrink: 0;
   }
 
   .s5-editorial-header {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 12px 18px;
-    padding: 14px 20px;
-    margin-bottom: 14px;
-    background: linear-gradient(135deg, #ffffff 0%, #f8fbf9 58%, #eef5f2 100%);
-    border: 1px solid #d2dfd8;
-    border-radius: var(--sakala-radius-xl);
-    box-shadow:
-      0 2px 12px rgba(11, 41, 35, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    gap: 12px 20px;
+    padding: 4px 2px 16px;
+    margin-bottom: 4px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(18, 64, 55, 0.11);
+    border-radius: 0;
+    box-shadow: none;
     flex-wrap: wrap;
     position: relative;
     z-index: 35;
   }
 
   .s5-editorial-header::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 26px;
-    right: 26px;
-    height: 1.5px;
-    background: linear-gradient(
-      90deg,
-      rgba(18, 64, 55, 0.58),
-      rgba(168, 200, 186, 0.72),
-      transparent
-    );
-    pointer-events: none;
+    display: none;
   }
 
-  /* Tier 1 Executive Hero (Beranda) — Obsidian Emerald Enamel + Brushed Platinum */
+  /* Tier 1 Featured Desk Header (Beranda) — Calm Archival Pine Linen */
   .s5-editorial-header.is-featured {
-    padding: 18px 22px;
+    padding: 22px 24px;
+    margin-bottom: 14px;
     overflow: hidden;
-    background:
-      radial-gradient(ellipse at 92% 0%, rgba(168, 200, 186, 0.16), transparent 40%),
-      radial-gradient(ellipse at 8% 110%, rgba(95, 141, 121, 0.24), transparent 46%),
-      linear-gradient(122deg, #0d2f27 0%, #144337 56%, #1c5546 100%);
-    border: 1px solid rgba(203, 216, 209, 0.28);
-    box-shadow:
-      0 14px 32px -8px rgba(11, 41, 35, 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    background: linear-gradient(155deg, #163d32 0%, #113229 100%);
+    border: 1px solid #224f42;
+    border-radius: var(--sakala-radius-xl);
+    box-shadow: 0 8px 22px -10px rgba(11, 41, 35, 0.24);
     align-items: center;
   }
 
-  .s5-editorial-header.is-featured::before {
-    left: 28px;
-    right: 28px;
-    background: linear-gradient(
-      90deg,
-      rgba(203, 216, 209, 0.18),
-      rgba(203, 216, 209, 0.72),
-      rgba(255, 255, 255, 0.16)
-    );
-  }
-
+  .s5-editorial-header.is-featured::before,
   .s5-editorial-header.is-featured::after {
-    content: "";
-    position: absolute;
-    z-index: 0;
-    pointer-events: none;
-    width: 210px;
-    height: 210px;
-    right: 18px;
-    bottom: -74px;
-    border: 1px solid rgba(203, 216, 209, 0.26);
-    border-radius: 50%;
-    background:
-      radial-gradient(
-        circle,
-        rgba(203, 216, 209, 0.12) 0 2px,
-        transparent 2.5px 30px,
-        rgba(203, 216, 209, 0.12) 30.5px 31.5px,
-        transparent 32px 60px
-      ),
-      repeating-conic-gradient(
-        from 0deg,
-        rgba(203, 216, 209, 0.1) 0deg 1deg,
-        transparent 1.2deg 15deg
-      );
-    box-shadow:
-      0 0 0 10px rgba(203, 216, 209, 0.025),
-      0 0 0 20px rgba(203, 216, 209, 0.015);
-    opacity: 0.28;
+    display: none;
   }
 
   .s5-editorial-header-copy {
@@ -955,10 +926,10 @@
 
   .s5-header-readiness-copy small {
     font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #a8c8ba;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: #b7d2c6;
   }
 
   .s5-header-readiness-copy strong {
@@ -1688,12 +1659,177 @@
     vertical-align: middle;
   }
 
-  /* Eliminate double borders / card-inside-card clutter */
+  /* Eliminate double borders / card-inside-card clutter (Priority 1) */
+  .panel,
+  .surface-card,
+  .s5-card-luxury,
+  .master-data-card {
+    --sakala-flush-x: var(--sakala-card-pad, 24px);
+  }
+
+  .s5-att-panel {
+    --sakala-flush-x: 18px;
+  }
+
+  .s5-lux-panel {
+    --sakala-flush-x: 22px;
+  }
+
+  /* Full-bleed flush tables inside cards & panels — no nested box-in-box */
+  .s5-overview-rombel-panel .s5-rombel-table-wrap,
+  .master-data-card > .data-table-wrap,
+  .surface-card > .data-table-wrap,
+  .panel > .data-table-wrap,
+  .surface-card > .candidate-table-wrap,
+  .panel > .candidate-table-wrap,
+  .s5-att-panel > .data-table-wrap,
+  .s5-att-panel > .s5-daily-table-wrap,
+  .s5-lux-panel > .s5-calm-table-wrap,
+  [data-figma-premium="active"] .s5-att-panel > .s5-figma-table-wrap {
+    margin-inline: calc(var(--sakala-flush-x, 24px) * -1);
+    width: calc(100% + var(--sakala-flush-x, 24px) * 2);
+    max-width: none;
+    border: none;
+    border-top: 1px solid #e4ece7;
+    border-bottom: 1px solid #e4ece7;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  /* When a table sits as the very last element inside a card, omit redundant bottom hairline */
+  .surface-card > .data-table-wrap:last-child,
+  .panel > .data-table-wrap:last-child,
+  .surface-card > .candidate-table-wrap:last-child,
+  .panel > .candidate-table-wrap:last-child,
+  .s5-att-panel > .data-table-wrap:last-child,
+  .s5-att-panel > .s5-daily-table-wrap:last-child,
+  .s5-lux-panel > .s5-calm-table-wrap:last-child {
+    border-bottom: none;
+  }
+
+  /* Zero-padded table cards (e.g. RequirementsScreen) already sit flush — strip inner box only */
+  .surface-card[style*="padding: 0"] > .data-table-wrap,
+  .surface-card[style*="padding:0"] > .data-table-wrap {
+    margin-inline: 0;
+    width: 100%;
+    max-width: 100%;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  /* Nested sub-column tables (e.g. Attendance holiday table) — soften side boxes without negative bleed */
+  .s5-att-panel .s5-holiday-table-scroll,
+  [data-figma-premium="active"] .s5-att-panel .s5-holiday-table-scroll {
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Align first & last table column padding with parent card edges */
+  .s5-overview-rombel-panel .s5-rombel-table thead th:first-child,
+  .s5-overview-rombel-panel .s5-rombel-table tbody td:first-child,
+  .master-data-card > .data-table-wrap table.data-table thead th:first-child:not(.s5-checkbox-col),
+  .master-data-card > .data-table-wrap table.data-table tbody td:first-child:not(.s5-checkbox-col),
+  .surface-card:not([style*="padding: 0"]):not([style*="padding:0"]) > .data-table-wrap table.data-table thead th:first-child:not(.s5-checkbox-col),
+  .surface-card:not([style*="padding: 0"]):not([style*="padding:0"]) > .data-table-wrap table.data-table tbody td:first-child:not(.s5-checkbox-col),
+  .surface-card > .candidate-table-wrap table.data-table thead th:first-child,
+  .surface-card > .candidate-table-wrap table.data-table tbody td:first-child,
+  .s5-att-panel > .data-table-wrap table.data-table thead th:first-child:not(.s5-checkbox-col),
+  .s5-att-panel > .data-table-wrap table.data-table tbody td:first-child:not(.s5-checkbox-col),
+  .s5-att-panel > .s5-daily-table-wrap table.s5-daily-table thead th:first-child:not(.s5-checkbox-col),
+  .s5-att-panel > .s5-daily-table-wrap table.s5-daily-table tbody td:first-child:not(.s5-checkbox-col),
+  .s5-lux-panel > .s5-calm-table-wrap table.s5-calm-table thead th:first-child,
+  .s5-lux-panel > .s5-calm-table-wrap table.s5-calm-table tbody td:first-child {
+    padding-left: var(--sakala-flush-x, 24px);
+  }
+
+  .master-data-card > .data-table-wrap table.data-table thead th.s5-checkbox-col:first-child,
+  .master-data-card > .data-table-wrap table.data-table tbody td.s5-checkbox-col:first-child,
+  .s5-att-panel > .data-table-wrap table.data-table thead th.s5-checkbox-col:first-child,
+  .s5-att-panel > .data-table-wrap table.data-table tbody td.s5-checkbox-col:first-child,
+  .s5-att-panel > .s5-daily-table-wrap table.s5-daily-table thead th.s5-checkbox-col:first-child,
+  .s5-att-panel > .s5-daily-table-wrap table.s5-daily-table tbody td.s5-checkbox-col:first-child {
+    width: calc(40px + var(--sakala-flush-x, 24px));
+    min-width: calc(40px + var(--sakala-flush-x, 24px));
+    max-width: calc(40px + var(--sakala-flush-x, 24px));
+    padding-left: calc(var(--sakala-flush-x, 24px) - 6px);
+  }
+
+  .s5-overview-rombel-panel .s5-rombel-table thead th:last-child,
+  .s5-overview-rombel-panel .s5-rombel-table tbody td:last-child,
+  .master-data-card > .data-table-wrap table.data-table thead th:last-child,
+  .master-data-card > .data-table-wrap table.data-table tbody td:last-child,
+  .surface-card:not([style*="padding: 0"]):not([style*="padding:0"]) > .data-table-wrap table.data-table thead th:last-child,
+  .surface-card:not([style*="padding: 0"]):not([style*="padding:0"]) > .data-table-wrap table.data-table tbody td:last-child,
+  .surface-card > .candidate-table-wrap table.data-table thead th:last-child,
+  .surface-card > .candidate-table-wrap table.data-table tbody td:last-child,
+  .s5-att-panel > .data-table-wrap table.data-table thead th:last-child,
+  .s5-att-panel > .data-table-wrap table.data-table tbody td:last-child,
+  .s5-att-panel > .s5-daily-table-wrap table.s5-daily-table thead th:last-child,
+  .s5-att-panel > .s5-daily-table-wrap table.s5-daily-table tbody td:last-child,
+  .s5-lux-panel > .s5-calm-table-wrap table.s5-calm-table thead th:last-child,
+  .s5-lux-panel > .s5-calm-table-wrap table.s5-calm-table tbody td:last-child {
+    padding-right: var(--sakala-flush-x, 24px);
+  }
+
+  /* Flush Persuratan Summary Band inside Beranda Persuratan Panel */
+  .s5-admin-persuratan-panel .s5-editorial-summary-bar {
+    margin-inline: calc(var(--sakala-flush-x, 24px) * -1);
+    width: calc(100% + var(--sakala-flush-x, 24px) * 2);
+    max-width: none;
+  }
+
+  /* Flush Attendance Toolbar Band inside Presensi Panel (removes box-in-box toolbar) */
+  .s5-att-panel > .s5-att-toolbar {
+    margin-inline: calc(var(--sakala-flush-x, 18px) * -1);
+    width: calc(100% + var(--sakala-flush-x, 18px) * 2);
+    max-width: none;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid #e5ede8;
+    border-bottom: 1px solid #e5ede8;
+    border-radius: 0;
+    background: #f8fbf9;
+    padding: 11px var(--sakala-flush-x, 18px);
+  }
+
+  /* Flatten Beranda Priority Checklist Steps into Hairline-Separated Rows (no white boxes inside cream panel) */
+  .panel.s5-priority-panel .s5-priority-list {
+    gap: 0;
+    border-top: 1px solid rgba(133, 108, 66, 0.14);
+  }
+
+  .panel.s5-priority-panel .s5-priority-step {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(133, 108, 66, 0.14);
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 4px;
+  }
+
+  .panel.s5-priority-panel .s5-priority-step:last-child {
+    border-bottom: none;
+  }
+
+  .panel.s5-priority-panel .s5-priority-step:hover {
+    background: rgba(255, 255, 255, 0.65);
+    border-radius: 10px;
+    padding-inline: 10px;
+    margin-inline: -6px;
+    width: calc(100% + 12px);
+    box-shadow: none;
+  }
+
   .s5-pulse-footer {
-    border-top: 1px solid rgba(18, 64, 55, 0.09);
-    padding-top: 16px;
-    margin-top: 16px;
-    gap: 12px;
+    border-top: none;
+    padding-top: 2px;
+    margin-top: 0;
+    gap: 10px;
   }
 
   .s5-pulse-item {
@@ -2321,12 +2457,10 @@
     min-height: 44px;
     height: auto;
     padding: 4px;
-    border-radius: 12px;
-    background: linear-gradient(180deg, #e7efea 0%, #edf3ef 100%);
-    border: 1px solid rgba(18, 64, 55, 0.14);
-    box-shadow:
-      inset 0 1.5px 3px rgba(11, 41, 35, 0.06),
-      0 1px 0 rgba(255, 255, 255, 0.9);
+    border-radius: var(--sakala-r-card);
+    background: #e9f0ec;
+    border: 1px solid transparent;
+    box-shadow: inset 0 1px 2px rgba(11, 41, 35, 0.045);
     max-width: 100%;
     width: fit-content;
   }
@@ -2335,7 +2469,7 @@
     min-height: 36px;
     padding: 3px;
     gap: 3px;
-    border-radius: 10px;
+    border-radius: var(--sakala-r-control);
   }
 
   .sakala-porcelain-tabs.is-full-width {
@@ -2367,7 +2501,7 @@
     min-height: 34px;
     padding: 0 14px;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--sakala-r-control);
     background: transparent;
     color: #4A635B;
     font-family: var(--font-sans);
@@ -3310,6 +3444,12 @@
     gap: 10px;
   }
 
+  .s5-colophon-saved {
+    font-size: 0.78125rem;
+    font-weight: 500;
+    color: #5b726a;
+  }
+
   .s5-live-db-pill {
     display: inline-flex;
     align-items: center;
@@ -4155,10 +4295,32 @@
   }
 
   @media (max-width: 768px) {
-    .s5-editorial-header,
+    .s5-editorial-header {
+      padding: 2px 0 14px;
+      gap: 12px;
+    }
+
     .s5-editorial-header.is-featured {
       padding: 18px 18px;
       gap: 14px;
+    }
+
+    .panel,
+    .surface-card,
+    .s5-card-luxury,
+    .master-data-card {
+      --sakala-flush-x: 16px;
+      padding: 16px;
+    }
+
+    .s5-att-panel {
+      --sakala-flush-x: 14px;
+      padding: 14px;
+    }
+
+    .s5-lux-panel {
+      --sakala-flush-x: 16px;
+      padding: 16px;
     }
 
     .s5-editorial-header-right,
@@ -4181,6 +4343,234 @@
     .s5-drawer-footer .button {
       min-height: 40px;
     }
+  }
+
+  /* ------------------------------------------------------------------------
+     UNIFIED 4-TIER CONCENTRIC RADIUS SYSTEM (PRIORITY 2)
+     Tier 1: 18px (Primary Surfaces, Modals, Hero)
+     Tier 2: 14px (Sub-cards, Drawers, Popovers, Toolbars, Segmented Tracks)
+     Tier 3: 10px (Buttons, Inputs, Selects, Chips, Inner Controls)
+     Tier 4: 999px (Pills, Badges, Avatars, Progress Bars)
+     NOTE: KPI cards (.stat-grid .stat-card, .s5-att-kpi-card) stay untouched.
+     ------------------------------------------------------------------------ */
+
+  /* Tier 1 — Primary Surfaces & Modals (18px) */
+  .panel,
+  .surface-card,
+  .s5-card-luxury,
+  .master-data-card,
+  .s5-att-panel,
+  .s5-lux-panel,
+  .backup-action-card,
+  .modal-panel,
+  .s5-palette-modal,
+  .s5-editorial-header.is-featured,
+  .s07-panel,
+  .s02-controls-card,
+  .s03-form-card,
+  .s5-validation-success-card,
+  .s5-skeleton-panel {
+    border-radius: var(--sakala-r-surface);
+  }
+
+  /* Tier 2 — Right-Docked Drawer Soft Left Corners (14px 0 0 14px) */
+  .s5-drawer-panel {
+    border-radius: var(--sakala-r-card) 0 0 var(--sakala-r-card);
+    overflow: hidden;
+  }
+
+  @media (max-width: 520px) {
+    .s5-drawer-panel {
+      border-radius: 0;
+    }
+  }
+
+  /* Tier 2 — Sub-cards, Toolbars, Popovers & Menus (14px) */
+  .toolbar-card,
+  .s5-schedule-unified-toolbar,
+  .matrix-controls-bar,
+  .s5-rule-popover,
+  .s5-header-overflow-menu,
+  .s5-row-kebab-menu,
+  .s5-dropdown-menu,
+  .s5-preflight-card,
+  .s5-sync-warning-banner,
+  .s5-kaldik-scroll,
+  .s5-modal-suspense-pill,
+  .s02-template-card,
+  .s02-popular-card {
+    border-radius: var(--sakala-r-card);
+  }
+
+  .s5-row-kebab-menu,
+  .s5-header-overflow-menu {
+    padding: 4px;
+  }
+
+  /* Tier 3 — Controls, Buttons, Inputs, Selects & Inner Items (10px) */
+  .button,
+  .icon-button,
+  .s5-topbar-search-btn,
+  .s5-date-stepper-btn,
+  .s5-input-shell,
+  .s5-daily-note-input,
+  .s5-gen-seed-input,
+  .select-with-icon select,
+  .toolbar-card select,
+  .master-filter-select,
+  .master-filter-chip,
+  .s5-schedule-meta-pill,
+  .s5-pulse-item,
+  .s5-priority-num,
+  .s5-row-launch-link,
+  .s5-row-kebab-btn,
+  .s5-row-action-primary,
+  .s5-cand-kpi-box,
+  .s5-cand-class-pill,
+  .s5-kaldik-row,
+  .s5-checkbox-label,
+  .s5-menu-item,
+  .s5-palette-item,
+  .s5-status-segmented,
+  .s5-ghost-action,
+  .s5-btn-obsidian-gold,
+  .s5-admin-empty-callout,
+  .s5-admin-recent-row:hover,
+  .s01-utility-dock,
+  .s02-back-btn,
+  .s02-btn-primary,
+  .s02-btn-secondary,
+  .s02-subnav-util-btn {
+    border-radius: var(--sakala-r-control);
+  }
+
+  /* Tier 4 — Pills, Badges & Compact Chips (999px) */
+  .status-pill,
+  .s5-priority-badge,
+  .s5-master-db-badge,
+  .s5-view-counter-capsule,
+  .s5-header-help-chip,
+  .s5-quick-red-chip,
+  .s5-inline-chip {
+    border-radius: var(--sakala-r-pill);
+  }
+
+  /* ------------------------------------------------------------------------
+     SOFT TONAL SURFACE ARCHITECTURE (PRIORITY 3)
+     Replaces heavy solid outlines with tonal fills + whisper-soft hairlines
+     while preserving crisp contrast on inputs, focus rings, & KPI cards.
+     ------------------------------------------------------------------------ */
+
+  /* Primary cards & panels: whisper hairline + ambient lift instead of hard wireframe */
+  .panel,
+  .surface-card,
+  .s5-card-luxury,
+  .master-data-card,
+  .s5-att-panel,
+  .s5-lux-panel,
+  .backup-action-card,
+  [data-figma-premium="active"] .s5-lux-panel,
+  [data-figma-premium="active"] .s5-master-card {
+    border-color: rgba(18, 64, 55, 0.07);
+    box-shadow:
+      0 1px 2px rgba(11, 41, 35, 0.03),
+      0 10px 26px -18px rgba(11, 41, 35, 0.11);
+  }
+
+  /* Warm archival note panel on Beranda */
+  .panel.s5-priority-panel {
+    border-color: rgba(133, 108, 66, 0.14);
+    box-shadow: 0 1px 2px rgba(90, 70, 35, 0.03);
+  }
+
+  /* Shell chrome: softer topbar hairline & drawer edge */
+  .sakala-topbar {
+    border-bottom: 1px solid rgba(18, 64, 55, 0.075);
+    box-shadow: none;
+  }
+
+  .s5-drawer-panel {
+    border-left: 1px solid rgba(18, 64, 55, 0.08);
+  }
+
+  /* Secondary toolbars & filter strips: calm tonal surface instead of boxed white card */
+  .toolbar-card,
+  .matrix-controls-bar,
+  .s5-workload-filter-bar {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(18, 64, 55, 0.065);
+    box-shadow: 0 1px 2px rgba(11, 41, 35, 0.025);
+  }
+
+  /* Borderless tonal sub-blocks, badges & capsules inside panels */
+  .s5-priority-badge,
+  .s5-priority-num.is-done,
+  .s5-priority-num.is-pending,
+  .s5-view-counter-capsule,
+  .s5-header-help-chip,
+  .s5-master-db-badge,
+  .s5-status-segmented,
+  .s5-sync-warning-banner {
+    border: none;
+    box-shadow: none;
+  }
+
+  .s5-view-counter-capsule,
+  .s5-header-help-chip {
+    background: #edf3ef;
+  }
+
+  .s5-status-segmented {
+    background: #edf3ef;
+  }
+
+  .s5-master-db-badge {
+    background: #eaf2ee;
+  }
+
+  .s5-pulse-item {
+    border: none;
+    background: #f2f6f4;
+  }
+
+  .s5-pulse-item:hover {
+    background: #e7f0ec;
+    transform: translateY(-1px);
+  }
+
+  /* Data Master filter chips: quiet tonal fill when inactive */
+  .master-filter-chip:not(.active) {
+    background: #eff4f1;
+    border-color: transparent;
+  }
+
+  .master-filter-chip:not(.active):hover {
+    background: #e4ede8;
+    border-color: transparent;
+  }
+
+  /* Generator, Validation & Presensi Kaldik sub-cards: soft tonal fill */
+  .s5-preflight-card,
+  .s5-cand-kpi-box,
+  .s5-cand-class-pill,
+  .s5-kaldik-scroll,
+  .s5-kaldik-row {
+    border-color: rgba(18, 64, 55, 0.065);
+    box-shadow: none;
+  }
+
+  .s5-preflight-card,
+  .s5-kaldik-scroll {
+    background: #f4f8f5;
+  }
+
+  /* Soften secondary button & inline utility outlines slightly for visual calm */
+  .button-secondary,
+  .s5-topbar-search-btn,
+  .s5-date-stepper-btn,
+  .s5-ghost-action,
+  .s01-utility-dock {
+    border-color: rgba(18, 64, 55, 0.13);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -4324,10 +4714,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 20px 24px;
-  border-radius: 16px;
-  border: 1px solid #dce6e0;
-  background: #ffffff;
+  padding: 4px 2px 16px;
+  border: none;
+  border-bottom: 1px solid rgba(18, 64, 55, 0.1);
+  border-radius: 0;
+  background: transparent;
 }
 
 .s5-skeleton-kicker {

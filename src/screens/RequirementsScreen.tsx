@@ -11,9 +11,9 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   TrendingUp,
-  WandSparkles,
 } from 'lucide-react';
 import type { AppState, Requirement, ValidationIssue } from '../domain/types';
 import { teachingPeriodsForDay } from '../domain/time';
@@ -326,7 +326,7 @@ export function RequirementsScreen({
             id: 'auto-generate',
             label: 'Susun Jadwal Otomatis',
             description: 'Jalankan penyusunan dari alokasi saat ini',
-            icon: <WandSparkles size={15} strokeWidth={1.5} />,
+            icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
             onClick: () => (criticalIssues.length > 0 && onNavigate ? onNavigate('generator') : onGenerate()),
           },
         ]}

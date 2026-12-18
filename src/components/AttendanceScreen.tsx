@@ -18,7 +18,6 @@ import {
   Minus,
   Plus,
   Save,
-  Sparkles,
   ToggleRight,
   Trash2,
   UserCheck,
@@ -2240,7 +2239,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
               <div className="s5-holiday-alert-banner calm">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <div className="s5-att-kpi-icon emerald" style={{ width: '36px', height: '36px' }}>
-                    <Sparkles size={16} />
+                    <CalendarCheck2 size={16} />
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '0.8125rem', color: '#0B2923' }}>

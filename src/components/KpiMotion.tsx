@@ -154,7 +154,7 @@ export function KpiAnimatedNumber({
   );
 
   const spanRef = useRef<HTMLSpanElement | null>(null);
-  const prevTargetRef = useRef<number | null>(null);
+  const prevTargetRef = useRef<number>(safeValue);
 
   useEffect(() => {
     const node = spanRef.current;
@@ -164,7 +164,7 @@ export function KpiAnimatedNumber({
       return;
     }
 
-    const from = prevTargetRef.current === null ? 0 : prevTargetRef.current;
+    const from = prevTargetRef.current;
     prevTargetRef.current = safeValue;
 
     if (from === safeValue) {

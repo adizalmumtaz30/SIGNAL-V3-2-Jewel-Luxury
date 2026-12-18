@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
-  WandSparkles,
 } from 'lucide-react';
 import type { AppState, ValidationIssue } from '../domain/types';
 import type { validateSchedule } from '../domain/validator';
@@ -27,6 +26,11 @@ import { getOfficialScheduleBasisStatus } from '../domain/persuratan/assignments
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { KpiAnimatedNumber, KpiMotionCard } from '../components/KpiMotion';
 import { Button, TelemetrySpecPill, type ScreenId } from '../components/ScreenPrimitives';
+import {
+  formatIndonesianFullDate,
+  getIndonesianTimeGreeting,
+  getPersonalOperatorIdentity,
+} from '../utils/personalIdentity';
 
 export function OperatorOverviewScreen({
   state,
@@ -119,34 +123,43 @@ export function OperatorOverviewScreen({
     else onNavigate('schedule');
   };
 
+  const operatorIdentity = getPersonalOperatorIdentity(state.settings);
+  const timeGreeting = getIndonesianTimeGreeting(now);
+  const fullDateLabel = formatIndonesianFullDate(now);
+  const schoolDisplay = state.settings.schoolName?.trim() || 'Madrasah';
+
+  const overviewKicker = operatorIdentity.displayName
+    ? `${timeGreeting}, ${operatorIdentity.displayName} · ${fullDateLabel}`
+    : `${timeGreeting} · ${fullDateLabel}`;
+
   const overviewHeroTitle =
     report.valid && occupiedSlots > 0
-      ? 'Jadwal Siap Diterbitkan'
+      ? 'Jadwal sudah rapi dan siap diterbitkan'
       : totalErrors > 0
-      ? `${totalErrors} Bentrok Perlu Diselesaikan`
-      : 'Lengkapi JP & Susun Jadwal';
+      ? `Ada ${totalErrors} bentrok yang perlu dirapikan`
+      : 'Lengkapi alokasi JP untuk menyusun jadwal';
 
   const overviewHeroSubtitle =
     report.valid && occupiedSlots > 0
-      ? 'Seluruh aturan terpenuhi dan bebas bentrok.'
+      ? `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}. Seluruh jam pelajaran sudah tertata tanpa bentrok.`
       : totalErrors > 0
-      ? 'Perbaiki bentrok guru atau kelas sebelum terbit.'
-      : 'Tetapkan kebutuhan JP lalu susun jadwal.';
+      ? `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}. Periksa jadwal guru atau kelas yang bertumpuk sebelum dicetak.`
+      : `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}. Pastikan target JP tiap rombel terisi lalu jalankan penyusunan.`;
 
   return (
     <div className="overview-page-wrapper">
       <EditorialPageHeader
         variant="featured"
-        kicker={`SEMESTER ${state.settings.semester.toUpperCase()} · ${state.settings.academicYear}`}
+        kicker={overviewKicker}
         title={overviewHeroTitle}
         subtitle={overviewHeroSubtitle}
         meta={
           <>
-            <TelemetrySpecPill showDot tone={totalErrors === 0 ? 'emerald' : 'rose'}>
-              {totalErrors === 0 ? 'Bebas Bentrok Wajib' : `${totalErrors} Bentrok Wajib`}
+            <TelemetrySpecPill tone={totalErrors === 0 ? 'emerald' : 'rose'}>
+              {totalErrors === 0 ? 'Bebas bentrok wajib' : `${totalErrors} bentrok wajib`}
             </TelemetrySpecPill>
-            <TelemetrySpecPill>{teacherCount} Guru Aktif</TelemetrySpecPill>
-            <TelemetrySpecPill>{documents.length} Naskah Arsip</TelemetrySpecPill>
+            <TelemetrySpecPill>{teacherCount} guru aktif</TelemetrySpecPill>
+            <TelemetrySpecPill>{documents.length} arsip surat</TelemetrySpecPill>
           </>
         }
         primaryAction={
@@ -161,7 +174,7 @@ export function OperatorOverviewScreen({
                 label: 'Susun Jadwal',
                 loadingLabel: 'Menyusun…',
                 loading: isGenerating,
-                icon: <WandSparkles size={15} strokeWidth={1.5} aria-hidden="true" />,
+                icon: <SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden="true" />,
                 onClick: onGenerate,
                 disabled: isGenerating,
               }
@@ -262,7 +275,7 @@ export function OperatorOverviewScreen({
           onClick={() => onOpenValidationModal()}
         >
           <div className="stat-top">
-            <span>Konflik Keras</span>
+            <span>Bentrok Wajib</span>
             <div className="stat-icon" aria-hidden="true">
               {totalErrors > 0 ? <AlertTriangle size={17} /> : <ShieldCheck size={17} />}
             </div>
@@ -271,9 +284,9 @@ export function OperatorOverviewScreen({
             <strong>
               <KpiAnimatedNumber value={totalErrors} />
             </strong>
-            <span className="stat-unit">Temuan</span>
+            <span className="stat-unit">temuan</span>
           </div>
-          <div className="stat-sub">{totalErrors === 0 ? 'Siap terbit' : 'Perlu ditinjau'}</div>
+          <div className="stat-sub">{totalErrors === 0 ? 'Aman untuk diterbitkan' : 'Perlu diperiksa'}</div>
         </KpiMotionCard>
 
         <KpiMotionCard
@@ -304,11 +317,11 @@ export function OperatorOverviewScreen({
           <div>
             <div className="panel-head" style={{ marginBottom: '14px' }}>
               <div>
-                <div className="s5-panel-kicker">PROGRESS ROMBEL</div>
-                <div className="panel-title">Kesiapan Matriks per Kelas</div>
+                <div className="s5-panel-kicker">Kesiapan Rombel</div>
+                <div className="panel-title">Jadwal per Kelas</div>
               </div>
               <Button variant="secondary" size="sm" icon={CalendarDays} onClick={() => onNavigate('schedule')}>
-                Matriks Lengkap
+                Lihat Semua Kelas
               </Button>
             </div>
 
@@ -316,11 +329,11 @@ export function OperatorOverviewScreen({
               <table className="s5-rombel-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '44px' }}>#</th>
-                    <th>KELAS &amp; TINGKAT</th>
-                    <th>ALOKASI JP</th>
-                    <th>STATUS</th>
-                    <th style={{ textAlign: 'right' }}>BUKA</th>
+                    <th style={{ width: '44px' }}>No</th>
+                    <th>Kelas &amp; Tingkat</th>
+                    <th>Alokasi JP</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Buka</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -360,8 +373,7 @@ export function OperatorOverviewScreen({
                         </td>
                         <td>
                           <span className={`s5-status-inline ${isComplete ? 'is-good' : 'is-warn'}`}>
-                            <span className="s5-status-dot-static" aria-hidden="true" />
-                            {isComplete ? 'Lengkap' : totalReq === 0 ? 'Belum Dialokasi' : 'Perlu Cek'}
+                            {isComplete ? 'Lengkap' : totalReq === 0 ? 'Belum dialokasi' : 'Perlu cek'}
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
@@ -407,7 +419,7 @@ export function OperatorOverviewScreen({
 
             <button type="button" className="s5-pulse-item" onClick={() => onNavigate('history')}>
               <div>
-                <small>Riwayat &amp; Snapshot</small>
+                <small>Riwayat Versi</small>
                 <strong className="s5-tnum">{state.history.length} versi tersimpan</strong>
               </div>
               <ArrowRight size={14} aria-hidden="true" style={{ color: 'var(--s5-ink-tertiary)', flexShrink: 0 }} />
@@ -415,14 +427,14 @@ export function OperatorOverviewScreen({
           </div>
         </div>
 
-        <div className="panel dark s5-priority-panel">
+        <div className="panel s5-priority-panel">
           <div>
             <div className="panel-head" style={{ marginBottom: '14px' }}>
               <div>
-                <div className="s5-panel-kicker">PANDUAN OPERASIONAL</div>
-                <div className="panel-title">Langkah Berikutnya</div>
+                <div className="s5-panel-kicker">Alur Penyusunan</div>
+                <div className="panel-title">Catatan Langkah Kerja</div>
               </div>
-              <span className="s5-priority-badge s5-tnum">3 TAHAP</span>
+              <span className="s5-priority-badge s5-tnum">3 langkah</span>
             </div>
 
             <div className="s5-priority-list">
@@ -438,7 +450,7 @@ export function OperatorOverviewScreen({
                       : `${classCount} rombel aktif sudah lengkap`}
                   </small>
                 </span>
-                <ChevronRight size={15} aria-hidden="true" style={{ color: 'rgba(203, 216, 209, 0.72)', flexShrink: 0 }} />
+                <ChevronRight size={15} aria-hidden="true" className="s5-priority-chevron" />
               </button>
 
               <button type="button" className="s5-priority-step" onClick={() => onNavigate('validation')}>
@@ -446,14 +458,14 @@ export function OperatorOverviewScreen({
                   {validationStepDone ? <Check size={14} aria-hidden="true" /> : '02'}
                 </span>
                 <span className="s5-priority-copy">
-                  <strong>Audit Validasi Aturan</strong>
+                  <strong>Periksa Validasi Aturan</strong>
                   <small className="s5-tnum">
                     {totalErrors === 0
-                      ? 'Bebas bentrok aturan wajib'
+                      ? 'Tidak ada bentrok aturan wajib'
                       : `${totalErrors} bentrok wajib perlu diselesaikan`}
                   </small>
                 </span>
-                <ChevronRight size={15} aria-hidden="true" style={{ color: 'rgba(203, 216, 209, 0.72)', flexShrink: 0 }} />
+                <ChevronRight size={15} aria-hidden="true" className="s5-priority-chevron" />
               </button>
 
               <button type="button" className="s5-priority-step" onClick={() => (publishedReady ? onOpenPdfModal() : onNavigate('schedule'))}>
@@ -466,7 +478,7 @@ export function OperatorOverviewScreen({
                     {publishedReady ? 'Jadwal aktif siap dicetak ke PDF' : 'Terbitkan draf lalu ekspor PDF resmi'}
                   </small>
                 </span>
-                <ChevronRight size={15} aria-hidden="true" style={{ color: 'rgba(203, 216, 209, 0.72)', flexShrink: 0 }} />
+                <ChevronRight size={15} aria-hidden="true" className="s5-priority-chevron" />
               </button>
             </div>
           </div>
@@ -479,7 +491,7 @@ export function OperatorOverviewScreen({
       >
         <div className="s5-admin-persuratan-head">
           <div>
-            <div className="s5-panel-kicker">ADMINISTRASI &amp; PERSURATAN MADRASAH</div>
+            <div className="s5-panel-kicker">Tata Naskah &amp; Arsip</div>
             <div className="panel-title">Ringkasan Persuratan &amp; Arsip</div>
           </div>
           <div className="s5-admin-persuratan-actions">

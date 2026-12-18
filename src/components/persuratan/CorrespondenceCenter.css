@@ -913,7 +913,7 @@
   max-height: 90vh;
   max-height: 90dvh;
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: var(--sakala-r-surface, 18px);
   border: 1px solid #CBD8D1;
   box-shadow: var(--s5-shadow-floating);
   overflow: hidden;

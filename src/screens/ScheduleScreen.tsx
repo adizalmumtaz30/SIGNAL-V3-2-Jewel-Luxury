@@ -26,7 +26,6 @@ import {
   Trash2,
   Undo2,
   Users,
-  WandSparkles,
   XCircle,
 } from 'lucide-react';
 import type { AppState, Day, ScheduleEntry, SchoolClass, Subject, Teacher, TimeSlot } from '../domain/types';
@@ -1018,7 +1017,7 @@ export function ScheduleScreen({
           label: 'Susun Jadwal Otomatis',
           loadingLabel: 'Menyusun…',
           loading: isGenerating,
-          icon: <WandSparkles size={15} strokeWidth={1.5} />,
+          icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
           onClick: onGenerate,
           disabled: isGenerating,
         }}

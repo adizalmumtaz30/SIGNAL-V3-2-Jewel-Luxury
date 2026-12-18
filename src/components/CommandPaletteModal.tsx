@@ -19,7 +19,6 @@ import {
   Database,
   Home,
   BookOpen,
-  WandSparkles,
   Settings,
   X,
 } from 'lucide-react';
@@ -322,10 +321,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       {
         id: 'nav-generator',
         category: 'Aksi Cepat',
-        title: 'Buka Generator Jadwal Otomatis',
-        subtitle: 'Jalankan penyusunan jadwal otomatis anti-bentrok & bandingkan kandidat',
-        searchTokens: 'generator otomatis susun jadwal solver anti bentrok',
-        icon: <WandSparkles size={16} color="#124037" aria-hidden="true" />,
+        title: 'Buka Penyusun Jadwal Otomatis',
+        subtitle: 'Jalankan penyusunan jadwal bebas bentrok & bandingkan pilihan',
+        searchTokens: 'generator penyusun otomatis susun jadwal solver anti bentrok',
+        icon: <SlidersHorizontal size={16} color="#124037" aria-hidden="true" />,
         action: () => {
           onNavigate('generator');
           onClose();
@@ -334,7 +333,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       {
         id: 'nav-settings',
         category: 'Aksi Cepat',
-        title: 'Buka Pengaturan Workspace',
+        title: 'Buka Pengaturan Madrasah',
         subtitle: 'Identitas madrasah, pejabat penandatangan, hari aktif, dan slot KBM',
         searchTokens: 'pengaturan settings workspace identitas madrasah hari aktif slot jp',
         icon: <Settings size={16} color="#124037" aria-hidden="true" />,

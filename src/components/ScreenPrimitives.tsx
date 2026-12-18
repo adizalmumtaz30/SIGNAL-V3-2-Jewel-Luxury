@@ -54,19 +54,19 @@ export const emptyMasterForm = {
 
 export function titleForScreen(screen: ScreenId) {
   const titles: Record<ScreenId, string> = {
-    overview: 'Ringkasan Operasional',
+    overview: 'Beranda',
     schedule: 'Jadwal Pelajaran',
-    workload: 'Statistik Beban Guru',
+    workload: 'Beban Mengajar Guru',
     attendance: 'Presensi Guru',
-    persuratan: 'Pusat Persuratan & Arsip',
-    cards: 'Studio Kartu Sekolah',
-    generator: 'Penyusun Jadwal Otomatis',
+    persuratan: 'Persuratan & Arsip',
+    cards: 'Kartu Sekolah',
+    generator: 'Penyusun Jadwal',
     master: 'Data Master Madrasah',
     requirements: 'Kebutuhan & Alokasi JP',
-    validation: 'Validasi & Kepatuhan Aturan',
-    history: 'Riwayat Versi & Cadangan Data',
+    validation: 'Validasi & Aturan Jadwal',
+    history: 'Riwayat Versi & Cadangan',
     backup: 'Ekspor & Cadangan Data',
-    settings: 'Pengaturan Workspace',
+    settings: 'Pengaturan Madrasah',
   };
   return titles[screen] || 'SAKALA';
 }
@@ -217,7 +217,7 @@ export function StatusPill({
 export function TelemetrySpecPill({
   children,
   tone = 'neutral',
-  showDot = false,
+  showDot: _showDot = false,
   icon: Icon,
   className = '',
 }: {
@@ -229,7 +229,6 @@ export function TelemetrySpecPill({
 }) {
   return (
     <span className={`s5-telemetry-pill is-tone-${tone} s5-tnum ${className}`.trim()}>
-      {showDot && <span className="s5-telemetry-dot" aria-hidden="true" />}
       {Icon && <Icon size={12} strokeWidth={1.5} aria-hidden="true" />}
       <span>{children}</span>
     </span>

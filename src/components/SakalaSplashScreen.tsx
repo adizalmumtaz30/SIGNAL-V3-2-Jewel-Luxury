@@ -85,25 +85,19 @@ export function SakalaSplashScreen({
       aria-label="Memuat SAKALA"
       onClick={handleDismiss}
     >
-      <div className="sakala-splash-atmosphere" aria-hidden="true" />
-      <div className="sakala-splash-grid" aria-hidden="true" />
-
       <div className="sakala-splash-stage">
         <div className="sakala-splash-crest-wrap" aria-hidden="true">
-          <div className="sakala-splash-aperture" />
           <div className="sakala-splash-tile">
-            <img src="/sakala-mark.png" alt="" width={72} height={72} />
-            <div className="sakala-splash-sheen" />
+            <img src="/sakala-mark.png" alt="" width={64} height={64} />
           </div>
         </div>
 
         <div className="sakala-splash-wordmark-group">
           <div className="sakala-splash-title">SAKALA</div>
-          <span className="sakala-splash-rule" aria-hidden="true" />
           <p className="sakala-splash-subtitle">
             {mode === 'loading'
-              ? 'Menyiapkan ruang kerja madrasah'
-              : 'Manajemen Akademik & Tata Naskah'}
+              ? 'Membuka berkas madrasah…'
+              : 'Administrasi & Jadwal Madrasah'}
           </p>
         </div>
 

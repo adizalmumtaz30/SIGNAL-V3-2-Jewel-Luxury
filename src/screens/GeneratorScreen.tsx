@@ -10,11 +10,11 @@ import {
   Eye,
   HelpCircle,
   Info,
+  Layers,
   LoaderCircle,
   ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
   Trash2,
-  WandSparkles,
   X,
   XCircle,
 } from 'lucide-react';
@@ -146,7 +146,7 @@ export function GeneratorScreen({
           label: 'Susun Jadwal Otomatis',
           loadingLabel: 'Sedang Menyusun…',
           loading: isGenerating,
-          icon: <WandSparkles size={15} strokeWidth={1.5} />,
+          icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
           onClick: triggerGenerateWithOptions,
           disabled: isGenerating || preflightErrors.length > 0,
         }}
@@ -189,7 +189,7 @@ export function GeneratorScreen({
           <div className="stat-top">
             <span>Kandidat Tersimpan</span>
             <div className="stat-icon" aria-hidden="true">
-              <Sparkles size={17} />
+              <Layers size={17} />
             </div>
           </div>
           <div className="stat-value-row">
@@ -198,7 +198,7 @@ export function GeneratorScreen({
             </strong>
             <span className="stat-unit">solusi</span>
           </div>
-          <div className="stat-sub">Variasi Solusi Teruji</div>
+          <div className="stat-sub">Pilihan jadwal teruji</div>
         </KpiMotionCard>
 
         <KpiMotionCard index={3} className="stat-card tone-rose">
@@ -206,7 +206,7 @@ export function GeneratorScreen({
             <span>Status Penyusunan</span>
             <div className="stat-icon" aria-hidden="true">
               {isGenerating ? (
-                <WandSparkles size={17} />
+                <SlidersHorizontal size={17} />
               ) : result?.status === 'SUCCESS' ? (
                 <ShieldCheck size={17} />
               ) : preflightErrors.length > 0 || result?.status === 'FAILED' || result?.status === 'INFEASIBLE' ? (
@@ -401,12 +401,12 @@ export function GeneratorScreen({
       {isGenerating && (
         <div className="s5-solver-radar-wrap">
           <div className="s5-radar-pulse">
-            <Sparkles size={18} style={{ color: '#124037' }} />
+            <LoaderCircle className="spinning" size={18} style={{ color: '#124037' }} />
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <strong style={{ fontSize: '13.5px', color: '#0B2923' }}>
-                Mesin Penyusun Jadwal Sedang Bekerja
+                Sedang menyusun jadwal madrasah…
               </strong>
               <span
                 className="s5-info-icon-trigger s5-tooltip-bottom"
@@ -429,7 +429,7 @@ export function GeneratorScreen({
       )}
 
       <div className="dashboard-grid generator-main-grid">
-        <Card eyebrow="PROSES PENYUSUNAN" title="Hasil Penyusunan Jadwal">
+        <Card eyebrow="Proses Penyusunan" title="Hasil Penyusunan Jadwal">
           <div className="result-status-top">
             <div className="result-status-icon">
               {isGenerating ? (
@@ -439,7 +439,7 @@ export function GeneratorScreen({
               ) : result?.status && ['INFEASIBLE', 'FAILED'].includes(result.status) ? (
                 <XCircle size={22} />
               ) : (
-                <WandSparkles size={22} />
+                <SlidersHorizontal size={22} />
               )}
             </div>
             <div style={{ flex: 1 }}>
@@ -511,7 +511,7 @@ export function GeneratorScreen({
         </Card>
 
         <Card
-          eyebrow="RIWAYAT KANDIDAT"
+          eyebrow="Riwayat Kandidat"
           title="Kandidat Tersimpan"
           action={
             state.candidates.length > 0 ? (
@@ -529,7 +529,7 @@ export function GeneratorScreen({
           }
         >
           {!state.candidates.length ? (
-            <EmptyState icon={WandSparkles} title="Belum ada kandidat" description="Kandidat jadwal yang lolos seluruh aturan wajib akan tersimpan di sini untuk dibandingkan." />
+            <EmptyState icon={Layers} title="Belum ada kandidat" description="Kandidat jadwal yang lolos seluruh aturan wajib akan tersimpan di sini untuk dibandingkan." />
           ) : (
             <div className="candidate-table-wrap">
               <table className="data-table candidate-table">
