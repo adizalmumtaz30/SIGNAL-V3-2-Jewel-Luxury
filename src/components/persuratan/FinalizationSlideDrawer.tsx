@@ -455,7 +455,7 @@ export function FinalizationSlideDrawer({
         <header className="fsd-head">
           <div>
             <div className="fsd-head-kicker">
-              PENGESAHAN CEPAT · {DOCUMENT_KIND_LABELS[docKind]}
+              {DOCUMENT_KIND_LABELS[docKind]}
             </div>
             <h2 id="fsd-drawer-title" className="fsd-head-title">
               {liveDraft.title}
@@ -874,14 +874,14 @@ export function FinalizationSlideDrawer({
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
               <LockKeyhole size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
-              <span>Terkunci baca-saja saat terbit (aman via Buat Revisi)</span>
+              <span>Terkunci saat terbit (revisi tetap aman)</span>
             </span>
             <span
               className="p5-info-icon-trigger"
               tabIndex={0}
               role="img"
               aria-label="Informasi penguncian arsip resmi"
-              data-tooltip="Pengesahan akan mengunci naskah, data rujukan saat terbit, dan berkas PDF resmi sebagai arsip baca-saja. Perubahan di kemudian hari tetap aman melalui fitur Buat Revisi."
+              data-tooltip="Pengesahan mengunci naskah dan PDF resmi; perubahan selanjutnya melalui Buat Revisi."
               data-tooltip-pos="left"
             >
               <HelpCircle size={12} aria-hidden="true" />
@@ -890,7 +890,6 @@ export function FinalizationSlideDrawer({
         </div>
 
         <footer className="fsd-foot">
-          <div className="fsd-foot-caption">Pilih hasil akhir penerbitan resmi:</div>
           <div className="fsd-quick-actions">
             <button
               type="button"

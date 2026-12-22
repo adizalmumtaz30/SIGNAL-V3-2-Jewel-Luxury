@@ -8,10 +8,12 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
-  Download,
+  Database,
   FileCheck2,
+  FileText,
   FileWarning,
-  GraduationCap,
+  Gauge,
+  School,
   ShieldAlert,
   ShieldCheck,
   TrendingUp,
@@ -56,6 +58,7 @@ export interface WorkloadDashboardProps {
   onNavigateToSchedule?: () => void;
   onNavigateToMaster?: () => void;
   onNavigateToRequirements?: () => void;
+  onOpenTeacherAssignments?: (teacherId: string) => void;
   onLaunchTeachingSk?: (scheduleVersionId: string) => void;
 }
 
@@ -65,6 +68,7 @@ export function WorkloadDashboard({
   onNavigateToSchedule,
   onNavigateToMaster,
   onNavigateToRequirements,
+  onOpenTeacherAssignments,
   onLaunchTeachingSk,
 }: WorkloadDashboardProps) {
   const [sourceMode, setSourceMode] = useState<WorkloadSourceMode>(initialSourceMode);
@@ -346,9 +350,7 @@ export function WorkloadDashboard({
     <div className="workload-dashboard-page">
       {/* Unified Editorial Header */}
       <EditorialPageHeader
-        kicker="ANALISIS BEBAN MENGAJAR"
         title="Beban Mengajar Guru"
-        subtitle="Pantau distribusi jam resmi, draf, dan rencana JP."
         meta={
           <>
             <TelemetrySpecPill>1 JP = {periodMinutes} menit</TelemetrySpecPill>
@@ -370,7 +372,7 @@ export function WorkloadDashboard({
           onNavigateToMaster
             ? {
                 label: 'Data Master',
-                icon: <Users size={15} strokeWidth={1.5} />,
+                icon: <Database size={15} strokeWidth={1.5} />,
                 onClick: onNavigateToMaster,
               }
             : undefined
@@ -642,7 +644,7 @@ export function WorkloadDashboard({
           <div className="stat-top">
             <span className="s5-tnum">Beban Standar (≥{defaultMaxWeeklyJP} JP)</span>
             <div className="stat-icon" aria-hidden="true">
-              <GraduationCap size={17} />
+              <Gauge size={17} />
             </div>
           </div>
           <div className="stat-value-row">
@@ -706,7 +708,7 @@ export function WorkloadDashboard({
         <div className="class-selector-wrap">
           <label htmlFor="filter-class">Filter Kelas</label>
           <div className="select-with-icon">
-            <GraduationCap size={16} aria-hidden="true" />
+            <School size={16} aria-hidden="true" />
             <select id="filter-class" value={selectedClassId} onChange={(e) => { setSelectedClassId(e.target.value); setPage(1); }}>
               <option value="all">Semua Kelas ({activeClasses.length})</option>
               {activeClasses.map((c) => (
@@ -1085,7 +1087,7 @@ export function WorkloadDashboard({
                         <TableRowActions
                           primary={{
                             label: sourceMode === 'DRAFT' ? 'PDF Draft' : 'PDF',
-                            icon: <Download size={13} />,
+                            icon: <FileText size={13} />,
                             disabled: !sourceResolution.pdfExportAllowed,
                             onClick: () => handleTeacherPdfExport(stat.teacher.id),
                             title:
@@ -1094,7 +1096,18 @@ export function WorkloadDashboard({
                                 ? 'Unduh Pratinjau PDF Draft Guru'
                                 : 'Unduh Jadwal Resmi Guru PDF'),
                           }}
-                          items={[]}
+                          items={
+                            onOpenTeacherAssignments
+                              ? [
+                                  {
+                                    id: `assign-${stat.teacher.id}`,
+                                    label: 'Atur Penugasan & JP',
+                                    icon: <ClipboardList size={13} />,
+                                    onClick: () => onOpenTeacherAssignments(stat.teacher.id),
+                                  },
+                                ]
+                              : []
+                          }
                         />
                       </td>
                     </tr>
@@ -1108,7 +1121,7 @@ export function WorkloadDashboard({
             <div className="empty-state">
               <Users size={28} />
               <h3>Guru tidak ditemukan</h3>
-              <p>Coba sesuaikan kata kunci pencarian atau filter yang dipilih.</p>
+              <p>Ubah kata kunci atau filter.</p>
             </div>
           )}
         </div>

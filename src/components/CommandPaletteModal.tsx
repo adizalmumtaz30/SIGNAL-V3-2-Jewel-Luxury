@@ -214,9 +214,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       {
         id: 'nav-students-neon',
         category: 'Aksi Cepat',
-        title: 'Kelola Data Induk Siswa (Neon)',
-        subtitle: 'Database siswa Neon · Impor Excel/CSV, AI Smart Impor & Foto Massal',
-        searchTokens: 'siswa murid neon excel csv foto pelajar nisn',
+        title: 'Kelola Data Induk Siswa',
+        subtitle: 'Database siswa · Impor Excel/CSV, AI Smart Impor & Foto Massal',
+        searchTokens: 'siswa murid excel csv foto pelajar nisn',
         icon: <Database size={16} color="#124037" aria-hidden="true" />,
         action: () => {
           onClose();

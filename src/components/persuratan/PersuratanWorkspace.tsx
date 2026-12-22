@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Archive,
   Check,
+  Files,
   FileStack,
-  Inbox,
-  SlidersHorizontal,
+  FolderArchive,
+  LayoutTemplate,
 } from 'lucide-react';
 import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { MotionModalDialog } from '../KpiMotion';
@@ -475,7 +475,7 @@ export function PersuratanWorkspace({
               {
                 id: 'center',
                 label: 'Arsip & Surat',
-                icon: <Inbox size={15} strokeWidth={1.5} aria-hidden="true" />,
+                icon: <Files size={15} strokeWidth={1.5} aria-hidden="true" />,
               },
               {
                 id: 'templates',
@@ -488,7 +488,7 @@ export function PersuratanWorkspace({
                     {
                       id: 'detail',
                       label: 'Detail & Arsip',
-                      icon: <Archive size={15} strokeWidth={1.5} aria-hidden="true" />,
+                      icon: <FolderArchive size={15} strokeWidth={1.5} aria-hidden="true" />,
                     },
                   ]
                 : []),
@@ -567,7 +567,7 @@ export function PersuratanWorkspace({
               onClick={() => handleOpenTemplateManager(null)}
               title="Kelola template khusus madrasah"
             >
-              <SlidersHorizontal size={14} strokeWidth={1.5} aria-hidden="true" />
+              <LayoutTemplate size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>Kelola Template</span>
               {customTemplatesCount > 0 && (
                 <span className="s02-subnav-count s5-tnum">{customTemplatesCount}</span>

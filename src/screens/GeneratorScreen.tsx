@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  CalendarCog,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -13,7 +14,6 @@ import {
   Layers,
   LoaderCircle,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
   X,
   XCircle,
@@ -55,7 +55,7 @@ export function GeneratorScreen({
   const [searchLimitOverride, setSearchLimitOverride] = useState<number>(() =>
     Math.max(1500, Math.min(100000, state.settings.searchLimit ?? 65000)),
   );
-  const [autoOpenSchedule, setAutoOpenSchedule] = useState<boolean>(false);
+  const [autoOpenSchedule, setAutoOpenSchedule] = useState<boolean>(true);
   const [showPreflightDetails, setShowPreflightDetails] = useState<boolean>(false);
   const [showAdvancedOptions, setShowAdvancedOptions] = useState<boolean>(false);
   const [previewCandidate, setPreviewCandidate] = useState<ScheduleCandidate | null>(null);
@@ -113,9 +113,7 @@ export function GeneratorScreen({
   return (
     <>
       <EditorialPageHeader
-        kicker="PENYUSUNAN OTOMATIS"
         title="Penyusun Jadwal Otomatis"
-        subtitle="Susun jadwal mingguan otomatis bebas bentrok jam."
         meta={
           <>
             <TelemetrySpecPill>{allJP} JP terdaftar</TelemetrySpecPill>
@@ -146,7 +144,7 @@ export function GeneratorScreen({
           label: 'Susun Jadwal Otomatis',
           loadingLabel: 'Sedang Menyusun…',
           loading: isGenerating,
-          icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
+          icon: <CalendarCog size={15} strokeWidth={1.5} />,
           onClick: triggerGenerateWithOptions,
           disabled: isGenerating || preflightErrors.length > 0,
         }}
@@ -206,7 +204,7 @@ export function GeneratorScreen({
             <span>Status Penyusunan</span>
             <div className="stat-icon" aria-hidden="true">
               {isGenerating ? (
-                <SlidersHorizontal size={17} />
+                <CalendarCog size={17} />
               ) : result?.status === 'SUCCESS' ? (
                 <ShieldCheck size={17} />
               ) : preflightErrors.length > 0 || result?.status === 'FAILED' || result?.status === 'INFEASIBLE' ? (
@@ -244,9 +242,9 @@ export function GeneratorScreen({
         </KpiMotionCard>
       </div>
 
-      <div className="surface-card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div className="surface-card" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div
               style={{
                 width: '32px',
@@ -348,8 +346,8 @@ export function GeneratorScreen({
           <>
             <div style={{ height: '1px', background: '#E4ECE7' }} />
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <label htmlFor="gen-depth" style={{ fontSize: '12px', fontWeight: 600, color: '#274744', margin: 0 }}>
                     Kedalaman Pencarian:
@@ -439,7 +437,7 @@ export function GeneratorScreen({
               ) : result?.status && ['INFEASIBLE', 'FAILED'].includes(result.status) ? (
                 <XCircle size={22} />
               ) : (
-                <SlidersHorizontal size={22} />
+                <CalendarCog size={22} />
               )}
             </div>
             <div style={{ flex: 1 }}>
@@ -462,7 +460,7 @@ export function GeneratorScreen({
           )}
 
           {result?.status === 'SUCCESS' && onNavigate && (
-            <div style={{ marginBottom: '14px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ marginBottom: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <Button icon={CalendarDays} onClick={() => onNavigate('schedule')}>
                 Buka Matriks Jadwal <ArrowRight size={13} aria-hidden="true" />
               </Button>
@@ -473,7 +471,7 @@ export function GeneratorScreen({
           )}
 
           {(result?.status === 'INFEASIBLE' || result?.status === 'SEARCH_LIMIT_REACHED') && onNavigate && (
-            <div style={{ marginBottom: '14px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ marginBottom: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {result.status === 'SEARCH_LIMIT_REACHED' && searchLimitOverride < 100000 && (
                 <Button
                   size="sm"
@@ -635,7 +633,7 @@ export function GeneratorScreen({
             onClose={() => setPreviewCandidate(null)}
             onBackdropMouseDown={(e) => e.target === e.currentTarget && setPreviewCandidate(null)}
           >
-            <div className="modal-head" style={{ borderBottom: '1px solid #e7e5da', paddingBottom: '14px' }}>
+            <div className="modal-head" style={{ borderBottom: '1px solid #e7e5da' }}>
               <div className="modal-title-icon" style={{ background: '#e9f5ee' }}>
                 <Eye size={20} color="#164D42" />
               </div>
@@ -650,7 +648,7 @@ export function GeneratorScreen({
               </button>
             </div>
 
-            <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="s5-cand-kpi-grid">
                 <div className="s5-cand-kpi-box">
                   <span style={{ fontSize: '12px', color: '#526861', display: 'block', fontWeight: 600 }}>Skor Total</span>
@@ -701,7 +699,7 @@ export function GeneratorScreen({
               </div>
             </div>
 
-            <div className="modal-actions" style={{ padding: '14px 20px', background: '#faf8f2', borderRadius: '0 0 14px 14px' }}>
+            <div className="modal-actions" style={{ padding: '16px 24px', background: '#faf8f2', borderRadius: '0 0 18px 18px' }}>
               <Button variant="secondary" onClick={() => setPreviewCandidate(null)}>
                 Tutup
               </Button>

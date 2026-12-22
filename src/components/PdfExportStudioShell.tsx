@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Download, RotateCcw, X } from 'lucide-react';
+import { Check, Download, RotateCcw, X } from 'lucide-react';
 import type { KopRenderMode } from '../domain/kopIdentity';
 import { MotionModalDialog } from './KpiMotion';
 import { JewelSegmentedControl } from './ui/JewelSegmentedControl';
@@ -133,7 +133,10 @@ export function PdfExportStudioShell<T extends string>({
             aria-live="polite"
           >
             {exportDone ? (
-              <span>✓ Selesai</span>
+              <>
+                <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                <span>Selesai</span>
+              </>
             ) : (
               <>
                 <Download size={15} aria-hidden="true" />

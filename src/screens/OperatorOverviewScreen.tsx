@@ -6,17 +6,18 @@ import {
   ArrowUpRight,
   Award,
   BookOpen,
+  CalendarCog,
   CalendarDays,
   Check,
   ChevronRight,
   FileCheck2,
   FileText,
-  GraduationCap,
   Info,
+  LayoutTemplate,
   LockKeyhole,
   Plus,
+  School,
   ShieldCheck,
-  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import type { AppState, ValidationIssue } from '../domain/types';
@@ -25,7 +26,7 @@ import type { PersuratanLaunchRequest } from '../domain/persuratan/types';
 import { getOfficialScheduleBasisStatus } from '../domain/persuratan/assignments/teacherIntegration';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { KpiAnimatedNumber, KpiMotionCard } from '../components/KpiMotion';
-import { Button, TelemetrySpecPill, type ScreenId } from '../components/ScreenPrimitives';
+import { Button, type ScreenId } from '../components/ScreenPrimitives';
 import {
   formatIndonesianFullDate,
   getIndonesianTimeGreeting,
@@ -134,17 +135,20 @@ export function OperatorOverviewScreen({
 
   const overviewHeroTitle =
     report.valid && occupiedSlots > 0
-      ? 'Jadwal sudah rapi dan siap diterbitkan'
+      ? 'Jadwal siap diterbitkan'
       : totalErrors > 0
-      ? `Ada ${totalErrors} bentrok yang perlu dirapikan`
-      : 'Lengkapi alokasi JP untuk menyusun jadwal';
+      ? `${totalErrors} bentrok perlu dicek`
+      : 'Lengkapi alokasi JP';
 
-  const overviewHeroSubtitle =
-    report.valid && occupiedSlots > 0
-      ? `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}. Seluruh jam pelajaran sudah tertata tanpa bentrok.`
-      : totalErrors > 0
-      ? `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}. Periksa jadwal guru atau kelas yang bertumpuk sebelum dicetak.`
-      : `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}. Pastikan target JP tiap rombel terisi lalu jalankan penyusunan.`;
+  const overviewHeroSubtitle = `${schoolDisplay} · Semester ${state.settings.semester} ${state.settings.academicYear}`;
+
+  const readinessStatusLabel =
+    totalErrors > 0 ? 'Perlu cek' : occupiedSlots === 0 ? 'Belum terisi' : 'Lolos aturan';
+
+  const ringRadius = 42;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference - (Math.max(0, Math.min(100, readiness)) / 100) * ringCircumference;
 
   return (
     <div className="overview-page-wrapper">
@@ -153,15 +157,6 @@ export function OperatorOverviewScreen({
         kicker={overviewKicker}
         title={overviewHeroTitle}
         subtitle={overviewHeroSubtitle}
-        meta={
-          <>
-            <TelemetrySpecPill tone={totalErrors === 0 ? 'emerald' : 'rose'}>
-              {totalErrors === 0 ? 'Bebas bentrok wajib' : `${totalErrors} bentrok wajib`}
-            </TelemetrySpecPill>
-            <TelemetrySpecPill>{teacherCount} guru aktif</TelemetrySpecPill>
-            <TelemetrySpecPill>{documents.length} arsip surat</TelemetrySpecPill>
-          </>
-        }
         primaryAction={
           totalErrors > 0
             ? {
@@ -174,7 +169,7 @@ export function OperatorOverviewScreen({
                 label: 'Susun Jadwal',
                 loadingLabel: 'Menyusun…',
                 loading: isGenerating,
-                icon: <SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden="true" />,
+                icon: <CalendarCog size={15} strokeWidth={1.5} aria-hidden="true" />,
                 onClick: onGenerate,
                 disabled: isGenerating,
               }
@@ -192,17 +187,25 @@ export function OperatorOverviewScreen({
         rightSlot={
           <div className="s5-header-readiness-box">
             <div className="s5-header-readiness-ring">
-              <svg width="52" height="52" className="s5-dial-svg" viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="40" stroke="#CCD8D2" strokeWidth="10" fill="transparent" opacity="0.28" />
+              <svg width="60" height="60" className="s5-dial-svg" viewBox="0 0 100 100" aria-hidden="true">
                 <circle
                   cx="50"
                   cy="50"
-                  r="40"
-                  stroke={readiness >= 90 ? '#A8C8BA' : readiness >= 70 ? '#529E72' : '#E05D52'}
-                  strokeWidth="10"
+                  r={ringRadius}
+                  stroke="#CCD8D2"
+                  strokeWidth="8"
                   fill="transparent"
-                  strokeDasharray={251.2}
-                  strokeDashoffset={251.2 - (Math.max(0, Math.min(100, readiness)) / 100) * 251.2}
+                  opacity="0.24"
+                />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r={ringRadius}
+                  stroke={readiness >= 90 ? '#A8C8BA' : readiness >= 70 ? '#529E72' : '#E05D52'}
+                  strokeWidth="8"
+                  fill="transparent"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
                   strokeLinecap="round"
                   style={{
                     transition: shouldReduceMotion
@@ -215,8 +218,7 @@ export function OperatorOverviewScreen({
             </div>
             <div className="s5-header-readiness-copy">
               <small>Kesiapan Jadwal</small>
-              <strong className="s5-tnum">{totalErrors === 0 ? 'Lolos Aturan' : `${totalErrors} Konflik`}</strong>
-              <span className="s5-tnum">{occupiedSlots} / {totalWeeklyCapacity} JP · {classCount} rombel</span>
+              <strong>{readinessStatusLabel}</strong>
             </div>
           </div>
         }
@@ -233,7 +235,7 @@ export function OperatorOverviewScreen({
           <div className="stat-top">
             <span>Rombel Aktif</span>
             <div className="stat-icon" aria-hidden="true">
-              <GraduationCap size={17} />
+              <School size={17} />
             </div>
           </div>
           <div className="stat-value-row">
@@ -316,12 +318,9 @@ export function OperatorOverviewScreen({
         <div className="panel s5-overview-rombel-panel">
           <div>
             <div className="panel-head" style={{ marginBottom: '14px' }}>
-              <div>
-                <div className="s5-panel-kicker">Kesiapan Rombel</div>
-                <div className="panel-title">Jadwal per Kelas</div>
-              </div>
+              <div className="panel-title">Jadwal per Kelas</div>
               <Button variant="secondary" size="sm" icon={CalendarDays} onClick={() => onNavigate('schedule')}>
-                Lihat Semua Kelas
+                Lihat Semua
               </Button>
             </div>
 
@@ -430,10 +429,7 @@ export function OperatorOverviewScreen({
         <div className="panel s5-priority-panel">
           <div>
             <div className="panel-head" style={{ marginBottom: '14px' }}>
-              <div>
-                <div className="s5-panel-kicker">Alur Penyusunan</div>
-                <div className="panel-title">Catatan Langkah Kerja</div>
-              </div>
+              <div className="panel-title">Langkah Kerja</div>
               <span className="s5-priority-badge s5-tnum">3 langkah</span>
             </div>
 
@@ -443,11 +439,9 @@ export function OperatorOverviewScreen({
                   {allocationStepDone ? <Check size={14} aria-hidden="true" /> : '01'}
                 </span>
                 <span className="s5-priority-copy">
-                  <strong>Lengkapi Alokasi JP</strong>
+                  <strong>Alokasi JP</strong>
                   <small className="s5-tnum">
-                    {missingReqClassCount > 0
-                      ? `${missingReqClassCount} rombel belum terisi target JP`
-                      : `${classCount} rombel aktif sudah lengkap`}
+                    {missingReqClassCount > 0 ? `${missingReqClassCount} rombel belum diisi` : `${classCount} rombel lengkap`}
                   </small>
                 </span>
                 <ChevronRight size={15} aria-hidden="true" className="s5-priority-chevron" />
@@ -458,11 +452,9 @@ export function OperatorOverviewScreen({
                   {validationStepDone ? <Check size={14} aria-hidden="true" /> : '02'}
                 </span>
                 <span className="s5-priority-copy">
-                  <strong>Periksa Validasi Aturan</strong>
+                  <strong>Validasi Aturan</strong>
                   <small className="s5-tnum">
-                    {totalErrors === 0
-                      ? 'Tidak ada bentrok aturan wajib'
-                      : `${totalErrors} bentrok wajib perlu diselesaikan`}
+                    {totalErrors === 0 ? 'Bebas bentrok' : `${totalErrors} bentrok wajib`}
                   </small>
                 </span>
                 <ChevronRight size={15} aria-hidden="true" className="s5-priority-chevron" />
@@ -473,9 +465,9 @@ export function OperatorOverviewScreen({
                   {publishedReady ? <Check size={14} aria-hidden="true" /> : '03'}
                 </span>
                 <span className="s5-priority-copy">
-                  <strong>Terbitkan &amp; Cetak Resmi</strong>
+                  <strong>Terbitkan &amp; Cetak</strong>
                   <small>
-                    {publishedReady ? 'Jadwal aktif siap dicetak ke PDF' : 'Terbitkan draf lalu ekspor PDF resmi'}
+                    {publishedReady ? 'Siap ekspor PDF' : 'Terbitkan draf dulu'}
                   </small>
                 </span>
                 <ChevronRight size={15} aria-hidden="true" className="s5-priority-chevron" />
@@ -490,10 +482,7 @@ export function OperatorOverviewScreen({
         aria-label="Ringkasan Persuratan dan Arsip Madrasah"
       >
         <div className="s5-admin-persuratan-head">
-          <div>
-            <div className="s5-panel-kicker">Tata Naskah &amp; Arsip</div>
-            <div className="panel-title">Ringkasan Persuratan &amp; Arsip</div>
-          </div>
+          <div className="panel-title">Persuratan &amp; Arsip</div>
           <div className="s5-admin-persuratan-actions">
             <button
               type="button"
@@ -505,7 +494,7 @@ export function OperatorOverviewScreen({
             <Button
               variant="secondary"
               size="sm"
-              icon={SlidersHorizontal}
+              icon={LayoutTemplate}
               onClick={() => openPersuratanView({ view: 'template-manager', nonce: Date.now() })}
             >
               Kelola Template
@@ -532,9 +521,6 @@ export function OperatorOverviewScreen({
               <strong className="s5-editorial-stat-num s5-tnum">{draftDocsCount}</strong>
               <span className="s5-editorial-stat-unit">draf</span>
             </div>
-            <span className="s5-editorial-stat-hint">
-              {draftDocsCount > 0 ? 'Siap dilanjutkan di Editor Naskah' : 'Belum ada draf berjalan'}
-            </span>
           </button>
 
           <button
@@ -547,9 +533,6 @@ export function OperatorOverviewScreen({
               <strong className="s5-editorial-stat-num s5-tnum">{finalDocsCount}</strong>
               <span className="s5-editorial-stat-unit">naskah</span>
             </div>
-            <span className="s5-editorial-stat-hint">
-              {finalDocsCount > 0 ? 'Bernomor resmi & salinan terkunci' : 'Belum ada dokumen disahkan'}
-            </span>
           </button>
 
           <button
@@ -560,11 +543,8 @@ export function OperatorOverviewScreen({
             <span className="s5-editorial-stat-label">Arsip &amp; Lampiran</span>
             <div className="s5-editorial-stat-num-row">
               <strong className="s5-editorial-stat-num s5-tnum">{archivedDocsCount}</strong>
-              <span className="s5-editorial-stat-unit">arsip</span>
+              <span className="s5-editorial-stat-unit">arsip · {attachmentsCount} lamp.</span>
             </div>
-            <span className="s5-editorial-stat-hint s5-tnum">
-              {attachmentsCount} lampiran terverifikasi tersimpan
-            </span>
           </button>
 
           <button
@@ -572,12 +552,11 @@ export function OperatorOverviewScreen({
             className="s5-editorial-stat"
             onClick={() => openPersuratanView({ view: 'template-manager', nonce: Date.now() })}
           >
-            <span className="s5-editorial-stat-label">Template Madrasah</span>
+            <span className="s5-editorial-stat-label">Template</span>
             <div className="s5-editorial-stat-num-row">
               <strong className="s5-editorial-stat-num s5-tnum">{customTemplatesCount}</strong>
-              <span className="s5-editorial-stat-unit">kustom</span>
+              <span className="s5-editorial-stat-unit">kustom · 30 bawaan</span>
             </div>
-            <span className="s5-editorial-stat-hint s5-tnum">+ 30 template resmi bawaan SAKALA</span>
           </button>
         </div>
 
@@ -610,7 +589,7 @@ export function OperatorOverviewScreen({
               <div style={{ fontSize: '12px', color: '#4B635D' }}>
                 {skBasis.allowed
                   ? `Aktif: ${skBasis.selectedVersion?.version.label ?? skBasis.selectedVersion?.version.id}`
-                  : 'Butuh jadwal resmi terverifikasi'}
+                  : 'Perlu jadwal terbit'}
               </div>
             </div>
           </div>

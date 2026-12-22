@@ -15,11 +15,24 @@
   --sig-ivory: #F8FAF8;
   --sig-paper: #FFFFFF;
 
-  /* 4 Canonical KPI Jewel Surface Tokens */
-  --kpi-bg-teal: linear-gradient(145deg, #285F4D, #173D32);
-  --kpi-bg-sand: linear-gradient(145deg, #F1F6F3, #DCE6E1);
-  --kpi-bg-blue: linear-gradient(145deg, #3B5D7D, #263D58);
-  --kpi-bg-rose: linear-gradient(145deg, #79566A, #4C3455);
+  /* 4 Canonical Sovereign Jewel KPI Surface Tokens (Opsi A + A3 Burnished Brass) */
+  --kpi-bg-teal:
+    radial-gradient(ellipse 90% 75% at 8% 0%, rgba(164, 214, 194, 0.16) 0%, transparent 58%),
+    linear-gradient(150deg, #1E5443 0%, #163E32 52%, #103228 100%);
+  --kpi-bg-sand:
+    radial-gradient(ellipse 90% 75% at 8% 0%, rgba(232, 206, 158, 0.18) 0%, transparent 58%),
+    linear-gradient(150deg, #6B532F 0%, #513E22 52%, #3B2D18 100%);
+  --kpi-bg-blue:
+    radial-gradient(ellipse 90% 75% at 8% 0%, rgba(154, 194, 224, 0.16) 0%, transparent 58%),
+    linear-gradient(150deg, #264663 0%, #1D374F 52%, #162B3F 100%);
+  --kpi-bg-rose:
+    radial-gradient(ellipse 90% 75% at 8% 0%, rgba(214, 178, 204, 0.15) 0%, transparent 58%),
+    linear-gradient(150deg, #5A3D52 0%, #442E3F 52%, #332130 100%);
+
+  --kpi-border-teal: rgba(168, 206, 190, 0.3);
+  --kpi-border-sand: rgba(222, 194, 146, 0.32);
+  --kpi-border-blue: rgba(162, 196, 220, 0.3);
+  --kpi-border-rose: rgba(208, 178, 198, 0.3);
 }
 
 /* Keep the full-width app shell predictable after loading the original
@@ -532,10 +545,10 @@
   box-shadow: 0 0 0 8px rgba(255,255,255,.035), 0 0 0 16px rgba(255,255,255,.025);
 }
 
-.master-summary-item:nth-child(1) { background: linear-gradient(145deg,#1E5443,#11342A); }
-.master-summary-item:nth-child(2) { background: linear-gradient(145deg,#F8FBF9,#EAF1ED); border-color: #C2D2CA; }
-.master-summary-item:nth-child(3) { background: linear-gradient(145deg,#275159,#18363D); }
-.master-summary-item:nth-child(4) { background: linear-gradient(145deg,#4B4036,#2E2721); }
+.master-summary-item:nth-child(1) { background: var(--kpi-bg-teal); border-color: var(--kpi-border-teal); }
+.master-summary-item:nth-child(2) { background: var(--kpi-bg-sand); border-color: var(--kpi-border-sand); }
+.master-summary-item:nth-child(3) { background: var(--kpi-bg-blue); border-color: var(--kpi-border-blue); }
+.master-summary-item:nth-child(4) { background: var(--kpi-bg-rose); border-color: var(--kpi-border-rose); }
 
 .master-summary-icon {
   width: 42px;
@@ -550,9 +563,9 @@
 }
 
 .master-summary-item:nth-child(2) .master-summary-icon {
-  background: rgba(255,255,255,.72);
-  border-color: rgba(77,115,104,.26);
-  color: #124037;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(232, 206, 158, 0.38);
+  color: #F4E8D2;
 }
 
 .master-summary-item > div:last-child {
@@ -576,9 +589,9 @@
   font-size: 0.75rem;
   line-height: 1.25;
 }
-.master-summary-item:nth-child(2) span { color: #344E46; }
-.master-summary-item:nth-child(2) strong { color: #0B2923; }
-.master-summary-item:nth-child(2) small { color: #486259; }
+.master-summary-item:nth-child(2) span { color: rgba(248, 243, 234, 0.88); }
+.master-summary-item:nth-child(2) strong { color: #FAF6EE; }
+.master-summary-item:nth-child(2) small { color: rgba(244, 236, 222, 0.82); }
 
 /* .validation-banner compact architectural strip styling lives in sakala-design-system.css */
 
@@ -776,6 +789,11 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.s5-validation-issue-main p,
+.s5-validation-expanded p {
+  max-width: 68ch;
 }
 
 @media (hover: none) and (pointer: coarse), (max-width: 768px) {

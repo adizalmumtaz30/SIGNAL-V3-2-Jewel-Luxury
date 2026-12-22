@@ -133,31 +133,6 @@ function SidebarPortalTooltip({
   );
 }
 
-function SidebarKhatamOrnament({ position }: { position: 'top' | 'bottom' }) {
-  return (
-    <svg
-      className={`sakala-sidebar-ornament is-${position}`}
-      viewBox="0 0 180 180"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="90" cy="90" r="82" stroke="#CBD8D1" strokeWidth="0.75" strokeDasharray="3 4" />
-      <circle cx="90" cy="90" r="62" stroke="#CBD8D1" strokeWidth="0.75" />
-      <rect x="44" y="44" width="92" height="92" stroke="#CBD8D1" strokeWidth="0.7" />
-      <rect
-        x="44"
-        y="44"
-        width="92"
-        height="92"
-        transform="rotate(45 90 90)"
-        stroke="#CBD8D1"
-        strokeWidth="0.7"
-      />
-      <circle cx="90" cy="90" r="24" stroke="#CBD8D1" strokeWidth="0.65" strokeDasharray="2 3" />
-    </svg>
-  );
-}
-
 export function SovereignSidebar({
   activeScreen,
   navGroups,
@@ -249,14 +224,10 @@ export function SovereignSidebar({
         data-lenis-prevent="true"
         aria-label="Navigasi utama"
       >
-        <div className="sakala-sidebar-ambient" aria-hidden="true" />
-        <SidebarKhatamOrnament position="top" />
-        <SidebarKhatamOrnament position="bottom" />
-
         {/* 1. Sovereign Brand Lockup + Semantic Sibling Rail Toggle */}
         <div className="sakala-brand">
           <SidebarPortalTooltip
-            label="SAKALA — Beranda"
+            label="SAKALA · Beranda"
             hint={`${schoolName || 'Madrasah'} · TA ${academicYear}`}
             enabled={effectiveCollapsed}
           >
@@ -264,11 +235,10 @@ export function SovereignSidebar({
               type="button"
               className="sakala-brand-btn"
               onClick={() => onNavigate('overview')}
-              aria-label="SAKALA — Kembali ke Beranda"
+              aria-label="SAKALA, kembali ke Beranda"
             >
               <div className="v3-brandmark">
                 <img src="/sakala-mark.png" alt="Logo SAKALA" width={40} height={40} />
-                <span className="v3-brandmark-sheen" aria-hidden="true" />
               </div>
 
               <AnimatePresence initial={false}>
@@ -281,7 +251,7 @@ export function SovereignSidebar({
                     transition={{ duration: 0.16, ease: RAIL_EASE }}
                   >
                     <h2 className="sakala-brand-title">SAKALA</h2>
-                    <span className="sakala-brand-subtitle">MANAJEMEN MADRASAH</span>
+                    <span className="sakala-brand-subtitle">Manajemen Madrasah</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -371,7 +341,7 @@ export function SovereignSidebar({
             <Search size={14} className="sakala-sidebar-search-icon" aria-hidden="true" />
             {!effectiveCollapsed && (
               <>
-                <span className="sakala-sidebar-search-label">Pencarian Cepat…</span>
+                <span className="sakala-sidebar-search-label">Cari cepat…</span>
                 <kbd className="sakala-sidebar-search-kbd">Ctrl K</kbd>
               </>
             )}
@@ -410,9 +380,8 @@ export function SovereignSidebar({
                       onClick={() => onNavigate(item.id)}
                       aria-current={isActive ? 'page' : undefined}
                       aria-label={item.label}
-                      whileHover={shouldReduceMotion ? undefined : { x: effectiveCollapsed ? 0 : 2 }}
-                      whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: RAIL_EASE }}
+                      whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
+                      transition={{ duration: 0.14, ease: RAIL_EASE }}
                     >
                       {isActive && (
                         <>
@@ -423,7 +392,7 @@ export function SovereignSidebar({
                             transition={
                               shouldReduceMotion
                                 ? { duration: 0 }
-                                : { type: 'spring', stiffness: 380, damping: 32 }
+                                : { type: 'spring', stiffness: 420, damping: 38, mass: 0.85 }
                             }
                           />
                           <motion.span
@@ -433,7 +402,7 @@ export function SovereignSidebar({
                             transition={
                               shouldReduceMotion
                                 ? { duration: 0 }
-                                : { type: 'spring', stiffness: 420, damping: 30 }
+                                : { type: 'spring', stiffness: 440, damping: 38, mass: 0.8 }
                             }
                           />
                         </>

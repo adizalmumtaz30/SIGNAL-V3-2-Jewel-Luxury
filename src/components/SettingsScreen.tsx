@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Clock,
   Clock3,
+  Cpu,
   Database,
   FileText,
   GripVertical,
@@ -334,6 +335,9 @@ export function SettingsScreen({
   onRegisterSave,
 }: SettingsScreenProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [schoolName, setSchoolName] = useState(state.settings.schoolName);
   const [academicYear, setAcademicYear] = useState(state.settings.academicYear);
   const [semester, setSemester] = useState<'Ganjil' | 'Genap'>(state.settings.semester);
@@ -1220,9 +1224,7 @@ export function SettingsScreen({
     <div className="s5-settings-screen">
       {/* A. Unified Editorial Header */}
       <EditorialPageHeader
-        kicker="Konfigurasi Madrasah"
         title="Pengaturan Workspace"
-        subtitle="Kelola jadwal harian, identitas madrasah, dan preferensi sistem."
         meta={
           <>
             <TelemetrySpecPill>{schoolName || 'Madrasah'}</TelemetrySpecPill>
@@ -1281,7 +1283,7 @@ export function SettingsScreen({
           items={[
             { id: 'time', label: 'Hari & Jam Kegiatan', icon: <Clock size={15} /> },
             { id: 'general', label: 'Identitas & Kop Surat', icon: <Building2 size={15} /> },
-            { id: 'ai', label: 'AI & Sistem', icon: <Sparkles size={15} /> },
+            { id: 'ai', label: 'AI & Sistem', icon: <Cpu size={15} /> },
           ]}
         />
       </JewelSegmentedBar>
@@ -1301,9 +1303,6 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Hari KBM Aktif</h3>
-                    <p className="s5-calm-panel-desc s5-tnum">
-                      {activeDays.length} hari efektif belajar per pekan
-                    </p>
                   </div>
                 </div>
               </div>
@@ -1353,9 +1352,6 @@ export function SettingsScreen({
                         <HelpCircle size={12} aria-hidden="true" />
                       </button>
                     </div>
-                    <p className="s5-calm-panel-desc s5-tnum">
-                      Batas acuan guru baru, validasi konflik &amp; filter beban
-                    </p>
                     {showWeeklyLoadTip && (
                       <p className="s5-inline-hint-note s5-tnum">
                         Standar beban wajib Kemenag adalah 24 JP/pekan; Anda dapat menyesuaikan antara 1–80 JP/pekan sesuai SK tugas tambahan.
@@ -2019,7 +2015,7 @@ export function SettingsScreen({
 
               {!activeDays.includes(previewDay) ? (
                 <div className="s5-calm-empty">
-                  Hari {previewDay} tidak diaktifkan untuk KBM. Aktifkan di panel Hari KBM Aktif bila dibutuhkan.
+                  Hari {previewDay} diliburkan. Aktifkan di panel Hari KBM Aktif jika diperlukan.
                 </div>
               ) : (
                 (() => {
@@ -2151,9 +2147,9 @@ export function SettingsScreen({
                   <span>Dampak Struktur Jam</span>
                 </div>
                 <p className="s5-impact-copy s5-tnum">
-                  Berlaku langsung untuk <strong>{impactStats.activeClassesCount} kelas aktif</strong>,{' '}
-                  <strong>{impactStats.activeTeachersCount} guru pengampu</strong>, dan{' '}
-                  <strong>{impactStats.activeEntriesCount} sesi terjadwal</strong>.
+                  Berlaku untuk <strong>{impactStats.activeClassesCount} kelas</strong>,{' '}
+                  <strong>{impactStats.activeTeachersCount} guru</strong>, dan{' '}
+                  <strong>{impactStats.activeEntriesCount} sesi</strong>.
                 </p>
 
                 {slotDiagnostics.overlapCount > 0 && (
@@ -2204,7 +2200,6 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Identitas &amp; Legalitas Kop Surat</h3>
-                    <p className="s5-calm-panel-desc">Terintegrasi otomatis ke seluruh dokumen PDF &amp; persuratan.</p>
                   </div>
                 </div>
                 <button
@@ -2340,7 +2335,6 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Domisili &amp; Kontak</h3>
-                    <p className="s5-calm-panel-desc">Pita alamat kop surat dan titimangsa pengesahan.</p>
                   </div>
                 </div>
               </div>
@@ -2420,7 +2414,6 @@ export function SettingsScreen({
                   </div>
                   <div>
                     <h3 className="s5-calm-panel-title">Pejabat Pengesah Dokumen Resmi</h3>
-                    <p className="s5-calm-panel-desc">Blok tanda tangan pengesahan pada cetak PDF resmi.</p>
                   </div>
                 </div>
               </div>
@@ -2855,9 +2848,6 @@ export function SettingsScreen({
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h3 className="s5-calm-panel-title">Database Utama: Neon PostgreSQL</h3>
-                    <p className="s5-calm-panel-desc" style={{ marginTop: '3px', lineHeight: 1.45 }}>
-                      Seluruh data workspace tersimpan terpusat di server Neon PostgreSQL tanpa penyimpanan lokal browser.
-                    </p>
                   </div>
                 </div>
                 <span className="s5-db-model-tag">Aktif · Database Tunggal</span>
@@ -2887,9 +2877,6 @@ export function SettingsScreen({
 
               {showSolverTechnical && (
                 <div className="s5-collapsible-body">
-                  <p className="s5-calm-panel-desc" style={{ marginBottom: '10px' }}>
-                    Batas kedalaman kombinasi otomatis saat menyusun jadwal padat.
-                  </p>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <input
@@ -3015,7 +3002,7 @@ export function SettingsScreen({
               </div>
               <div>
                 <h2>Reset Workspace ke Demo?</h2>
-                <p>Tindakan ini akan mengganti seluruh data pada database Neon PostgreSQL saat ini.</p>
+                <p>Seluruh data pada database Neon saat ini akan diganti.</p>
               </div>
               <button
                 type="button"
@@ -3027,13 +3014,13 @@ export function SettingsScreen({
               </button>
             </div>
 
-            <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="s5-reset-warning-box">
-                <p>Data yang akan dikembalikan ke setelan demo awal:</p>
+                <p>Yang dikembalikan ke setelan demo:</p>
                 <ul>
-                  <li>Susunan jam kegiatan, hari KBM aktif, dan identitas kop surat</li>
-                  <li>Data master kelas, guru, mata pelajaran, dan alokasi JP</li>
-                  <li>Jadwal aktif, draft jadwal, dan catatan presensi guru</li>
+                  <li>Jam kegiatan, hari aktif, dan kop surat</li>
+                  <li>Data kelas, guru, mapel, dan alokasi JP</li>
+                  <li>Jadwal aktif, draf, dan presensi guru</li>
                 </ul>
               </div>
 

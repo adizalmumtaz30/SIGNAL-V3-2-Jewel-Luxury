@@ -1523,7 +1523,7 @@ textarea:focus {
   gap: 5px;
   padding: 0.27em 0.82em;
   border-radius: var(--r-pill);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.2;
   width: fit-content;
@@ -1569,7 +1569,7 @@ textarea:focus {
   background: var(--cp-canvas);
   border: 1px solid var(--cp-border);
   color: var(--text-title);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -1582,7 +1582,7 @@ textarea:focus {
   border-radius: var(--r-sm);
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text-title);
 }
@@ -2050,7 +2050,7 @@ table.data-table tbody tr:hover td {
 .issue-code {
   display: inline-flex;
   align-items: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.18em 0.55em;
   border-radius: var(--r-xs);

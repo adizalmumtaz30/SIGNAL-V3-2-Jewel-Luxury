@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowRight,
   ArrowUpDown,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -883,9 +884,7 @@ export function CorrespondenceCenter({
     <section className="s01-page" aria-label="Pusat Persuratan & Arsip">
       {/* Page Header — Unified Sovereign Porcelain Header */}
       <EditorialPageHeader
-        kicker="TATA NASKAH & ARSIP"
         title="Pusat Persuratan & Arsip"
-        subtitle="Kelola surat masuk, surat keluar, dan arsip resmi madrasah."
         className="s01-header"
         meta={
           <>
@@ -1512,16 +1511,19 @@ export function CorrespondenceCenter({
                           {doc.title}
                         </button>
                         {doc.subject && <div className="s01-subject-line">{doc.subject}</div>}
-                        {linkedIntake && (
-                          <div className="s01-meta-inline" style={{ color: '#145343', fontWeight: 600 }}>
-                            {hasStudioContent
-                              ? `Data surat tersimpan · Naskah siap dilanjutkan${
-                                  linkedIntake.s03EditedAfterStudioAt ? ' (diperbarui)' : ''
-                                }`
-                              : 'Data surat tersimpan · Siap disunting'}
+                        {(linkedIntake || tagText) && (
+                          <div className="s01-meta-inline">
+                            {linkedIntake && (
+                              <span style={{ color: '#145343', fontWeight: 600 }}>
+                                {hasStudioContent
+                                  ? `Siap dilanjutkan${linkedIntake.s03EditedAfterStudioAt ? ' (diperbarui)' : ''}`
+                                  : 'Draft tersimpan'}
+                              </span>
+                            )}
+                            {linkedIntake && tagText ? ' · ' : null}
+                            {tagText}
                           </div>
                         )}
-                        {tagText && <div className="s01-meta-inline">{tagText}</div>}
                       </td>
                       <td>
                         <div className="s01-type-main">{DOCUMENT_KIND_LABELS[doc.documentType]}</div>
@@ -1812,7 +1814,6 @@ export function CorrespondenceCenter({
                 </div>
                 <div>
                   <h2 id="s01-create-modal-title">Buat Dokumen Baru</h2>
-                  <p>Pilih jalur pembuatan naskah keluar resmi atau pencatatan surat masuk.</p>
                 </div>
               </div>
               <button
@@ -1827,14 +1828,9 @@ export function CorrespondenceCenter({
             </div>
             <div className="s01-modal-body">
               <div className="s01-notice-box">
-                <strong style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                  <Info size={15} aria-hidden="true" />
-                  <span>Alur Persuratan Terintegrasi</span>
-                </strong>
                 <span>
-                  Untuk menerbitkan surat keluar, buka <strong>Galeri Template Surat</strong> agar data guru,
-                  jadwal, dan kop madrasah terisi otomatis sebelum disunting dan disahkan menjadi PDF resmi. Untuk
-                  arsip eksternal, gunakan tombol <strong>Catat Surat Masuk</strong>.
+                  Buka <strong>Galeri Template</strong> untuk membuat surat keluar terisi otomatis, atau{' '}
+                  <strong>Catat Surat Masuk</strong> untuk arsip eksternal.
                 </span>
               </div>
             </div>
@@ -1893,7 +1889,7 @@ export function CorrespondenceCenter({
                 </div>
                 <div>
                   <h2 id="s01-incoming-modal-title">Catat Surat Masuk</h2>
-                  <p>Arsipkan surat dari Kemenag, yayasan, atau instansi lain ke Buku Agenda.</p>
+                  <p>Simpan ke Buku Agenda.</p>
                 </div>
               </div>
               <button
@@ -2094,7 +2090,7 @@ export function CorrespondenceCenter({
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div className="s01-drawer-kicker">
-                      INSPEKTOR DOKUMEN · {DOCUMENT_KIND_LABELS[inspectedDoc.documentType]}
+                      {DOCUMENT_KIND_LABELS[inspectedDoc.documentType]}
                     </div>
                     <h2 id="s01-detail-drawer-title" className="s01-drawer-title">
                       {inspectedDoc.title}
@@ -2137,7 +2133,10 @@ export function CorrespondenceCenter({
                         }}
                       >
                         {drawerNumberCopied ? (
-                          <span>✓ Tersalin</span>
+                          <>
+                            <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                            <span>Tersalin</span>
+                          </>
                         ) : (
                           <>
                             <Copy size={12} aria-hidden="true" />

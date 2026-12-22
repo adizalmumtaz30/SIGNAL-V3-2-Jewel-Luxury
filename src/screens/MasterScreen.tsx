@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Activity,
   AlertTriangle,
   Award,
   BookOpen,
@@ -8,8 +7,6 @@ import {
   CheckCircle2,
   Database,
   Download,
-  Edit2,
-  FileCheck2,
   GraduationCap,
   LayoutGrid,
   Minus,
@@ -17,6 +14,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  School,
   ShieldCheck,
   ToggleRight,
   Trash2,
@@ -400,9 +398,7 @@ export function MasterScreen({
   return (
     <>
       <EditorialPageHeader
-        kicker="BASIS DATA MASTER"
         title="Data Master Madrasah"
-        subtitle="Kelola kelas, dewan guru, mata pelajaran, dan data siswa (Neon)."
         meta={
           <>
             <TelemetrySpecPill>
@@ -414,34 +410,6 @@ export function MasterScreen({
               Kesiapan {integrityScore}%
             </TelemetrySpecPill>
           </>
-        }
-        overflowLabel={onNavigate ? 'Lainnya' : undefined}
-        overflowActions={
-          onNavigate
-            ? [
-                {
-                  id: 'nav-workload',
-                  label: 'Matriks Beban Guru',
-                  description: 'Tinjau distribusi JP per pendidik',
-                  icon: <Activity size={15} strokeWidth={1.5} />,
-                  onClick: () => onNavigate('workload'),
-                },
-                {
-                  id: 'nav-validation',
-                  label: 'Validasi & Konflik',
-                  description: 'Periksa kelengkapan dan kepatuhan data',
-                  icon: <FileCheck2 size={15} strokeWidth={1.5} />,
-                  onClick: () => onNavigate('validation'),
-                },
-                {
-                  id: 'nav-cards',
-                  label: 'Studio Kartu Sekolah',
-                  description: 'Terbitkan Kartu Pelajar, Guru & Panitia',
-                  icon: <GraduationCap size={15} strokeWidth={1.5} />,
-                  onClick: () => onNavigate('cards'),
-                },
-              ]
-            : undefined
         }
         primaryAction={
           activeTab === 'students'
@@ -482,7 +450,7 @@ export function MasterScreen({
           <div className="stat-top">
             <span>Rombongan Belajar</span>
             <div className="stat-icon" aria-hidden="true">
-              <GraduationCap size={17} />
+              <School size={17} />
             </div>
           </div>
           <div className="stat-value-row">
@@ -541,7 +509,7 @@ export function MasterScreen({
         rightSlot={
           <ViewCounterCapsule className="s5-tabs-meta-strip" ariaLabel="Ringkasan data master">
             {activeTab === 'students' ? (
-              <span>Database eksklusif Neon PostgreSQL</span>
+              <span>Database Induk Siswa</span>
             ) : (
               <>
                 <strong>{currentList.length}</strong>
@@ -571,7 +539,7 @@ export function MasterScreen({
             {
               id: 'classes',
               label: 'Kelas',
-              icon: <GraduationCap size={15} className="master-tab-icon" />,
+              icon: <School size={15} className="master-tab-icon" />,
               count: state.classes.length,
             },
             {
@@ -588,8 +556,8 @@ export function MasterScreen({
             },
             {
               id: 'students',
-              label: 'Siswa (Neon)',
-              icon: <Database size={15} className="master-tab-icon" />,
+              label: 'Siswa',
+              icon: <GraduationCap size={15} className="master-tab-icon" />,
             },
           ]}
         />
@@ -621,7 +589,7 @@ export function MasterScreen({
               className={`master-filter-chip ${filterPreset === 'active' ? 'active' : ''}`}
               onClick={() => setFilterPreset('active')}
             >
-              Hanya Aktif
+              Aktif
             </button>
 
             {activeTab === 'classes' && (
@@ -661,7 +629,7 @@ export function MasterScreen({
                   className={`master-filter-chip s5-tnum ${filterPreset === 'optimal' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'optimal' ? 'all' : 'optimal')}
                 >
-                  Beban Optimal ({globalOptimalMin}–{globalMaxJP} JP)
+                  Optimal ({globalOptimalMin}–{globalMaxJP} JP)
                 </button>
                 <button
                   type="button"
@@ -669,7 +637,7 @@ export function MasterScreen({
                   className={`master-filter-chip ${filterPreset === 'overload' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'overload' ? 'all' : 'overload')}
                 >
-                  Beban Berlebih (&gt; Batas Guru)
+                  Berlebih
                 </button>
                 <button
                   type="button"
@@ -677,7 +645,7 @@ export function MasterScreen({
                   className={`master-filter-chip s5-tnum ${filterPreset === 'zero' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'zero' ? 'all' : 'zero')}
                 >
-                  Belum Ada JP (0 JP)
+                  0 JP
                 </button>
               </>
             )}
@@ -690,7 +658,7 @@ export function MasterScreen({
                   className={`master-filter-chip ${filterPreset === 'has-teacher' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'has-teacher' ? 'all' : 'has-teacher')}
                 >
-                  Ada Guru Pengampu
+                  Ada Guru
                 </button>
                 <button
                   type="button"
@@ -698,7 +666,7 @@ export function MasterScreen({
                   className={`master-filter-chip s5-tnum ${filterPreset === 'no-teacher' ? 'active' : ''}`}
                   onClick={() => setFilterPreset(filterPreset === 'no-teacher' ? 'all' : 'no-teacher')}
                 >
-                  Belum Ada Guru ({missingTeachersInSubjects})
+                  Tanpa Guru ({missingTeachersInSubjects})
                 </button>
               </>
             )}
@@ -910,7 +878,7 @@ export function MasterScreen({
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <GraduationCap size={16} aria-hidden="true" style={{ color: '#0e5f47', flexShrink: 0 }} />
+                          <School size={16} aria-hidden="true" style={{ color: '#0e5f47', flexShrink: 0 }} />
                           <strong style={{ color: '#0e2b24', fontSize: '13px' }}>Kelas {c.name}</strong>
                         </div>
                       </td>
@@ -935,7 +903,7 @@ export function MasterScreen({
                           ariaLabel={`Opsi Kelas ${c.name}`}
                           primary={{
                             label: 'Edit',
-                            icon: <Edit2 size={13} strokeWidth={1.75} />,
+                            icon: <Pencil size={13} strokeWidth={1.75} />,
                             iconOnly: true,
                             onClick: () => onEditClass(c),
                             title: 'Edit data kelas',
@@ -1128,7 +1096,7 @@ export function MasterScreen({
                             {
                               id: 'edit-teacher',
                               label: 'Edit Data Lengkap',
-                              icon: <Edit2 size={13} />,
+                              icon: <Pencil size={13} />,
                               onClick: () => onEditTeacher(t),
                             },
                             ...(onNavigate
@@ -1247,7 +1215,7 @@ export function MasterScreen({
                           ariaLabel={`Opsi ${s.name}`}
                           primary={{
                             label: 'Edit',
-                            icon: <Edit2 size={13} strokeWidth={1.75} />,
+                            icon: <Pencil size={13} strokeWidth={1.75} />,
                             iconOnly: true,
                             onClick: () => onEditSubject(s),
                             title: 'Edit mata pelajaran',
@@ -1288,8 +1256,8 @@ export function MasterScreen({
             </h3>
             <p className="master-empty-desc">
               {search || filterPreset !== 'all'
-                ? `Pencarian "${search}" atau filter yang diterapkan tidak menemukan entitas ${activeTab === 'classes' ? 'kelas' : activeTab === 'teachers' ? 'guru' : 'mapel'}.`
-                : `Mulai dengan menambahkan data master ${activeTab === 'classes' ? 'kelas' : activeTab === 'teachers' ? 'guru' : 'mapel'} pertama untuk madrasah Anda.`}
+                ? 'Ubah kata kunci pencarian atau filter.'
+                : `Tambahkan data ${activeTab === 'classes' ? 'kelas' : activeTab === 'teachers' ? 'guru' : 'mapel'} pertama.`}
             </p>
             {search || filterPreset !== 'all' ? (
               <button
@@ -1403,8 +1371,8 @@ export function MasterScreen({
 
       {validSelectedIds.length > 0 && bulkConfirmMode === 'delete' && (
         <Modal
-          title={`Konfirmasi Hapus ${validSelectedIds.length} ${tabEntityLabel} Terpilih`}
-          subtitle="Tindakan penghapusan massal ini permanen dan membersihkan relasi terkait."
+          title={`Hapus ${validSelectedIds.length} ${tabEntityLabel} Terpilih?`}
+          subtitle="Penghapusan permanen beserta relasi terkait."
           icon={AlertTriangle}
           onClose={() => setBulkConfirmMode(null)}
         >
@@ -1415,14 +1383,14 @@ export function MasterScreen({
               </div>
               <div className="s5-bulk-confirm-callout-copy">
                 <strong>
-                  Anda akan menghapus {validSelectedIds.length} data {tabEntityLower} secara permanen.
+                  Hapus {validSelectedIds.length} data {tabEntityLower} permanen?
                 </strong>
                 <p>
                   {activeTab === 'classes'
-                    ? 'Seluruh alokasi kebutuhan JP dan penempatan jadwal (draf maupun terbit) milik kelas terpilih akan ikut dibersihkan otomatis.'
+                    ? 'Alokasi JP dan jadwal milik kelas terpilih ikut dibersihkan.'
                     : activeTab === 'teachers'
-                    ? 'Seluruh alokasi kebutuhan JP dan slot mengajar (draf maupun terbit) milik guru terpilih akan ikut dibersihkan otomatis.'
-                    : 'Kualifikasi mata pelajaran pada profil guru, alokasi kebutuhan JP, dan slot jadwal terkait akan ikut dibersihkan otomatis.'}
+                    ? 'Alokasi JP dan slot mengajar guru terpilih ikut dibersihkan.'
+                    : 'Kualifikasi mapel, alokasi JP, dan slot terkait ikut dibersihkan.'}
                 </p>
               </div>
             </div>
@@ -1461,8 +1429,8 @@ export function MasterScreen({
 
       {validSelectedIds.length > 0 && bulkConfirmMode === 'toggle-active' && (
         <Modal
-          title={`Konfirmasi Ubah Status Aktif (${validSelectedIds.length} ${tabEntityLabel})`}
-          subtitle="Tentukan status keaktifan baru sebelum diterapkan secara massal."
+          title={`Ubah Status ${validSelectedIds.length} ${tabEntityLabel}`}
+          subtitle="Pilih status keaktifan baru."
           icon={ToggleRight}
           onClose={() => setBulkConfirmMode(null)}
         >

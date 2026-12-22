@@ -603,7 +603,9 @@ export function DocumentIntakeForm({
 
   const supportsExpressFinalize = Boolean(onPersistState && onFinalizedToArchive);
 
-  const commitIntakeDraft = async (mode: 'save_only' | 'open_studio' | 'express_finalize') => {
+  const commitIntakeDraft = async (
+    mode: 'save_only' | 'open_studio' | 'open_preview' | 'express_finalize'
+  ) => {
     setSubmittedOnce(true);
 
     const check = validateIntakeForm(template, values, state);
@@ -679,6 +681,15 @@ export function DocumentIntakeForm({
         : `Draft surat berhasil disimpan secara lokal (${result.documentRecord.id}).`,
       'success'
     );
+
+    if (mode === 'open_preview' && onOpenPreview) {
+      onOpenPreview({
+        documentId: result.documentRecord.id,
+        draftId: result.draft.id,
+        versionId: null,
+      });
+      return;
+    }
 
     if (mode === 'open_studio' && onOpenStudio) {
       onOpenStudio(result.draft.id);
@@ -2323,6 +2334,17 @@ export function DocumentIntakeForm({
               >
                 <FileText size={15} aria-hidden="true" />
                 <span>Sunting Naskah Bebas</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            )}
+            {!supportsExpressFinalize && onOpenPreview && (
+              <button
+                type="button"
+                className="s03-btn-secondary"
+                onClick={() => void commitIntakeDraft('open_preview')}
+              >
+                <FileCheck2 size={15} aria-hidden="true" />
+                <span>Langsung Pratinjau</span>
                 <ArrowRight size={14} aria-hidden="true" />
               </button>
             )}

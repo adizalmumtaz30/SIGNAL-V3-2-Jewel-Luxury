@@ -5,10 +5,10 @@ import {
   CheckCircle2,
   ChevronDown,
   Copy,
-  Edit3,
   FilePlus2,
   Hash,
   Lock,
+  Pencil,
   Plus,
   Power,
   ShieldCheck,
@@ -401,11 +401,7 @@ export function TemplateManager({
     <section className="s07-shell" aria-label="Template Manager Madrasah">
       <header className="s07-header">
         <div className="s5-editorial-header-copy">
-          <div className="s5-page-kicker">PENGATURAN TEMPLATE · FORMAT NASKAH</div>
           <h1 className="s5-page-title">Kelola Template Madrasah</h1>
-          <p className="s5-page-subtitle">
-            {systemCount} template bawaan &amp; {madrasahCount} template khusus madrasah. Perubahan tidak memengaruhi arsip lama.
-          </p>
           <div className="s5-editorial-meta s5-telemetry-pills">
             <TelemetrySpecPill tone="neutral">{systemCount} Bawaan</TelemetrySpecPill>
             <TelemetrySpecPill showDot tone="emerald">{madrasahCount} Madrasah</TelemetrySpecPill>
@@ -555,7 +551,7 @@ export function TemplateManager({
                             data-tooltip-pos="left"
                             onClick={() => openEditForm(tpl)}
                           >
-                            <Edit3 size={13} strokeWidth={1.75} aria-hidden="true" />
+                            <Pencil size={13} strokeWidth={1.75} aria-hidden="true" />
                           </button>
                           <button
                             type="button"
@@ -602,7 +598,7 @@ export function TemplateManager({
           )}
 
           {editorMode === 'from-doc' && (
-            <form onSubmit={(e) => void handleCreateFromDocument(e)} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form onSubmit={(e) => void handleCreateFromDocument(e)} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <h2 className="s07-studio-heading">
                 <ShieldCheck size={18} aria-hidden="true" />
                 <span>Buat Template dari Dokumen (Sanitasi PII)</span>
@@ -667,7 +663,7 @@ export function TemplateManager({
           {(editorMode === 'create' || editorMode === 'edit') && (
             <form onSubmit={(e) => void handleSaveTemplateForm(e)} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <h2 className="s07-studio-heading">
-                <Edit3 size={17} aria-hidden="true" />
+                <Pencil size={17} aria-hidden="true" />
                 <span>
                   {editorMode === 'create' ? 'Buat Template Madrasah Baru' : `Sunting Template: ${selectedTemplate?.code}`}
                 </span>
@@ -978,7 +974,7 @@ export function TemplateManager({
                       className="s02-btn-secondary"
                       onClick={() => openEditForm(selectedTemplate)}
                     >
-                      <Edit3 size={14} />
+                      <Pencil size={14} />
                       <span>Sunting</span>
                     </button>
                     <button

@@ -24,8 +24,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Contact,
   Copy,
-  CreditCard,
   Database,
   Download,
   Eye,
@@ -36,6 +36,7 @@ import {
   ImagePlus,
   Italic,
   Layers,
+  LayoutTemplate,
   Lock,
   Minus,
   Plus,
@@ -56,7 +57,6 @@ import {
   Unlock,
   Upload,
   UserPen,
-  Users,
   WrapText,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -131,6 +131,7 @@ export interface SchoolCardsScreenProps {
   preselectedStudentIds?: string[];
   onClearPreselectedStudents?: () => void;
   onOpenStudentDatabase?: () => void;
+  onOpenInstitutionSettings?: () => void;
 }
 
 type StudioTabId = 'template' | 'recipients' | 'inspector' | 'institution' | 'export';
@@ -277,6 +278,7 @@ export function SchoolCardsScreen({
   preselectedStudentIds,
   onClearPreselectedStudents,
   onOpenStudentDatabase,
+  onOpenInstitutionSettings,
 }: SchoolCardsScreenProps) {
   const defaultTemplate = getTemplateById('guilloche-security');
   const initialPreset = getPresetElementsForTemplate(
@@ -512,7 +514,7 @@ export function SchoolCardsScreen({
       id: s.id,
       kind: 'student' as CardKind,
       source: 'student' as const,
-      groupLabel: 'Kartu Pelajar (Neon)',
+      groupLabel: 'Kartu Pelajar',
       studentRecord: s,
       recipient: recipientFromStudent(s),
     }));
@@ -876,7 +878,7 @@ export function SchoolCardsScreen({
           const persisted = await saveStudentToNeon(updatedStudent);
           setStudents((prev) => prev.map((s) => (s.id === persisted.id ? persisted : s)));
           setActiveIdentityId(persisted.id);
-          toast.success(`Identitas "${persisted.fullName}" tersimpan ke Neon PostgreSQL.`);
+          toast.success(`Identitas "${persisted.fullName}" berhasil disimpan.`);
         } catch (err) {
           setStudents((prev) => prev.map((s) => (s.id === updatedStudent.id ? updatedStudent : s)));
           setActiveIdentityId(updatedStudent.id);
@@ -1788,14 +1790,13 @@ export function SchoolCardsScreen({
   return (
     <div className="s5-cards-screen">
       <EditorialPageHeader
-        kicker="Card Studio · Standar Cetak CR-80 300 DPI"
-        title="Card Studio — Desain & Cetak Kartu Sekolah"
-        subtitle="Desain kartu identitas CR-80 300 DPI dan ekspor PDF A4 dupleks."
+        kicker="CR-80 · 300 DPI"
+        title="Studio Kartu Sekolah"
         rightSlot={
           <div className="s5-studio-header-actions">
             {onOpenStudentDatabase && (
               <Button variant="secondary" icon={Database} onClick={onOpenStudentDatabase}>
-                Master Siswa Neon
+                Master Siswa
               </Button>
             )}
             <Button
@@ -1805,6 +1806,13 @@ export function SchoolCardsScreen({
               disabled={loadingStudents}
             >
               Segarkan Neon
+            </Button>
+            <Button
+              variant={activeTab === 'export' ? 'secondary' : 'primary'}
+              icon={Printer}
+              onClick={() => setActiveTab('export')}
+            >
+              Ekspor &amp; Cetak
             </Button>
           </div>
         }
@@ -2633,8 +2641,8 @@ export function SchoolCardsScreen({
           <div className="s5-studio-tabs" role="tablist" aria-label="Panel Kontrol Card Studio">
             {(
               [
-                { id: 'template', label: 'Template', icon: CreditCard },
-                { id: 'recipients', label: 'Identitas Global', icon: Users },
+                { id: 'template', label: 'Template', icon: LayoutTemplate },
+                { id: 'recipients', label: 'Identitas Global', icon: Contact },
                 { id: 'inspector', label: 'Elemen & Tambah', icon: Sliders },
                 { id: 'institution', label: 'Lembaga', icon: Building2 },
                 { id: 'export', label: 'Ekspor', icon: Printer },
@@ -2694,9 +2702,6 @@ export function SchoolCardsScreen({
                   <div className="s5-panel-section-head">
                     <div>
                       <h4>Koleksi Template Unggahan Madrasah (6 Desain Resmi)</h4>
-                      <p>
-                        Portrait &amp; Landscape siap cetak dengan QR, barcode, dan tata tertib.
-                      </p>
                     </div>
                   </div>
 
@@ -2804,7 +2809,6 @@ export function SchoolCardsScreen({
                   <summary className="s5-panel-section-head s5-details-summary">
                     <div>
                       <h4>8 Preset Desain Tambahan (CR-80 300 DPI)</h4>
-                      <p>Gaya grafis alternatif yang siap disesuaikan di kanvas.</p>
                     </div>
                     <span className="s5-canva-chip-btn">
                       <span>{showExtraPresets ? 'Sembunyikan' : 'Tampilkan 8 Preset'}</span>
@@ -2862,9 +2866,6 @@ export function SchoolCardsScreen({
                   <div className="s5-panel-section-head">
                     <div>
                       <h4>Upload Desain Sendiri (Canva / Corel / PS)</h4>
-                      <p>
-                        Unggah gambar latar WebP/PNG/JPG lalu atur elemen data di atasnya.
-                      </p>
                     </div>
                   </div>
                   <div className="s5-dual-upload-row">
@@ -3096,9 +3097,6 @@ export function SchoolCardsScreen({
                   <div className="s5-panel-section-head">
                     <div>
                       <h4>Pusat Identitas Kartu Global</h4>
-                      <p>
-                        Pilih pemegang kartu dari data Neon, guru, panitia, atau tambah manual.
-                      </p>
                     </div>
                     <div className="s5-mini-btn-row">
                       <Button
@@ -3272,8 +3270,7 @@ export function SchoolCardsScreen({
                       <div>
                         <h4>Auto-Match Upload Foto Massal (WebP)</h4>
                         <p>
-                          Pilih banyak file foto (nama file berisi NISN/NIS/Nama) untuk dicocokkan
-                          & disimpan ke Neon.
+                          Cocokkan foto lewat nama file NISN, NIS, atau Nama.
                         </p>
                       </div>
                       <label className="button button-secondary s5-file-trigger-label">
@@ -3319,11 +3316,7 @@ export function SchoolCardsScreen({
                 <div className="s5-studio-subbox">
                   <div className="s5-panel-section-head">
                     <div>
-                      <h4>Tambah Kata, Elemen & Field Identitas</h4>
-                      <p>
-                        Tambahkan kata bebas, bentuk, garis, foto, atau field identitas ke sisi{' '}
-                        <strong>{historyState.activeSide === 'front' ? 'Depan' : 'Belakang'}</strong>.
-                      </p>
+                      <h4>Tambah Kata, Elemen & Field ({historyState.activeSide === 'front' ? 'Depan' : 'Belakang'})</h4>
                     </div>
                   </div>
 
@@ -3392,14 +3385,14 @@ export function SchoolCardsScreen({
                       className="s5-canva-gallery-btn"
                       onClick={() => handleAddUtilityElement('barcode')}
                     >
-                      <CreditCard size={14} /> Barcode ID
+                      <IdCard size={14} /> Barcode ID
                     </button>
                     <button
                       type="button"
                       className="s5-canva-gallery-btn"
                       onClick={() => handleAddUtilityElement('biodata')}
                     >
-                      <Users size={14} /> Blok Biodata
+                      <Contact size={14} /> Blok Biodata
                     </button>
                   </div>
 
@@ -3858,11 +3851,18 @@ export function SchoolCardsScreen({
                 <div className="s5-studio-subbox">
                   <div className="s5-panel-section-head">
                     <div>
-                      <h4>Profil Institusi & Pejabat Penandatangan</h4>
-                      <p>
-                        Data ini otomatis terpasang di semua kartu dan tersimpan permanen di basis data Neon PostgreSQL.
-                      </p>
+                      <h4>Profil Institusi &amp; Pejabat Penandatangan</h4>
                     </div>
+                    {onOpenInstitutionSettings && (
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        icon={Building2}
+                        onClick={onOpenInstitutionSettings}
+                      >
+                        Buka Pengaturan
+                      </Button>
+                    )}
                   </div>
 
                   <div className="s5-form-two-col">
@@ -3947,10 +3947,7 @@ export function SchoolCardsScreen({
                 <div className="s5-studio-subbox">
                   <div className="s5-panel-section-head">
                     <div>
-                      <h4>Logo, Tanda Tangan & Stempel (WebP + Auto Multiply)</h4>
-                      <p>
-                        Scan tanda tangan dan stempel berlatar putih otomatis menyatu transparan di atas desain kartu.
-                      </p>
+                      <h4>Logo, Tanda Tangan & Stempel (WebP)</h4>
                     </div>
                   </div>
 
@@ -4116,10 +4113,9 @@ export function SchoolCardsScreen({
                 <div className="s5-studio-subbox">
                   <div className="s5-panel-section-head">
                     <div>
-                      <h4>Kalibrasi Cetak Bolak-Balik & Ukuran Fisik</h4>
+                      <h4>Kalibrasi Cetak Bolak-Balik & Ukuran</h4>
                       <p>
-                        Format aktif: <strong>{cardsPerA4Label}</strong> lengkap dengan{' '}
-                        <em>crop marks</em> sudut.
+                        <strong>{cardsPerA4Label}</strong> · crop marks aktif.
                       </p>
                     </div>
                   </div>
@@ -4244,9 +4240,6 @@ export function SchoolCardsScreen({
                   <div className="s5-panel-section-head">
                     <div>
                       <h4>4. Simpan Template Kustom ke Neon</h4>
-                      <p>
-                        Simpan susunan elemen, latar belakang kustom, dan orientasi saat ini ke pustaka template Neon.
-                      </p>
                     </div>
                   </div>
                   <div className="s5-save-template-row">
@@ -4278,7 +4271,7 @@ export function SchoolCardsScreen({
       {aiRosterModalOpen && (
         <Modal
           title="AI Smart Impor Daftar Panitia / Peserta"
-          subtitle="Tempel daftar nama mentah dari WhatsApp atau catatan, AI akan merapikannya ke tabel cetak"
+          subtitle="Tempel daftar nama untuk dirapikan otomatis ke tabel."
           icon={Sparkles}
           onClose={() => setAiRosterModalOpen(false)}
         >

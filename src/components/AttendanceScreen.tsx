@@ -7,19 +7,24 @@ import {
   Calendar,
   CalendarCheck2,
   CalendarDays,
+  CalendarOff,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock,
+  ChevronUp,
   Download,
-  Edit2,
+  FileBarChart2,
+  FileText,
   HelpCircle,
   Minus,
+  Pencil,
   Plus,
   Save,
   ToggleRight,
   Trash2,
+  User,
   UserCheck,
   Users,
   X,
@@ -1761,9 +1766,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
     <div className="attendance-screen">
       {/* A. Unified Editorial Header */}
       <EditorialPageHeader
-        kicker="PRESENSI PENDIDIK"
         title="Presensi Guru"
-        subtitle="Catat kehadiran harian dan rekap bulanan guru."
         meta={
           <>
             <TelemetrySpecPill>Periode {activeViewMonth}</TelemetrySpecPill>
@@ -1792,7 +1795,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         }}
         primaryAction={{
           label: 'Ekspor PDF Resmi',
-          icon: <Download size={15} strokeWidth={1.5} />,
+          icon: <FileText size={15} strokeWidth={1.5} />,
           onClick: () => setPdfModalOpen(true),
           title: 'Cetak laporan resmi rekap kehadiran A4 / F4',
         }}
@@ -2008,12 +2011,12 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
           items={[
             { id: 'daily', label: 'Harian', icon: <CalendarDays size={15} /> },
             { id: 'monthly', label: 'Massal Bulanan', icon: <Calendar size={15} /> },
-            { id: 'teacher', label: 'Per Guru', icon: <Users size={15} /> },
-            { id: 'recap', label: 'Rekap & PDF', icon: <UserCheck size={15} /> },
+            { id: 'teacher', label: 'Per Guru', icon: <User size={15} /> },
+            { id: 'recap', label: 'Rekap & PDF', icon: <FileBarChart2 size={15} /> },
             {
               id: 'holidays',
               label: 'Hari Libur',
-              icon: <Clock size={15} />,
+              icon: <CalendarOff size={15} />,
               count: holidays.length,
             },
           ]}
@@ -2083,9 +2086,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         <div className="s5-att-panel">
           <div className="s5-att-panel-header">
             <div>
-              <div className="s5-page-kicker">PRESENSI HARIAN</div>
-              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
-                Pencatatan Kehadiran Pendidik
+              <h3 style={{ margin: 0, fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
+                Kehadiran Harian
               </h3>
             </div>
             <button
@@ -2392,9 +2394,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         <div className="s5-att-panel">
           <div className="s5-att-panel-header">
             <div>
-              <div className="s5-page-kicker">PRESENSI MASSAL BULANAN</div>
-              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
-                Terapkan Status Kehadiran Rentang Tanggal
+              <h3 style={{ margin: 0, fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
+                Presensi Massal Bulanan
               </h3>
             </div>
 
@@ -2800,9 +2801,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         <div className="s5-att-panel">
           <div className="s5-att-panel-header">
             <div>
-              <div className="s5-page-kicker">LEDGER INDIVIDUAL</div>
-              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
-                Riwayat Kalender Presensi per Pendidik
+              <h3 style={{ margin: 0, fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
+                Kalender Presensi Pendidik
               </h3>
             </div>
             {selectedTeacherObj && (
@@ -3097,11 +3097,10 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         <div className="s5-att-panel">
           <div className="s5-att-panel-header">
             <div>
-              <div className="s5-page-kicker">REKAPITULASI &amp; DOKUMEN RESMI</div>
-              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
+              <h3 style={{ margin: 0, fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
                 {recapSummaryAll.isMultiMonth
-                  ? `Rekap Kehadiran Multi-Bulan · ${recapSummaryAll.periodLabel}`
-                  : `Rekap Persentase Kehadiran · ${recapSummaryAll.periodLabel}`}
+                  ? `Rekap Multi-Bulan · ${recapSummaryAll.periodLabel}`
+                  : `Rekap Kehadiran · ${recapSummaryAll.periodLabel}`}
               </h3>
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -3553,7 +3552,9 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                       onClick={() => handleToggleRecapSort('no')}
                     >
                       <span>No</span>
-                      <span aria-hidden="true">{recapSortKey === 'no' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                      {recapSortKey === 'no' ? (
+                        recapSortOrder === 'asc' ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />
+                      ) : null}
                     </button>
                   </th>
                   <th scope="col" style={{ width: '76px', textAlign: 'center' }}>Kode</th>
@@ -3567,7 +3568,9 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                       onClick={() => handleToggleRecapSort('name')}
                     >
                       <span>Pendidik</span>
-                      <span aria-hidden="true">{recapSortKey === 'name' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                      {recapSortKey === 'name' ? (
+                        recapSortOrder === 'asc' ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />
+                      ) : null}
                     </button>
                   </th>
                   <th
@@ -3582,7 +3585,9 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                       onClick={() => handleToggleRecapSort('hadir')}
                     >
                       <span>H</span>
-                      <span aria-hidden="true">{recapSortKey === 'hadir' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                      {recapSortKey === 'hadir' ? (
+                        recapSortOrder === 'asc' ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />
+                      ) : null}
                     </button>
                   </th>
                   <th scope="col" style={{ width: '60px', textAlign: 'center' }}>DL</th>
@@ -3603,7 +3608,9 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                       onClick={() => handleToggleRecapSort('rate')}
                     >
                       <span>Kehadiran</span>
-                      <span aria-hidden="true">{recapSortKey === 'rate' ? (recapSortOrder === 'asc' ? '▲' : '▼') : ''}</span>
+                      {recapSortKey === 'rate' ? (
+                        recapSortOrder === 'asc' ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />
+                      ) : null}
                     </button>
                   </th>
                   <th scope="col" style={{ width: '116px', textAlign: 'center' }}>Predikat</th>
@@ -3785,7 +3792,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                 onClick={() => setPdfModalOpen(true)}
                 disabled={recapSelectedTeachers.length === 0}
               >
-                <Download size={14} /> Ekspor PDF ({recapSelectedTeachers.length} Guru)
+                <FileText size={14} /> Ekspor PDF ({recapSelectedTeachers.length} Guru)
               </button>
             }
           />
@@ -3999,9 +4006,8 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
         <div className="s5-att-panel">
           <div className="s5-att-panel-header">
             <div>
-              <div className="s5-page-kicker">KALENDER RESMI NASIONAL &amp; KEMENAG RI</div>
-              <h3 style={{ margin: '0.25rem 0 0', fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
-                Daftar Tanggal Merah, Cuti Bersama &amp; Libur Madrasah
+              <h3 style={{ margin: 0, fontSize: '1.0625rem', color: '#0B2923', fontWeight: 700 }}>
+                Tanggal Merah, Cuti Bersama &amp; Libur Madrasah
               </h3>
             </div>
             <button
@@ -4419,7 +4425,7 @@ export function AttendanceScreen({ state, onUpdateState, onNotify, onDirtyChange
                                 ariaLabel={`Opsi ${hol.name}`}
                                 primary={{
                                   label: 'Edit',
-                                  icon: <Edit2 size={13} strokeWidth={1.75} />,
+                                  icon: <Pencil size={13} strokeWidth={1.75} />,
                                   iconOnly: true,
                                   onClick: () => handleStartEditHoliday(hol),
                                   ariaLabel: `Edit ${hol.name}`,

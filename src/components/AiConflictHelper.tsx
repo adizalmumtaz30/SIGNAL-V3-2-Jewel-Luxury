@@ -197,9 +197,6 @@ export function AiConflictHelper({
             <h4 className="s5-ai-helper-title">
               Asisten Analisis Konflik (Gemini)
             </h4>
-            <span className="s5-ai-helper-sub">
-              Konsultasi pemecahan bentrok jadwal & saran alternatif
-            </span>
           </div>
         </div>
 
@@ -307,13 +304,13 @@ export function AiConflictHelper({
       {/* Description / Info */}
       <p className="s5-ai-helper-desc">
         {geminiEnabledInSettings && healthAvailable === false
-          ? 'Layanan AI pada server belum terhubung atau kunci API server belum diaktifkan. Seluruh fungsi inti penjadwalan dan validasi SAKALA tetap berjalan normal.'
+          ? 'Layanan AI server belum terhubung; penjadwalan dan validasi tetap berjalan normal.'
           : (
             <>
-              AI membantu menerjemahkan bentrok yang rumit menjadi langkah aksi konkret.
+              AI menyarankan solusi bentrok jadwal.
               <strong style={{ color: '#0b2923' }}>
                 {' '}
-                Keputusan akhir tetap diverifikasi oleh validator aturan SAKALA.
+                Validasi akhir tetap oleh aturan SAKALA.
               </strong>
             </>
           )}

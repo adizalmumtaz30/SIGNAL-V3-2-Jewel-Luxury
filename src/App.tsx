@@ -1,22 +1,23 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
-  Archive,
   ArrowRight,
+  BarChart3,
   BookOpen,
+  CalendarCog,
   CalendarDays,
   Clock,
-  CreditCard,
   Database,
+  FolderArchive,
   History,
   Home,
+  IdCard,
   Info,
+  ListChecks,
   Search,
   Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   UserCheck,
-  Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -166,8 +167,8 @@ const navGroups: NavGroup[] = [
     items: [
       { id: 'overview', label: 'Beranda', icon: Home },
       { id: 'master', label: 'Data Master', icon: DatabaseIcon },
-      { id: 'requirements', label: 'Kebutuhan & Alokasi', icon: BookOpen },
-      { id: 'generator', label: 'Penyusun Jadwal', icon: SlidersHorizontal },
+      { id: 'requirements', label: 'Kebutuhan & Alokasi', icon: ListChecks },
+      { id: 'generator', label: 'Penyusun Jadwal', icon: CalendarCog },
     ],
   },
   {
@@ -175,15 +176,15 @@ const navGroups: NavGroup[] = [
     items: [
       { id: 'schedule', label: 'Jadwal Pelajaran', icon: CalendarDays },
       { id: 'validation', label: 'Validasi & Konflik', icon: ShieldCheck },
-      { id: 'workload', label: 'Beban Guru', icon: Users },
+      { id: 'workload', label: 'Beban Guru', icon: BarChart3 },
       { id: 'attendance', label: 'Presensi Guru', icon: UserCheck },
     ],
   },
   {
     sectionTitle: 'TATA NASKAH & SISTEM',
     items: [
-      { id: 'persuratan', label: 'Persuratan & Arsip', icon: Archive },
-      { id: 'cards', label: 'Kartu Sekolah', icon: CreditCard },
+      { id: 'persuratan', label: 'Persuratan & Arsip', icon: FolderArchive },
+      { id: 'cards', label: 'Kartu Sekolah', icon: IdCard },
       { id: 'history', label: 'Riwayat & Backup', icon: History },
       { id: 'settings', label: 'Pengaturan', icon: Settings2 },
     ],
@@ -235,6 +236,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [masterTab, setMasterTab] = useState<MasterTab>('classes');
+  const [settingsTab, setSettingsTab] = useState<'time' | 'general' | 'ai'>('time');
   const [addType, setAddType] = useState<AddType>(null);
   const [masterForm, setMasterForm] = useState(emptyMasterForm);
   const [masterSearch, setMasterSearch] = useState('');
@@ -2013,8 +2015,12 @@ export default function App() {
                 <WorkloadDashboard
                   state={workspace}
                   onNavigateToSchedule={() => navigate('schedule')}
-                  onNavigateToMaster={() => navigate('master')}
+                  onNavigateToMaster={() => {
+                    setMasterTab('teachers');
+                    navigate('master');
+                  }}
                   onNavigateToRequirements={() => navigate('requirements')}
+                  onOpenTeacherAssignments={(teacherId) => setTeacherAssignmentTargetId(teacherId)}
                   onLaunchTeachingSk={(verId) => handleLaunchTeachingSk(verId)}
                 />
               </Suspense>
@@ -2046,7 +2052,10 @@ export default function App() {
                     setPersuratanDirty(dirty);
                     setPersuratanDirtySource(dirty ? source ?? 'intake' : null);
                   }}
-                  onNavigateToSettings={() => navigate('settings')}
+                  onNavigateToSettings={() => {
+                    setSettingsTab('general');
+                    navigate('settings');
+                  }}
                   onNotify={notify}
                 />
               </Suspense>
@@ -2062,6 +2071,10 @@ export default function App() {
                   onOpenStudentDatabase={() => {
                     setMasterTab('students');
                     navigate('master');
+                  }}
+                  onOpenInstitutionSettings={() => {
+                    setSettingsTab('general');
+                    navigate('settings');
                   }}
                 />
               </Suspense>
@@ -2178,6 +2191,7 @@ export default function App() {
               <Suspense fallback={<RouteContentSkeleton />}>
                 <SettingsScreen
                   state={workspace}
+                  initialTab={settingsTab}
                   onSettingsChange={handlePeriodConfig}
                   onApplyWeeklyLimitToAllTeachers={handleApplyWeeklyLimitToAllTeachers}
                   onReset={resetWorkspace}

@@ -82,7 +82,10 @@ function CopyNumberConfirmButton({ text }: { text: string }) {
       title="Salin contoh nomor surat ke papan klip"
     >
       {confirmed ? (
-        <span>✓ Tersalin</span>
+        <>
+          <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+          <span>Tersalin</span>
+        </>
       ) : (
         <>
           <Copy size={12} aria-hidden="true" />

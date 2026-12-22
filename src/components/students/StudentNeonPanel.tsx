@@ -3,13 +3,13 @@ import {
   AlertTriangle,
   Camera,
   Check,
-  CreditCard,
   Database,
-  Edit2,
   FileSpreadsheet,
   GraduationCap,
+  IdCard,
   ImagePlus,
   Minus,
+  Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -155,7 +155,7 @@ export function StudentNeonPanel({
       setNeonConfigured(res.configured);
       setStudents(res.students);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Gagal memuat data siswa dari Neon.');
+      setLoadError(err instanceof Error ? err.message : 'Gagal memuat data siswa.');
     } finally {
       setLoading(false);
     }
@@ -298,7 +298,7 @@ export function StudentNeonPanel({
           : [saved, ...prev];
       });
       setFormOpen(false);
-      toast.success(`Data siswa ${saved.fullName} tersimpan di Neon PostgreSQL.`);
+      toast.success(`Data siswa ${saved.fullName} berhasil disimpan.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menyimpan data siswa.');
     } finally {
@@ -323,7 +323,7 @@ export function StudentNeonPanel({
         toast.warning('Tidak ada baris data siswa yang terbaca dari berkas tersebut.');
       } else {
         setImportPreview(mapped);
-        toast.success(`${mapped.length} calon siswa siap ditinjau sebelum disimpan ke Neon.`);
+        toast.success(`${mapped.length} calon siswa siap ditinjau sebelum disimpan.`);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal membaca berkas Excel/CSV.');
@@ -356,9 +356,9 @@ export function StudentNeonPanel({
       setImportModalOpen(false);
       setImportPreview([]);
       setImportText('');
-      toast.success(`${res.count} siswa berhasil diimpor ke database Neon PostgreSQL.`);
+      toast.success(`${res.count} siswa berhasil diimpor ke database.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal mengimpor siswa ke Neon.');
+      toast.error(err instanceof Error ? err.message : 'Gagal mengimpor siswa.');
     } finally {
       setImportingBusy(false);
     }
@@ -400,7 +400,7 @@ export function StudentNeonPanel({
       setAiModalOpen(false);
       setAiPreview([]);
       setAiRawText('');
-      toast.success(`${res.count} siswa dari AI Smart Impor tersimpan ke Neon.`);
+      toast.success(`${res.count} siswa dari AI Smart Impor berhasil disimpan.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menyimpan hasil AI Smart Impor.');
     } finally {
@@ -443,10 +443,10 @@ export function StudentNeonPanel({
       setPhotoMatches([]);
       if (lowResCount > 0) {
         toast.warning(
-          `${updated} foto WebP diunggah ke Neon (${lowResCount} foto beresolusi asli < 300 px).`
+          `${updated} foto WebP berhasil diunggah (${lowResCount} foto beresolusi asli < 300 px).`
         );
       } else {
-        toast.success(`${updated} foto siswa WebP berhasil diunggah ke Neon.`);
+        toast.success(`${updated} foto siswa WebP berhasil diunggah.`);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal mengunggah foto massal.');
@@ -474,7 +474,7 @@ export function StudentNeonPanel({
       setStudents((prev) => prev.filter((s) => !deleteConfirmIds.includes(s.id)));
       setSelectedIds((prev) => prev.filter((id) => !deleteConfirmIds.includes(id)));
       setDeleteConfirmIds(null);
-      toast.success(`${deleted} data siswa dihapus permanen dari Neon PostgreSQL.`);
+      toast.success(`${deleted} data siswa dihapus permanen.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menghapus data siswa.');
     }
@@ -487,11 +487,10 @@ export function StudentNeonPanel({
         <div className="s5-student-neon-info">
           <div className="s5-student-neon-badge">
             <Database size={14} aria-hidden="true" />
-            <span>Penyimpanan Eksklusif Neon PostgreSQL</span>
+            <span>Database Induk Siswa Terpusat</span>
           </div>
           <p className="s5-student-neon-desc s5-tnum">
-            {students.length} siswa tercatat ({activeCount} aktif · {withPhotoCount} berfoto 3×4).
-            Data induk siswa disimpan langsung di cloud Neon dan tidak disimpan di cache lokal browser.
+            {students.length} siswa · {activeCount} aktif · {withPhotoCount} berfoto 3×4
           </p>
         </div>
 
@@ -536,18 +535,18 @@ export function StudentNeonPanel({
       </div>
 
       {!neonConfigured && (
-        <div className="s5-inline-callout is-warning" role="status" style={{ marginBottom: '12px' }}>
+        <div className="s5-inline-callout is-warning" role="status" style={{ marginBottom: '16px' }}>
           <AlertTriangle size={16} aria-hidden="true" />
           <span>
-            <strong>Koneksi Neon Belum Aktif:</strong> Data induk siswa bersifat khusus cloud Neon
-            PostgreSQL (<code>DATABASE_URL</code>). Aktifkan koneksi Neon pada environment server
-            untuk menyimpan, mengimpor, dan memotret data siswa secara permanen.
+            <strong>Koneksi Database Belum Aktif:</strong> Data induk siswa disimpan secara
+            terpusat di server (<code>DATABASE_URL</code>). Aktifkan koneksi database pada environment
+            server untuk menyimpan, mengimpor, dan memotret data siswa secara permanen.
           </span>
         </div>
       )}
 
       {loadError && (
-        <div className="s5-inline-callout is-danger" role="alert" style={{ marginBottom: '12px' }}>
+        <div className="s5-inline-callout is-danger" role="alert" style={{ marginBottom: '16px' }}>
           <AlertTriangle size={16} aria-hidden="true" />
           <span>{loadError}</span>
           <button type="button" className="button button-quiet button-sm" onClick={() => void loadStudents()}>
@@ -634,7 +633,7 @@ export function StudentNeonPanel({
             {onOpenCardStudio && (
               <Button
                 size="sm"
-                icon={CreditCard}
+                icon={IdCard}
                 onClick={() => onOpenCardStudio(selectedIds)}
               >
                 Cetak Kartu ({selectedIds.length})
@@ -681,7 +680,7 @@ export function StudentNeonPanel({
           className="data-table-wrap"
           role="status"
           aria-live="polite"
-          aria-label="Memuat data induk siswa dari Neon PostgreSQL…"
+          aria-label="Memuat data induk siswa…"
         >
           <table className="data-table s5-student-skeleton-table">
             <thead>
@@ -847,7 +846,7 @@ export function StudentNeonPanel({
                         ariaLabel={`Opsi ${s.fullName}`}
                         primary={{
                           label: 'Edit',
-                          icon: <Edit2 size={13} strokeWidth={1.75} />,
+                          icon: <Pencil size={13} strokeWidth={1.75} />,
                           iconOnly: true,
                           onClick: () => openEditModal(s),
                           title: 'Edit biodata & foto siswa',
@@ -858,14 +857,14 @@ export function StudentNeonPanel({
                                 {
                                   id: 'print-card',
                                   label: 'Cetak Kartu Pelajar',
-                                  icon: <CreditCard size={13} />,
+                                  icon: <IdCard size={13} />,
                                   onClick: () => onOpenCardStudio([s.id]),
                                 },
                               ]
                             : []),
                           {
                             id: 'delete-student',
-                            label: 'Hapus dari Neon',
+                            label: 'Hapus Siswa',
                             icon: <Trash2 size={13} />,
                             tone: 'danger',
                             onClick: () => setDeleteConfirmIds([s.id]),
@@ -887,7 +886,7 @@ export function StudentNeonPanel({
           <h3 className="master-empty-title">
             {search || classFilter !== 'all' || statusFilter !== 'all'
               ? 'Tidak Ada Siswa yang Cocok'
-              : 'Database Induk Siswa (Neon) Masih Kosong'}
+              : 'Database Induk Siswa Masih Kosong'}
           </h3>
           <p className="master-empty-desc">
             {search || classFilter !== 'all' || statusFilter !== 'all'
@@ -951,8 +950,8 @@ export function StudentNeonPanel({
       {/* Modal 1: Add / Edit Single Student */}
       {formOpen && (
         <Modal
-          title={formState.id ? 'Edit Biodata Siswa' : 'Tambah Siswa Baru (Neon)'}
-          subtitle="Tersimpan eksklusif di database Neon PostgreSQL"
+          title={formState.id ? 'Edit Biodata Siswa' : 'Tambah Siswa Baru'}
+          subtitle="Simpan ke database siswa"
           icon={GraduationCap}
           onClose={() => setFormOpen(false)}
         >
@@ -1118,7 +1117,7 @@ export function StudentNeonPanel({
                 Batal
               </Button>
               <Button type="submit" disabled={savingForm}>
-                {savingForm ? 'Menyimpan ke Neon…' : 'Simpan ke Neon'}
+                {savingForm ? 'Menyimpan…' : 'Simpan Data Siswa'}
               </Button>
             </div>
           </form>
@@ -1129,7 +1128,7 @@ export function StudentNeonPanel({
       {importModalOpen && (
         <Modal
           title="Impor Data Siswa dari Excel / CSV"
-          subtitle="Mendukung berkas .xlsx, .csv, atau salin-tempel langsung dari Excel/Google Sheets"
+          subtitle=".xlsx, .csv, atau tempel dari spreadsheet"
           icon={FileSpreadsheet}
           onClose={() => setImportModalOpen(false)}
         >
@@ -1229,8 +1228,8 @@ export function StudentNeonPanel({
                 onClick={() => void handleCommitTabularImport()}
               >
                 {importingBusy
-                  ? 'Mengimpor ke Neon…'
-                  : `Simpan ${importPreview.length} Siswa ke Neon`}
+                  ? 'Mengimpor…'
+                  : `Simpan ${importPreview.length} Siswa`}
               </Button>
             </div>
           </div>
@@ -1241,7 +1240,7 @@ export function StudentNeonPanel({
       {aiModalOpen && (
         <Modal
           title="AI Smart Impor Daftar Siswa"
-          subtitle="Tempel daftar nama mentah dari WhatsApp atau PDF agar dirapikan otomatis menjadi tabel terstruktur"
+          subtitle="Tempel daftar nama untuk dirapikan ke tabel"
           icon={Sparkles}
           onClose={() => setAiModalOpen(false)}
         >
@@ -1323,7 +1322,7 @@ export function StudentNeonPanel({
                 disabled={aiPreview.length === 0 || aiSaving}
                 onClick={() => void handleCommitAiImport()}
               >
-                {aiSaving ? 'Menyimpan ke Neon…' : `Simpan ${aiPreview.length} Siswa`}
+                {aiSaving ? 'Menyimpan…' : `Simpan ${aiPreview.length} Siswa`}
               </Button>
             </div>
           </div>
@@ -1334,7 +1333,7 @@ export function StudentNeonPanel({
       {photoModalOpen && (
         <Modal
           title="Upload Foto Siswa Massal per Kelas"
-          subtitle="Beri nama file foto sesuai NISN, NIS, atau Nama Siswa untuk pencocokan otomatis"
+          subtitle="Namai file sesuai NISN, NIS, atau nama siswa"
           icon={Camera}
           onClose={() => setPhotoModalOpen(false)}
         >
@@ -1437,7 +1436,7 @@ export function StudentNeonPanel({
               >
                 {uploadingPhotos
                   ? 'Mengunggah…'
-                  : `Unggah ${photoMatches.filter((m) => m.matchedStudentId).length} Foto ke Neon`}
+                  : `Unggah ${photoMatches.filter((m) => m.matchedStudentId).length} Foto`}
               </Button>
             </div>
           </div>
@@ -1447,14 +1446,14 @@ export function StudentNeonPanel({
       {/* Delete Confirmation Modal */}
       {deleteConfirmIds && (
         <Modal
-          title="Hapus Data Siswa dari Neon"
+          title="Hapus Data Siswa"
           subtitle={`${deleteConfirmIds.length} data siswa akan dihapus permanen`}
           icon={AlertTriangle}
           onClose={() => setDeleteConfirmIds(null)}
         >
-          <div style={{ padding: '18px 22px 22px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: 'var(--s5-ink-secondary)' }}>
-              Yakin menghapus {deleteConfirmIds.length} data siswa dari database Neon PostgreSQL?
+              Yakin menghapus {deleteConfirmIds.length} data siswa dari database?
               Tindakan ini tidak dapat dibatalkan.
             </p>
             <div className="modal-actions" style={{ justifyContent: 'flex-end', gap: '8px' }}>

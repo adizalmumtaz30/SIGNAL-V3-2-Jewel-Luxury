@@ -458,7 +458,7 @@ export function AttendancePdfExportModal({
     <PdfExportStudioShell
       ariaLabel="Ekspor Rekapitulasi Presensi Guru"
       title="Studio Ekspor Rekapitulasi Presensi Guru"
-      subtitle="Rekap 1 bulan atau multi-bulan dengan kop resmi & pengesahan."
+      subtitle="Rekap bulanan atau rentang bulan dengan kop resmi."
       headerIcon={<FileText size={19} />}
       tabs={[
         { id: 'config', label: 'Periode, Kertas & Pendidik', icon: <SlidersHorizontal size={14} /> },

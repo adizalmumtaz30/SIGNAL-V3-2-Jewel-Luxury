@@ -485,7 +485,7 @@ export function SchedulePdfExportModal({
     <PdfExportStudioShell
       ariaLabel="Studio Ekspor PDF Jadwal Pelajaran Resmi"
       title={`Studio Dokumen PDF Jadwal Pelajaran (${paperSize.toUpperCase()})`}
-      subtitle="Pratinjau langsung A4/F4, kop resmi madrasah, dan lembar pengesahan."
+      subtitle="Pratinjau A4/F4 dengan kop resmi & pengesahan."
       headerIcon={<Printer size={19} />}
       tabs={[
         { id: 'layout', label: 'Format & Tata Letak', icon: <SlidersHorizontal size={14} /> },

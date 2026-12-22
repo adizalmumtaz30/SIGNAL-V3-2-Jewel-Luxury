@@ -94,9 +94,7 @@ export function ValidationScreen({
   return (
     <>
       <EditorialPageHeader
-        kicker="KEPATUHAN ATURAN JADWAL"
         title="Validasi & Konflik Jadwal"
-        subtitle="Periksa kepatuhan aturan sebelum jadwal diterbitkan."
         meta={
           <>
             <TelemetrySpecPill showDot tone={hardErrors.length === 0 ? 'emerald' : 'rose'}>
@@ -296,7 +294,7 @@ export function ValidationScreen({
             Audit Kepatuhan: 100% Bebas Bentrok
           </h3>
           <p>
-            Seluruh jadwal KBM, kuota rombel &amp; beban guru terverifikasi bebas konflik.
+            Seluruh jadwal, kuota rombel, dan beban guru valid.
           </p>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
             {onNavigate && (

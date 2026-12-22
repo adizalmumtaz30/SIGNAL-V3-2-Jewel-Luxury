@@ -193,8 +193,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .sakala-brand-subtitle {
   display: block;
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--gold2);
   font-weight: 700;
@@ -213,9 +213,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .sakala-nav-section-title {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--gold);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   font-weight: 700;
   padding: 8px 10px 4px;
   text-transform: uppercase;
@@ -266,7 +266,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   margin-left: auto;
   background: #fee2e2;
   color: #991b1b;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
@@ -312,7 +312,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .sakala-header-greeting p {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -330,7 +330,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   background: var(--ivory);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--ink);
 }
@@ -365,10 +365,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   right: -3px;
   background: #dc2626;
   color: #ffffff;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -383,7 +383,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   color: #ffffff;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   border: 1px solid var(--gold);
@@ -416,9 +416,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .page-heading-kicker {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   color: var(--emerald);
   text-transform: uppercase;
   margin-bottom: 2px;
@@ -550,7 +550,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   gap: 5px;
   padding: 0.32em 0.78em;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: #edf0eb;
   color: var(--muted);
@@ -637,9 +637,9 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .card-eyebrow {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: var(--emerald);
   text-transform: uppercase;
 }
@@ -691,8 +691,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .hero .kicker, .overview-focal-kicker {
-  font-size: 11px;
-  letter-spacing: 0.16em;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
   font-weight: 700;
   color: var(--gold2);
   text-transform: uppercase;
@@ -761,7 +761,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .stat .label, .overview-kpi-copy small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -779,8 +779,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .stat .foot, .overview-kpi-copy span {
-  font-size: 11.5px;
-  color: #76847b;
+  font-size: 0.75rem;
+  color: #526861;
   margin-top: 3px;
   display: block;
 }
@@ -805,8 +805,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .tbl th, .data-table th {
   background: #F4F1EA;
-  color: #55665e;
-  font-size: 11px;
+  color: #4E665E;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -890,7 +890,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .matrix-zoom-btn {
   padding: 4px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted);
   display: grid;
   place-items: center;
@@ -903,7 +903,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .matrix-zoom-btn.zoom-text {
   font-weight: 700;
-  font-size: 11.5px;
+  font-size: 0.75rem;
 }
 
 /* Timetable Cells with V3 Expressive Jewel Tints */
@@ -925,14 +925,14 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .master-slot-subject {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--ink);
   line-height: 1.25;
 }
 
 .master-slot-teacher {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted);
   margin-top: 2px;
   font-weight: 500;
@@ -974,7 +974,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .master-empty-slot span {
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--emerald);
   opacity: 0;

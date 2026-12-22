@@ -1561,8 +1561,8 @@ export function DocumentPreviewFinalize({
                   <LockKeyhole size={19} />
                 </div>
                 <div>
-                  <h2 id="s05-finalize-confirm-title">Konfirmasi Pengesahan &amp; Penerbitan Resmi</h2>
-                  <p>Setelah disahkan, naskah dikunci sebagai arsip resmi dan berkas PDF final disimpan.</p>
+                  <h2 id="s05-finalize-confirm-title">Konfirmasi Pengesahan Resmi</h2>
+                  <p>Naskah dikunci sebagai arsip resmi dan PDF disimpan.</p>
                 </div>
               </div>
               <button
@@ -1594,9 +1594,7 @@ export function DocumentPreviewFinalize({
                 {numberValidation.normalized}
               </div>
               <p style={{ margin: 0, fontSize: '12.5px', color: '#49615b' }}>
-                Naskah, data rujukan madrasah, dan berkas PDF resmi akan dikunci sebagai versi resmi
-                v{resolvedDoc?.versionNumber ?? 1}. Perubahan di masa mendatang hanya dapat dilakukan
-                melalui fitur Buat Revisi.
+                Dikunci sebagai versi resmi v{resolvedDoc?.versionNumber ?? 1}; perubahan selanjutnya via Buat Revisi.
               </p>
             </div>
             <div className="s01-modal-foot s05-confirm-split-foot">
@@ -1659,7 +1657,7 @@ export function DocumentPreviewFinalize({
                 </div>
                 <div>
                   <h2 id="s05-revision-modal-title">Buat Revisi Non-Destruktif</h2>
-                  <p>Dokumen final lama tetap aman dan tidak berubah; versi revisi dibuat sebagai Draft baru.</p>
+                  <p>Versi resmi lama tetap aman; revisi dibuat sebagai Draft baru.</p>
                 </div>
               </div>
               <button

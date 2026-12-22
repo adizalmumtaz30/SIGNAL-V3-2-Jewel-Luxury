@@ -4,6 +4,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
+  Check,
   CheckCircle2,
   Copy,
   Database,
@@ -730,7 +731,10 @@ export function DocumentArchiveDetail({
                     }}
                   >
                     {numberCopied ? (
-                      <span>✓ Tersalin</span>
+                      <>
+                        <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                        <span>Tersalin</span>
+                      </>
                     ) : (
                       <>
                         <Copy size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -823,7 +827,10 @@ export function DocumentArchiveDetail({
                 onClick={() => void handleDownloadFinalPdf()}
               >
                 {pdfDownloaded ? (
-                  <span>✓ Selesai</span>
+                  <>
+                    <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Selesai</span>
+                  </>
                 ) : (
                   <>
                     <Download size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -1618,8 +1625,8 @@ export function DocumentArchiveDetail({
                   <RotateCcw size={19} />
                 </div>
                 <div>
-                  <h2 id="s06-revision-modal-title">Buat Revisi Non-Destruktif</h2>
-                  <p>Versi resmi yang telah disahkan tetap utuh sebagai arsip baca-saja.</p>
+                  <h2 id="s06-revision-modal-title">Buat Revisi</h2>
+                  <p>Arsip resmi lama tetap aman sebagai baca-saja.</p>
                 </div>
               </div>
               <button
@@ -1672,8 +1679,8 @@ export function DocumentArchiveDetail({
 
       {deleteDraftModalOpen && deleteCheck.allowed && onDeleteDraft && (
         <Modal
-          title="Konfirmasi Hapus Draft Belum Bernomor"
-          subtitle="Draft surat yang belum memiliki nomor resmi akan dihapus permanen."
+          title="Hapus Draft Belum Bernomor?"
+          subtitle="Draft ini akan dihapus permanen."
           icon={AlertTriangle}
           onClose={() => {
             if (!isBusy) setDeleteDraftModalOpen(false);
@@ -1685,9 +1692,9 @@ export function DocumentArchiveDetail({
                 <AlertTriangle size={16} />
               </div>
               <div className="s5-bulk-confirm-callout-copy">
-                <strong>Hapus draft &ldquo;{doc.title}&rdquo; secara permanen?</strong>
+                <strong>Hapus draft &ldquo;{doc.title}&rdquo;?</strong>
                 <p>
-                  Isi konsep surat dan data draft terkait belum diterbitkan sehingga tidak dapat dipulihkan setelah dihapus.
+                  Draft belum diterbitkan dan tidak dapat dipulihkan setelah dihapus.
                 </p>
               </div>
             </div>

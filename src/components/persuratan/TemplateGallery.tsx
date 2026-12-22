@@ -492,12 +492,11 @@ export function TemplateGallery({
       {/* Header — Clean Quiet Authority */}
       <header className="s02-header">
         <div className="s5-editorial-header-copy">
-          <div className="s5-page-kicker">KATALOG NASKAH DINAS</div>
           <h1 className="s5-page-title">Galeri Template Persuratan</h1>
           <p className="s5-page-subtitle s5-tnum">
-            {allTemplates.length} Katalog Resmi ({collectionCounts.SYSTEM} Bawaan · {collectionCounts.MADRASAH} Madrasah) ·{' '}
+            {allTemplates.length} template ({collectionCounts.SYSTEM} bawaan · {collectionCounts.MADRASAH} madrasah) ·{' '}
             <span style={{ color: skBasis.allowed ? '#1b5e43' : '#855318', fontWeight: 600 }}>
-              {skBasis.allowed ? 'Basis SK Tugas Siap' : 'Basis SK Tugas Belum Siap'}
+              {skBasis.allowed ? 'SK siap' : 'SK belum siap'}
             </span>
           </p>
         </div>
@@ -1007,7 +1006,7 @@ export function TemplateGallery({
             <div className="s02-empty-box">
               <FileText size={24} style={{ color: '#6a8079' }} />
               <h3>Pilih Template</h3>
-              <p>Klik salah satu template pada daftar di sebelah kiri untuk melihat struktur halaman dokumennya.</p>
+              <p>Pilih template di sebelah kiri untuk pratinjau.</p>
             </div>
           )}
         </aside>
@@ -1033,7 +1032,7 @@ export function TemplateGallery({
                 </div>
                 <div>
                   <h2 id="s02-clone-modal-title">Kloning Template ke Koleksi Madrasah</h2>
-                  <p>Template bawaan tetap baca-saja; salinan baru berdiri independen untuk madrasah.</p>
+                  <p>Salinan baru berdiri terpisah dari template bawaan.</p>
                 </div>
               </div>
               <button

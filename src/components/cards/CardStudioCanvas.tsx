@@ -8,6 +8,14 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import {
+  CalendarDays,
+  GraduationCap,
+  Home,
+  IdCard,
+  MapPin,
+  User,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   getCanvasDimensionsPx,
@@ -175,48 +183,17 @@ function resolveElementImageSrc(
 function renderBiodataIconSvg(kind: BiodataIconKind, color: string) {
   switch (kind) {
     case 'user':
-      return (
-        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6v1H4v-1z" />
-        </svg>
-      );
+      return <User size={13} color={color} strokeWidth={2} aria-hidden="true" />;
     case 'pin':
-      return (
-        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
-          <path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z" />
-        </svg>
-      );
+      return <MapPin size={13} color={color} strokeWidth={2} aria-hidden="true" />;
     case 'calendar':
-      return (
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke={color} strokeWidth="2.2" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="17" rx="2" />
-          <line x1="8" y1="2" x2="8" y2="6" />
-          <line x1="16" y1="2" x2="16" y2="6" />
-          <line x1="3" y1="10" x2="21" y2="10" />
-        </svg>
-      );
+      return <CalendarDays size={13} color={color} strokeWidth={2} aria-hidden="true" />;
     case 'card':
-      return (
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke={color} strokeWidth="2.2" aria-hidden="true">
-          <rect x="2" y="5" width="20" height="14" rx="2" />
-          <circle cx="8" cy="12" r="2" fill={color} stroke="none" />
-          <line x1="13" y1="10" x2="19" y2="10" />
-          <line x1="13" y1="14" x2="18" y2="14" />
-        </svg>
-      );
+      return <IdCard size={13} color={color} strokeWidth={2} aria-hidden="true" />;
     case 'grad':
-      return (
-        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
-          <path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3zm-6.5 9.2v4.3c0 1.9 2.9 3.5 6.5 3.5s6.5-1.6 6.5-3.5v-4.3L12 15.7l-6.5-3.5z" />
-        </svg>
-      );
+      return <GraduationCap size={13} color={color} strokeWidth={2} aria-hidden="true" />;
     case 'home':
-      return (
-        <svg viewBox="0 0 24 24" width="13" height="13" fill={color} aria-hidden="true">
-          <path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5L12 3z" />
-        </svg>
-      );
+      return <Home size={13} color={color} strokeWidth={2} aria-hidden="true" />;
   }
 }
 

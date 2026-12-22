@@ -210,7 +210,7 @@ export function GlobalIdentityModal({
   return (
     <Modal
       title={initialIdentity ? 'Edit Identitas Kartu Global' : 'Tambah Identitas Kartu Global'}
-      subtitle="Satu form terpadu untuk Kartu Pelajar, Peserta Ujian, Panitia, Guru, Perpustakaan, maupun Tamu."
+      subtitle="Formulir identitas kartu pelajar, guru, panitia, dan tamu."
       icon={IdCard}
       onClose={onClose}
     >
@@ -434,7 +434,7 @@ export function GlobalIdentityModal({
             {saving
               ? 'Menyimpan…'
               : isNeonStudentEdit
-              ? 'Simpan & Perbarui ke Neon'
+              ? 'Simpan & Perbarui Data Siswa'
               : 'Simpan & Gunakan di Kartu'}
           </Button>
         </div>

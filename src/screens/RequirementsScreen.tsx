@@ -3,15 +3,15 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  CalendarCog,
   CheckCircle2,
   Clock,
   Copy,
-  Edit2,
   Filter,
   Minus,
+  Pencil,
   Plus,
   RotateCcw,
-  SlidersHorizontal,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -286,9 +286,7 @@ export function RequirementsScreen({
   return (
     <>
       <EditorialPageHeader
-        kicker="PERENCANAAN KURIKULUM"
         title="Kebutuhan & Alokasi JP"
-        subtitle="Atur target jam pelajaran mingguan tiap kelas."
         meta={
           <>
             <TelemetrySpecPill>{totalJP} JP terdaftar</TelemetrySpecPill>
@@ -326,7 +324,7 @@ export function RequirementsScreen({
             id: 'auto-generate',
             label: 'Susun Jadwal Otomatis',
             description: 'Jalankan penyusunan dari alokasi saat ini',
-            icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
+            icon: <CalendarCog size={15} strokeWidth={1.5} />,
             onClick: () => (criticalIssues.length > 0 && onNavigate ? onNavigate('generator') : onGenerate()),
           },
         ]}
@@ -340,11 +338,11 @@ export function RequirementsScreen({
       {copyModalOpen && (
         <Modal
           title="Salin Alokasi Kurikulum Rombel"
-          subtitle="Duplikasi seluruh alokasi mapel dan jam mengajar dari kelas sumber ke kelas tujuan (ideal untuk kelas paralel)."
+          subtitle="Salin alokasi mapel dan JP ke kelas tujuan."
           icon={Copy}
           onClose={() => setCopyModalOpen(false)}
         >
-          <div className="s5-modal-body-stack" style={{ padding: '20px 24px 22px' }}>
+          <div className="s5-modal-body-stack" style={{ padding: '20px 24px' }}>
             <div className="field-group">
               <label htmlFor="req-copy-source">Rombel Asal (Sumber Template)</label>
               <select
@@ -778,7 +776,7 @@ export function RequirementsScreen({
                             onEdit
                               ? {
                                   label: 'Edit',
-                                  icon: <Edit2 size={13} strokeWidth={1.75} />,
+                                  icon: <Pencil size={13} strokeWidth={1.75} />,
                                   iconOnly: true,
                                   onClick: () => onEdit(r),
                                   title: 'Edit alokasi kebutuhan',

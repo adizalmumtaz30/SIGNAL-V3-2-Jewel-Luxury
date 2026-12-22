@@ -261,7 +261,7 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   color: #526861;
@@ -295,7 +295,7 @@
   gap: 8px;
   width: 100%;
   padding: 7px 9px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
   text-align: left;
@@ -337,7 +337,7 @@
   font-size: 12px;
   font-weight: 700;
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: 999px;
   background: #f0f5f2;
   color: #2f443e;
   flex-shrink: 0;

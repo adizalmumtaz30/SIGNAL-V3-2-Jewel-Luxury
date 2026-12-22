@@ -5,21 +5,21 @@ import {
   ArrowLeftRight,
   ArrowRight,
   BookOpen,
+  CalendarCog,
   Check,
   CheckCircle2,
   ChevronDown,
   Download,
-  Edit2,
   FileCheck2,
   FileSpreadsheet,
   FileText,
   Filter,
-  GraduationCap,
   LayoutGrid,
   LockKeyhole,
   MoreHorizontal,
   Pencil,
   RotateCcw,
+  School,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -936,9 +936,7 @@ export function ScheduleScreen({
   return (
     <>
       <EditorialPageHeader
-        kicker="MANAJEMEN JADWAL"
         title="Jadwal Pelajaran"
-        subtitle="Atur jadwal mingguan tiap kelas dan guru."
         meta={
           <>
             <TelemetrySpecPill>{activeClasses.length} Rombel Aktif</TelemetrySpecPill>
@@ -1009,7 +1007,7 @@ export function ScheduleScreen({
             id: 'generator-rules',
             label: 'Aturan Solver & Generator',
             description: 'Atur seed, batas iterasi & kandidat susunan',
-            icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
+            icon: <CalendarCog size={15} strokeWidth={1.5} />,
             onClick: () => onNavigate('generator'),
           },
         ]}
@@ -1017,7 +1015,7 @@ export function ScheduleScreen({
           label: 'Susun Jadwal Otomatis',
           loadingLabel: 'Menyusun…',
           loading: isGenerating,
-          icon: <SlidersHorizontal size={15} strokeWidth={1.5} />,
+          icon: <CalendarCog size={15} strokeWidth={1.5} />,
           onClick: onGenerate,
           disabled: isGenerating,
         }}
@@ -1054,7 +1052,7 @@ export function ScheduleScreen({
             {
               id: 'single',
               label: 'Editor Per-Kelas',
-              icon: <GraduationCap size={15} />,
+              icon: <School size={15} />,
               title: 'Tampilan detail per kelas dengan drag-and-drop',
             },
             {
@@ -1072,7 +1070,7 @@ export function ScheduleScreen({
           {viewMode === 'single' ? (
             <div className="class-selector-wrap">
               <div className="select-with-icon">
-                <GraduationCap size={16} />
+                <School size={16} />
                 <select
                   id="schedule-class"
                   aria-label="Pilih Kelas"
@@ -1317,7 +1315,7 @@ export function ScheduleScreen({
               </div>
               <div className="view-popover-divider" />
               <p className="scv-popover-note">
-                Kontrol zoom <strong>- / +</strong> dan tombol <strong>Maksimalkan</strong> tersedia langsung pada tiap kartu jadwal kelas.
+                Kontrol zoom <strong>- / +</strong> dan <strong>Maksimalkan</strong> tersedia di tiap kartu kelas.
               </p>
             </MotionPopover>
           </div>
@@ -1477,7 +1475,7 @@ export function ScheduleScreen({
                                     }}
                                     title={`Buka Kelas ${cls.name} di Editor Per-Kelas`}
                                   >
-                                    <Edit2 size={11} aria-hidden="true" /> Editor
+                                    <Pencil size={11} aria-hidden="true" /> Editor
                                   </button>
                                 }
                               >
@@ -1714,7 +1712,7 @@ export function ScheduleScreen({
           if (!selectedClass) {
             return (
               <EmptyState
-                icon={GraduationCap}
+                icon={School}
                 title="Pilih kelas untuk melihat jadwal"
                 description="Pilih kelas melalui dropdown di atas atau tambahkan kelas baru pada Data Master."
                 action={<Button onClick={() => onNavigate('master')}>Buka Data Master</Button>}
@@ -1783,13 +1781,6 @@ export function ScheduleScreen({
                 </div>
               )}
 
-              <div className="s5-touch-swap-hint">
-                <ArrowLeftRight size={14} aria-hidden="true" />
-                <span>
-                  Tip layar sentuh: ketuk tombol <strong>⋮</strong> atau sel mapel untuk ubah jadwal dan tukar posisi slot.
-                </span>
-              </div>
-
               <ScheduleClassViewport
                 classNameValue={selectedClsObj?.name ?? selectedClass}
                 levelLabel={`Tingkat ${selectedClsObj?.level ?? '-'}`}
@@ -1830,17 +1821,13 @@ export function ScheduleScreen({
                         Batal Pilih
                       </button>
                     </div>
-                  ) : unplacedList.length > 0 ? (
-                    <span className="unplaced-dock-hint">
-                      Tarik kartu ke slot kosong atau klik kartu untuk mode pasang cepat
-                    </span>
                   ) : null}
                 </div>
 
                 {unplacedList.length === 0 ? (
                   <div className="unplaced-complete-banner">
                     <CheckCircle2 size={16} aria-hidden="true" />
-                    <span>Seluruh alokasi kebutuhan kurikulum untuk kelas ini telah lengkap terpenuhi (100%).</span>
+                    <span>Kebutuhan JP kelas ini terpenuhi 100%.</span>
                   </div>
                 ) : (
                   <div className="unplaced-cards-grid">

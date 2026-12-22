@@ -147,7 +147,7 @@
 .bim-search-icon {
   position: absolute;
   left: 11px;
-  color: #6b7f78;
+  color: #4E665E;
   pointer-events: none;
 }
 
@@ -170,7 +170,7 @@
 .bim-mini-btn {
   height: 38px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid rgba(11, 41, 35, 0.14);
   background: #ffffff;
   color: #113b33;

@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  Archive,
+  ArchiveRestore,
   CalendarDays,
   Check,
-  Clock,
   Clock3,
   Download,
   FileCheck2,
   FileSpreadsheet,
   HelpCircle,
   History,
+  Package,
   RefreshCw,
   Upload,
 } from 'lucide-react';
@@ -63,9 +63,7 @@ export function HistoryAndBackupScreen({
   return (
     <>
       <EditorialPageHeader
-        kicker="RIWAYAT & CADANGAN"
         title="Riwayat Versi & Cadangan Data"
-        subtitle="Pulihkan versi jadwal dan cadangkan data workspace Neon."
         meta={
           <>
             <TelemetrySpecPill>{state.history.length} versi tercatat</TelemetrySpecPill>
@@ -76,10 +74,10 @@ export function HistoryAndBackupScreen({
           </>
         }
         secondaryAction={
-          onOpenTimeMachine
+          onOpenTimeMachine && activeTab !== 'backup'
             ? {
                 label: 'Snapshot & .sakala',
-                icon: <Clock size={15} strokeWidth={1.5} />,
+                icon: <Package size={15} strokeWidth={1.5} />,
                 onClick: onOpenTimeMachine,
               }
             : undefined
@@ -107,9 +105,6 @@ export function HistoryAndBackupScreen({
             <ViewCounterCapsule className="s5-tabs-meta-strip" ariaLabel="Ringkasan riwayat versi">
               <strong>{state.history.length}</strong>
               <span>versi tercatat</span>
-              <span className="s5-counter-divider" aria-hidden="true" />
-              <span className="s5-counter-dot" aria-hidden="true" />
-              <span>Database Neon aktif</span>
             </ViewCounterCapsule>
           )
         }
@@ -133,7 +128,7 @@ export function HistoryAndBackupScreen({
             {
               id: 'backup',
               label: 'Cadangan & Ekspor Data',
-              icon: <Archive size={15} />,
+              icon: <ArchiveRestore size={15} />,
             },
           ]}
         />
@@ -163,10 +158,7 @@ export function HistoryAndBackupScreen({
                 <div className="version-main">
                   <div className="version-title-row">
                     <div>
-                      <div className="version-kicker">
-                        {idx === 0 ? 'VERSI AKTIF' : `ARSIP · VERSI ${version.version}`}
-                      </div>
-                      <h3>{version.label}</h3>
+                      <h3>v{version.version} · {version.label}</h3>
                     </div>
                     <div className="version-actions">
                       {idx === 0 && <StatusPill status="success">Aktif</StatusPill>}
@@ -199,7 +191,6 @@ export function HistoryAndBackupScreen({
               <FileCheck2 size={21} />
             </div>
             <div className="backup-action-copy">
-              <div className="backup-action-kicker">ARSIP PENUH RUANG KERJA</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <h3>Cadangan Penuh JSON</h3>
                 <span
@@ -223,7 +214,6 @@ export function HistoryAndBackupScreen({
               <FileSpreadsheet size={21} />
             </div>
             <div className="backup-action-copy">
-              <div className="backup-action-kicker">EKSPOR LEMBAR KERJA</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <h3>Ekspor Jadwal CSV</h3>
                 <span
@@ -247,7 +237,6 @@ export function HistoryAndBackupScreen({
               <Upload size={21} />
             </div>
             <div className="backup-action-copy">
-              <div className="backup-action-kicker">PULIHKAN CADANGAN</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <h3>Pulihkan Data Cadangan</h3>
                 <span
@@ -274,13 +263,38 @@ export function HistoryAndBackupScreen({
               </label>
             </div>
           </KpiMotionCard>
+
+          {onOpenTimeMachine && (
+            <KpiMotionCard index={3} className="backup-action-card">
+              <div className="backup-action-icon json">
+                <Package size={21} />
+              </div>
+              <div className="backup-action-copy">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <h3>Snapshot &amp; Arsip .sakala</h3>
+                  <span
+                    className="s5-info-icon-trigger"
+                    tabIndex={0}
+                    role="img"
+                    aria-label="Penjelasan Snapshot dan .sakala"
+                    data-s5-tooltip="Lihat titik simpan otomatis dan ekspor/impor paket arsip .sakala lintas perangkat."
+                  >
+                    <HelpCircle size={12} aria-hidden="true" />
+                  </span>
+                </div>
+                <Button variant="secondary" icon={Package} onClick={onOpenTimeMachine}>
+                  Buka Snapshot
+                </Button>
+              </div>
+            </KpiMotionCard>
+          )}
         </div>
       )}
 
       {pendingRestoreVersion && (
         <Modal
           title={`Pulihkan Versi ${pendingRestoreVersion.version} ke Draf?`}
-          subtitle="Salinan susunan jadwal dari riwayat akan dimuat ke editor draf untuk ditinjau."
+          subtitle="Salinan jadwal dimuat ke editor draf untuk ditinjau."
           icon={RefreshCw}
           onClose={() => setPendingRestoreVersion(null)}
         >
