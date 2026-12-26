@@ -11,6 +11,17 @@ import {
   type BiodataIconKind,
 } from './cardBarcode';
 
+function mixDarkHex(hex: string): string {
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#4A0812';
+  const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * 0.62));
+  const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * 0.62));
+  const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * 0.62));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b
+    .toString(16)
+    .padStart(2, '0')}`;
+}
+
 function drawMosqueSilhouette2d(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -697,6 +708,234 @@ export function drawMadrasahDecor2d(
 
       if (!style.hideBakedIcons) drawLocationPin2d(ctx, 82, h - 118, 42, '#FFFFFF', accent);
       if (showSlot) drawLanyardSlot2d(ctx, w / 2, 22);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  if (
+    variant === 'madrasah_landscape_crimson_gold_front' ||
+    variant === 'madrasah_landscape_crimson_gold_back'
+  ) {
+    const isBack = variant === 'madrasah_landscape_crimson_gold_back';
+    const crimsonDeep = mixDarkHex(accent);
+    const crimsonBright = tertiary || '#A31621';
+
+    const crimsonGrad = ctx.createLinearGradient(0, 0, w, h * 0.28);
+    crimsonGrad.addColorStop(0, crimsonDeep);
+    crimsonGrad.addColorStop(0.28, accent);
+    crimsonGrad.addColorStop(0.68, crimsonBright);
+    crimsonGrad.addColorStop(1, crimsonDeep);
+
+    const richGoldGrad = ctx.createLinearGradient(0, 0, w, h * 0.35);
+    richGoldGrad.addColorStop(0, '#F6DF9A');
+    richGoldGrad.addColorStop(0.28, secondary);
+    richGoldGrad.addColorStop(0.56, '#FAEBB8');
+    richGoldGrad.addColorStop(0.82, '#C4902F');
+    richGoldGrad.addColorStop(1, '#9A6B19');
+
+    ctx.fillStyle = surface;
+    ctx.fillRect(0, 0, w, h);
+
+    if (!isBack) {
+      drawModernCampusBuilding2d(ctx, 522, 104, 500, 492, accent, '#3A7D32', 1);
+      const fadeC = ctx.createLinearGradient(502, 0, 882, 0);
+      fadeC.addColorStop(0, surface);
+      fadeC.addColorStop(0.3, surface);
+      fadeC.addColorStop(0.62, 'rgba(250,244,230,0.32)');
+      fadeC.addColorStop(1, 'rgba(250,244,230,0)');
+      ctx.fillStyle = fadeC;
+      ctx.fillRect(502, 94, 380, 516);
+
+      const topFade = ctx.createLinearGradient(0, 94, 0, 284);
+      topFade.addColorStop(0, surface);
+      topFade.addColorStop(0.28, 'rgba(250,244,230,0)');
+      topFade.addColorStop(1, 'rgba(250,244,230,0)');
+      ctx.fillStyle = topFade;
+      ctx.fillRect(502, 94, 516, 190);
+
+      // Left gold ribbon behind photo corner
+      ctx.fillStyle = 'rgba(239,224,190,0.72)';
+      ctx.beginPath();
+      ctx.moveTo(0, 60);
+      ctx.bezierCurveTo(90, 128, 176, 156, 260, 174);
+      ctx.bezierCurveTo(148, 188, 62, 210, 0, 250);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = richGoldGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 88);
+      ctx.bezierCurveTo(82, 142, 160, 158, 252, 162);
+      ctx.bezierCurveTo(154, 176, 62, 178, 0, 198);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right header sweeping gold ribbons
+      ctx.fillStyle = '#F2E2BD';
+      ctx.beginPath();
+      ctx.moveTo(650, 152);
+      ctx.bezierCurveTo(760, 140, 868, 62, w, 22);
+      ctx.lineTo(w, 96);
+      ctx.bezierCurveTo(906, 142, 796, 174, 650, 164);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = richGoldGrad;
+      ctx.beginPath();
+      ctx.moveTo(664, 152);
+      ctx.bezierCurveTo(774, 128, 882, 34, w, 12);
+      ctx.lineTo(w, 68);
+      ctx.bezierCurveTo(902, 126, 794, 166, 664, 160);
+      ctx.closePath();
+      ctx.fill();
+
+      // Deep crimson header sweep + lattice overlay
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 62);
+      ctx.bezierCurveTo(w * 0.9, 134, 790, 166, 650, 156);
+      ctx.bezierCurveTo(490, 144, 340, 164, 212, 166);
+      ctx.bezierCurveTo(122, 168, 52, 150, 0, 118);
+      ctx.closePath();
+      ctx.fillStyle = crimsonGrad;
+      ctx.fill();
+      ctx.clip();
+      ctx.globalAlpha = 0.52;
+      drawIslamicLatticeOverlay2d(ctx, w, 180);
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(246,223,154,0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 118);
+      ctx.bezierCurveTo(52, 150, 122, 168, 212, 166);
+      ctx.bezierCurveTo(282, 165, 368, 156, 466, 152);
+      ctx.stroke();
+
+      // Bottom-left fold & sweeping double gold ribbons
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, 476);
+      ctx.bezierCurveTo(48, 504, 118, 522, 200, 538);
+      ctx.lineTo(0, 562);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = richGoldGrad;
+      ctx.beginPath();
+      ctx.moveTo(366, 560);
+      ctx.bezierCurveTo(522, 586, 650, 584, 796, 534);
+      ctx.bezierCurveTo(884, 504, 954, 476, w, 448);
+      ctx.lineTo(w, 556);
+      ctx.bezierCurveTo(908, 588, 792, 630, 654, 628);
+      ctx.bezierCurveTo(534, 626, 456, 592, 366, 560);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(249,235,192,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(454, 584);
+      ctx.bezierCurveTo(584, 606, 706, 594, 838, 544);
+      ctx.bezierCurveTo(910, 516, 968, 494, w, 472);
+      ctx.lineTo(w, 512);
+      ctx.bezierCurveTo(920, 554, 816, 610, 682, 622);
+      ctx.bezierCurveTo(572, 632, 502, 604, 454, 584);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main bottom crimson wave
+      ctx.fillStyle = crimsonGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 518);
+      ctx.bezierCurveTo(118, 552, 240, 538, 360, 558);
+      ctx.bezierCurveTo(470, 578, 540, 618, 668, 622);
+      ctx.bezierCurveTo(790, 626, 900, 574, w, 532);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#F4D078';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(360, 558);
+      ctx.bezierCurveTo(482, 580, 560, 626, 688, 618);
+      ctx.bezierCurveTo(804, 610, 910, 564, w, 522);
+      ctx.stroke();
+    } else {
+      // Back side
+      drawMosqueSilhouette2d(ctx, 185, 416, 1.32, '#D5BF97', 0.44);
+
+      ctx.fillStyle = '#EFE0BE';
+      ctx.beginPath();
+      ctx.moveTo(0, 148);
+      ctx.bezierCurveTo(98, 168, 224, 176, 392, 162);
+      ctx.bezierCurveTo(560, 148, 718, 118, w, 78);
+      ctx.lineTo(w, 122);
+      ctx.bezierCurveTo(858, 148, 712, 160, 560, 164);
+      ctx.bezierCurveTo(378, 168, 200, 182, 0, 168);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = richGoldGrad;
+      ctx.beginPath();
+      ctx.moveTo(596, 146);
+      ctx.bezierCurveTo(728, 134, 838, 72, w, 64);
+      ctx.lineTo(w, 118);
+      ctx.bezierCurveTo(892, 118, 796, 144, 678, 158);
+      ctx.bezierCurveTo(646, 162, 622, 156, 596, 146);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 78);
+      ctx.bezierCurveTo(910, 130, 810, 132, 680, 146);
+      ctx.bezierCurveTo(510, 164, 350, 176, 178, 168);
+      ctx.bezierCurveTo(94, 164, 38, 158, 0, 148);
+      ctx.closePath();
+      ctx.fillStyle = crimsonGrad;
+      ctx.fill();
+      ctx.clip();
+      ctx.globalAlpha = 0.52;
+      drawIslamicLatticeOverlay2d(ctx, w, 180);
+      ctx.restore();
+
+      ctx.fillStyle = richGoldGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 510);
+      ctx.bezierCurveTo(86, 556, 200, 598, 348, 618);
+      ctx.bezierCurveTo(460, 632, 566, 594, 682, 544);
+      ctx.bezierCurveTo(790, 498, 902, 478, w, 494);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = crimsonGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 528);
+      ctx.bezierCurveTo(92, 574, 212, 612, 368, 624);
+      ctx.bezierCurveTo(482, 632, 586, 588, 700, 538);
+      ctx.bezierCurveTo(804, 494, 908, 482, w, 508);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#F6DF9A';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 522);
+      ctx.bezierCurveTo(92, 570, 218, 612, 376, 624);
+      ctx.bezierCurveTo(500, 632, 620, 578, 738, 532);
+      ctx.bezierCurveTo(844, 492, 932, 486, w, 510);
+      ctx.stroke();
     }
     ctx.restore();
     return true;

@@ -686,6 +686,320 @@ export function CardSvgDecor({ width, height, style }: CardSvgDecorProps) {
   }
 
   // =========================================================================
+  // 0C. UPLOADED CRIMSON & GOLD: LANDSCAPE CAMPUS (FRONT & BACK)
+  // =========================================================================
+  if (
+    variant === 'madrasah_landscape_crimson_gold_front' ||
+    variant === 'madrasah_landscape_crimson_gold_back'
+  ) {
+    const isBack = variant === 'madrasah_landscape_crimson_gold_back';
+    const richCrimsonId = `cgCrimson_${uid}`;
+    const richGoldId = `cgGold_${uid}`;
+    const brightGoldId = `cgBrightGold_${uid}`;
+    const campusFadeId = `cgCampusFade_${uid}`;
+    const campusBottomFadeId = `cgCampusBotFade_${uid}`;
+    const latticeFadeMaskId = `cgLatMask_${uid}`;
+    const latticeFadeGradId = `cgLatGrad_${uid}`;
+    const headerClipId = `cgHeadClip_${uid}`;
+    const footerClipId = `cgFootClip_${uid}`;
+    const backHeaderClipId = `cgBackHeadClip_${uid}`;
+
+    const crimsonDeep = mixDarkHex(accent);
+    const crimsonMid = accent;
+    const crimsonBright = tertiary || '#A31621';
+
+    const crimsonDefs = (
+      <defs>
+        <linearGradient id={richCrimsonId} x1="0%" y1="0%" x2="100%" y2="80%">
+          <stop offset="0%" stopColor={crimsonDeep} />
+          <stop offset="28%" stopColor={crimsonMid} />
+          <stop offset="68%" stopColor={crimsonBright} />
+          <stop offset="100%" stopColor={crimsonDeep} />
+        </linearGradient>
+        <linearGradient id={richGoldId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#F6DF9A" />
+          <stop offset="28%" stopColor={secondary} />
+          <stop offset="56%" stopColor="#FAEBB8" />
+          <stop offset="82%" stopColor="#C4902F" />
+          <stop offset="100%" stopColor="#9A6B19" />
+        </linearGradient>
+        <linearGradient id={brightGoldId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#FFF0C2" stopOpacity="0.96" />
+          <stop offset="45%" stopColor={secondary} stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#9B6B16" stopOpacity="0.92" />
+        </linearGradient>
+        <linearGradient id={campusFadeId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor={surface} stopOpacity="1" />
+          <stop offset="30%" stopColor={surface} stopOpacity="0.94" />
+          <stop offset="62%" stopColor={surface} stopOpacity="0.32" />
+          <stop offset="100%" stopColor={surface} stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={campusBottomFadeId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={surface} stopOpacity="0.88" />
+          <stop offset="24%" stopColor={surface} stopOpacity="0" />
+          <stop offset="82%" stopColor={surface} stopOpacity="0" />
+          <stop offset="100%" stopColor={surface} stopOpacity="0.45" />
+        </linearGradient>
+        <linearGradient id={latticeFadeGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#000000" />
+          <stop offset="58%" stopColor="#000000" />
+          <stop offset="100%" stopColor="#FFFFFF" />
+        </linearGradient>
+        <mask id={latticeFadeMaskId}>
+          <rect x="0" y="0" width={width} height={height} fill={`url(#${latticeFadeGradId})`} />
+        </mask>
+        <clipPath id={headerClipId}>
+          <path
+            d={`M 0 0 L ${width} 0 L ${width} 62 C ${width * 0.9} 134, 790 166, 650 156 C 490 144, 340 164, 212 166 C 122 168, 52 150, 0 118 Z`}
+          />
+        </clipPath>
+        <clipPath id={backHeaderClipId}>
+          <path
+            d={`M 0 0 L ${width} 0 L ${width} 78 C 910 130, 810 132, 680 146 C 510 164, 350 176, 178 168 C 94 164, 38 158, 0 148 Z`}
+          />
+        </clipPath>
+        <clipPath id={footerClipId}>
+          <path
+            d={`M 0 518 C 118 552, 240 538, 360 558 C 470 578, 540 618, 668 622 C 790 626, 900 574, ${width} 532 L ${width} ${height} L 0 ${height} Z`}
+          />
+        </clipPath>
+      </defs>
+    );
+
+    if (!isBack) {
+      return (
+        <svg
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          style={{ display: 'block', opacity }}
+        >
+          {sharedDefs}
+          {crimsonDefs}
+          {/* Warm Ivory Cream Base */}
+          <rect width={width} height={height} fill={surface} />
+
+          {/* Right Campus Building with soft blue sky & green trees */}
+          <ModernCampusBuildingSvg
+            x={522}
+            y={104}
+            width={500}
+            height={492}
+            uid={`${uid}_cgf`}
+            primary={crimsonMid}
+            green="#3A7D32"
+          />
+          <rect x="502" y="94" width="380" height="516" fill={`url(#${campusFadeId})`} />
+          <rect x="502" y="94" width="516" height="190" fill={`url(#${campusBottomFadeId})`} />
+
+          {/* Soft translucent cream-gold wave behind photo top-left */}
+          <path
+            d={`M 0 60 C 90 128, 176 156, 260 174 C 148 188, 62 210, 0 250 Z`}
+            fill="#EFE0BE"
+            opacity="0.72"
+          />
+          {/* Left Gold Ribbon Accent sweeping from corner under header */}
+          <path
+            d={`M 0 88 C 82 142, 160 158, 252 162 C 154 176, 62 178, 0 198 Z`}
+            fill={`url(#${richGoldId})`}
+          />
+          <path
+            d={`M 0 102 C 74 146, 134 156, 212 160 C 122 170, 56 172, 0 144 Z`}
+            fill={brightGoldId}
+            opacity="0.75"
+          />
+
+          {/* Right Header Swooping Double Metallic Gold Ribbons */}
+          <path
+            d={`M 650 152 C 760 140, 868 62, ${width} 22 L ${width} 96 C 906 142, 796 174, 650 164 Z`}
+            fill="#F2E2BD"
+            opacity="0.92"
+          />
+          <path
+            d={`M 664 152 C 774 128, 882 34, ${width} 12 L ${width} 68 C 902 126, 794 166, 664 160 Z`}
+            fill={`url(#${richGoldId})`}
+          />
+          <path
+            d={`M 696 148 C 804 118, 902 48, ${width} 42 L ${width} 66 C 910 108, 816 152, 696 158 Z`}
+            fill={crimsonBright}
+            opacity="0.34"
+          />
+
+          {/* Main Deep Crimson Curved Header */}
+          <path
+            d={`M 0 0 L ${width} 0 L ${width} 62 C ${width * 0.9} 134, 790 166, 650 156 C 490 144, 340 164, 212 166 C 122 168, 52 150, 0 118 Z`}
+            fill={`url(#${richCrimsonId})`}
+          />
+          {/* Subtle brighter diagonal sheen sweep inside header */}
+          <path
+            d={`M 0 0 L 290 0 C 204 82, 128 118, 0 108 Z`}
+            fill="#FFFFFF"
+            opacity="0.06"
+            clipPath={`url(#${headerClipId})`}
+          />
+          <path
+            d={`M 590 0 L 840 0 C 780 92, 690 146, 520 154 C 600 94, 610 42, 590 0 Z`}
+            fill={crimsonBright}
+            opacity="0.45"
+            clipPath={`url(#${headerClipId})`}
+          />
+          {/* Right-side faded 8-point Islamic Geometric Lattice inside Header */}
+          <g clipPath={`url(#${headerClipId})`} mask={`url(#${latticeFadeMaskId})`}>
+            <rect width={width} height={180} fill={`url(#${latticeId})`} opacity="0.92" />
+          </g>
+          {/* Crisp metallic top-left highlight edge along header curve */}
+          <path
+            d={`M 0 118 C 52 150, 122 168, 212 166 C 282 165, 368 156, 466 152`}
+            fill="none"
+            stroke="#F6DF9A"
+            strokeWidth="2.4"
+            opacity="0.72"
+          />
+
+          {/* Bottom-Left Soft Accent Fold under Motto */}
+          <path
+            d={`M 0 476 C 48 504, 118 522, 200 538 L 0 562 Z`}
+            fill={crimsonMid}
+            opacity="0.94"
+          />
+          <path
+            d={`M 0 494 C 54 522, 124 532, 208 542 L 0 534 Z`}
+            fill={`url(#${richGoldId})`}
+          />
+
+          {/* Bottom Sweeping Double Gold Ribbons (rising dynamically toward right) */}
+          <path
+            d={`M 366 560 C 522 586, 650 584, 796 534 C 884 504, 954 476, ${width} 448 L ${width} 556 C 908 588, 792 630, 654 628 C 534 626, 456 592, 366 560 Z`}
+            fill={`url(#${richGoldId})`}
+          />
+          <path
+            d={`M 454 584 C 584 606, 706 594, 838 544 C 910 516, 968 494, ${width} 472 L ${width} 512 C 920 554, 816 610, 682 622 C 572 632, 502 604, 454 584 Z`}
+            fill="#F9EBC0"
+            opacity="0.75"
+          />
+          <path
+            d={`M 548 610 C 668 622, 792 590, 916 534 C 958 515, 988 500, ${width} 492 L ${width} 638 L 548 638 Z`}
+            fill={`url(#${richCrimsonId})`}
+          />
+          {/* Deep bottom crimson foundation wave */}
+          <path
+            d={`M 0 518 C 118 552, 240 538, 360 558 C 470 578, 540 618, 668 622 C 790 626, 900 574, ${width} 532 L ${width} ${height} L 0 ${height} Z`}
+            fill={`url(#${richCrimsonId})`}
+          />
+          {/* Subtle gold highlight stroke threading across footer wave */}
+          <path
+            d={`M 360 558 C 482 580, 560 626, 688 618 C 804 610, 910 564, ${width} 522`}
+            fill="none"
+            stroke={`url(#${brightGoldId})`}
+            strokeWidth="3.5"
+            opacity="0.92"
+          />
+          <path
+            d={`M 0 518 C 118 552, 240 538, 360 558`}
+            fill="none"
+            stroke="#F4D078"
+            strokeWidth="2.6"
+            opacity="0.6"
+          />
+          {/* Subtle bottom shimmer inside crimson wave */}
+          <path
+            d={`M 650 638 C 756 598, 868 576, ${width} 562 L ${width} ${height} Z`}
+            fill="#FFFFFF"
+            opacity="0.06"
+            clipPath={`url(#${footerClipId})`}
+          />
+        </svg>
+      );
+    }
+
+    // Landscape Back (Crimson & Gold)
+    return (
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        style={{ display: 'block', opacity }}
+      >
+        {sharedDefs}
+        {crimsonDefs}
+        <rect width={width} height={height} fill={surface} />
+
+        {/* Subtle warm-beige mosque dome & minaret silhouette resting above bottom wave */}
+        <MosqueSilhouetteSvg
+          x={185}
+          y={416}
+          scale={1.32}
+          color="#D5BF97"
+          opacity={0.44}
+        />
+
+        {/* Header layered gold ribbons underneath crimson sweep */}
+        <path
+          d={`M 0 148 C 98 168, 224 176, 392 162 C 560 148, 718 118, ${width} 78 L ${width} 122 C 858 148, 712 160, 560 164 C 378 168, 200 182, 0 168 Z`}
+          fill="#EFE0BE"
+          opacity="0.92"
+        />
+        <path
+          d={`M 596 146 C 728 134, 838 72, ${width} 64 L ${width} 118 C 892 118, 796 144, 678 158 C 646 162, 622 156, 596 146 Z`}
+          fill={`url(#${richGoldId})`}
+        />
+        <path
+          d={`M 0 142 C 110 162, 240 168, 398 158 C 538 148, 676 118, 780 96 C 656 144, 520 170, 342 174 C 194 176, 86 168, 0 160 Z`}
+          fill={`url(#${richGoldId})`}
+          opacity="0.88"
+        />
+
+        {/* Main Deep Crimson Header Sweep */}
+        <path
+          d={`M 0 0 L ${width} 0 L ${width} 78 C 910 130, 810 132, 680 146 C 510 164, 350 176, 178 168 C 94 164, 38 158, 0 148 Z`}
+          fill={`url(#${richCrimsonId})`}
+        />
+        <path
+          d={`M 590 0 L 820 0 C 760 88, 676 138, 514 156 C 594 94, 610 42, 590 0 Z`}
+          fill={crimsonBright}
+          opacity="0.4"
+          clipPath={`url(#${backHeaderClipId})`}
+        />
+        <g clipPath={`url(#${backHeaderClipId})`} mask={`url(#${latticeFadeMaskId})`}>
+          <rect width={width} height={180} fill={`url(#${latticeId})`} opacity="0.92" />
+        </g>
+
+        {/* Bottom-left gold & crimson wave sweep */}
+        <path
+          d={`M 0 510 C 86 556, 200 598, 348 618 C 460 632, 566 594, 682 544 C 790 498, 902 478, ${width} 494 L ${width} ${height} L 0 ${height} Z`}
+          fill={`url(#${richGoldId})`}
+        />
+        <path
+          d={`M 0 528 C 92 574, 212 612, 368 624 C 482 632, 586 588, 700 538 C 804 494, 908 482, ${width} 508 L ${width} ${height} L 0 ${height} Z`}
+          fill={`url(#${richCrimsonId})`}
+        />
+        {/* Inner luminous gold swoosh separating wave layers */}
+        <path
+          d={`M 0 522 C 92 570, 218 612, 376 624 C 500 632, 620 578, 738 532 C 844 492, 932 486, ${width} 510`}
+          fill="none"
+          stroke={`url(#${brightGoldId})`}
+          strokeWidth="3.2"
+          opacity="0.9"
+        />
+        <path
+          d={`M 426 638 C 520 590, 618 548, 728 530 C 836 512, 928 518, ${width} 546 L ${width} ${height} Z`}
+          fill={crimsonDeep}
+          opacity="0.52"
+        />
+        <path
+          d={`M 468 638 C 570 594, 682 552, 816 532 C 892 520, 956 524, ${width} 542`}
+          fill="none"
+          stroke="#F6DF9A"
+          strokeWidth="2.4"
+          opacity="0.65"
+        />
+      </svg>
+    );
+  }
+
+  // =========================================================================
   // 0B. UPLOADED NAVY & GREEN: LANDSCAPE CAMPUS (FRONT & BACK)
   // =========================================================================
   if (variant === 'madrasah_landscape_navy_green_front' || variant === 'madrasah_landscape_navy_green_back') {

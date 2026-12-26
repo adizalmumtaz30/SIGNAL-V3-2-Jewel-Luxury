@@ -48,6 +48,7 @@ export type CardOrientation = 'portrait' | 'landscape';
 export type CardSizePreset = 'cr80' | 'lanyard_90x125' | 'a6';
 
 export type UploadedMadrasahTemplateId =
+  | 'uploaded-landscape-crimson-gold'
   | 'uploaded-portrait-chevron'
   | 'uploaded-portrait-navy-green'
   | 'uploaded-landscape-navy-green';
@@ -208,9 +209,13 @@ export type CardDecorVariant =
   | 'madrasah_portrait_navy_green_front'
   | 'madrasah_portrait_navy_green_back'
   | 'madrasah_landscape_navy_green_front'
-  | 'madrasah_landscape_navy_green_back';
+  | 'madrasah_landscape_navy_green_back'
+  | 'madrasah_landscape_crimson_gold_front'
+  | 'madrasah_landscape_crimson_gold_back';
 
 export const CARD_DECOR_OPTIONS: ReadonlyArray<{ value: CardDecorVariant; label: string }> = [
+  { value: 'madrasah_landscape_crimson_gold_front', label: 'Kampus Merah & Emas (Depan)' },
+  { value: 'madrasah_landscape_crimson_gold_back', label: 'Kampus Merah & Emas (Belakang)' },
   { value: 'madrasah_portrait_navy_green_front', label: 'Navy & Hijau Lanyard (Depan)' },
   { value: 'madrasah_portrait_navy_green_back', label: 'Navy & Hijau Lanyard (Belakang)' },
   { value: 'madrasah_landscape_navy_green_front', label: 'Navy & Hijau Kampus (Depan)' },

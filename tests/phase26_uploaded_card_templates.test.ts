@@ -53,15 +53,16 @@ const SAMPLE_STUDENT: StudentRecord = {
 };
 
 const UPLOADED_IDS: UploadedMadrasahTemplateId[] = [
+  'uploaded-landscape-crimson-gold',
   'uploaded-portrait-navy-green',
   'uploaded-landscape-navy-green',
   'uploaded-portrait-chevron',
 ];
 
-describe('3 Template Resmi Madrasah — Card Studio & Ekspor CR-80', () => {
-  it('1. 3 template resmi terdaftar lengkap dalam Portrait (638x1011) dan Landscape (1011x638)', () => {
+describe('4 Template Resmi Madrasah — Card Studio & Ekspor CR-80', () => {
+  it('1. 4 template resmi terdaftar lengkap dalam Portrait (638x1011) dan Landscape (1011x638)', () => {
     expect(CARD_TEMPLATES.length).toBe(0);
-    expect(UPLOADED_MADRASAH_TEMPLATES.length).toBe(3);
+    expect(UPLOADED_MADRASAH_TEMPLATES.length).toBe(4);
     expect(getCanvasDimensionsPx('portrait')).toEqual(CR80_PORTRAIT_PX);
     expect(getCanvasDimensionsPx('landscape')).toEqual(CR80_LANDSCAPE_PX);
 
@@ -262,7 +263,8 @@ describe('3 Template Resmi Madrasah — Card Studio & Ekspor CR-80', () => {
         state,
       })
     );
-    expect(studioHtml).toContain('Koleksi Template Kartu (3 Desain Resmi)');
+    expect(studioHtml).toContain('Koleksi Template Kartu (4 Desain Resmi)');
+    expect(studioHtml).toContain('Kampus Merah &amp; Emas');
     expect(studioHtml).toContain('Lanyard Navy &amp; Hijau');
     expect(studioHtml).toContain('Kampus Navy &amp; Hijau');
     expect(studioHtml).toContain('Lanyard Chevron Heksagonal');
@@ -275,7 +277,11 @@ describe('3 Template Resmi Madrasah — Card Studio & Ekspor CR-80', () => {
     const recipient = recipientFromStudent(SAMPLE_STUDENT);
     const rootBefore = new Set(fs.readdirSync(process.cwd()));
 
-    for (const templateId of ['uploaded-portrait-chevron', 'uploaded-landscape-navy-green'] as const) {
+    for (const templateId of [
+      'uploaded-landscape-crimson-gold',
+      'uploaded-portrait-chevron',
+      'uploaded-landscape-navy-green',
+    ] as const) {
       const tpl = getTemplateById(templateId);
       const custom: CardCustomization = {
         cardKind: 'student',

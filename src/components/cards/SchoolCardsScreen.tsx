@@ -718,6 +718,7 @@ export function SchoolCardsScreen({
     const preset = getPresetElementsForTemplate(tpl.id, nextOrientation);
 
     const isNavyGreen = templateId.endsWith('navy-green');
+    const isCrimsonGold = templateId.endsWith('crimson-gold');
     setCustomization((prev) => ({
       ...prev,
       templateId: tpl.id,
@@ -725,9 +726,14 @@ export function SchoolCardsScreen({
       paletteId: tpl.defaultPaletteId,
       customPrimaryHex: undefined,
       cardTitle: isUploaded ? tpl.defaultTitle : prev.cardTitle,
-      backHeading: isNavyGreen ? 'Ketentuan Penggunaan :' : prev.backHeading,
+      backHeading: isCrimsonGold
+        ? 'Ketentuan Penggunaan'
+        : isNavyGreen
+        ? 'Ketentuan Penggunaan :'
+        : prev.backHeading,
       validUntil: isNavyGreen ? 'Berlaku selama menjadi siswa' : prev.validUntil,
-      mottoText: isNavyGreen ? 'Berilmu, Berakhlak, Berprestasi' : prev.mottoText,
+      mottoText:
+        isNavyGreen || isCrimsonGold ? 'Berilmu, Berakhlak, Berprestasi' : prev.mottoText,
       backRules: [...tpl.defaultBackRules],
       frontBackgroundUrl: '',
       backBackgroundUrl: '',
@@ -2956,7 +2962,7 @@ export function SchoolCardsScreen({
                 <div className="s5-studio-subbox">
                   <div className="s5-panel-section-head">
                     <div>
-                      <h4>Koleksi Template Kartu (3 Desain Resmi)</h4>
+                      <h4>Koleksi Template Kartu (4 Desain Resmi)</h4>
                     </div>
                   </div>
 
