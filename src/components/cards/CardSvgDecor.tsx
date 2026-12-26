@@ -155,12 +155,295 @@ function LanyardPunchSlot({ cx, y = 26 }: { cx: number; y?: number }) {
   );
 }
 
+function IslamicRosetteWatermarkSvg({
+  cx,
+  cy,
+  radius = 96,
+  color = '#B2C9E2',
+  opacity = 0.42,
+}: {
+  cx: number;
+  cy: number;
+  radius?: number;
+  color?: string;
+  opacity?: number;
+}) {
+  const s = radius * 0.72;
+  return (
+    <g transform={`translate(${cx}, ${cy})`} opacity={opacity} fill="none" stroke={color} strokeWidth="2.4">
+      <rect x={-s} y={-s} width={s * 2} height={s * 2} rx="4" />
+      <rect x={-s} y={-s} width={s * 2} height={s * 2} rx="4" transform="rotate(45)" />
+      <rect x={-s * 0.66} y={-s * 0.66} width={s * 1.32} height={s * 1.32} rx="2" strokeWidth="1.8" />
+      <rect
+        x={-s * 0.66}
+        y={-s * 0.66}
+        width={s * 1.32}
+        height={s * 1.32}
+        rx="2"
+        transform="rotate(45)"
+        strokeWidth="1.8"
+      />
+      <circle r={radius * 0.42} strokeWidth="1.6" />
+      <circle r={radius * 0.24} strokeWidth="1.4" />
+      <path
+        d={`M ${-radius * 0.24} 0 L 0 ${-radius * 0.24} L ${radius * 0.24} 0 L 0 ${radius * 0.24} Z`}
+        fill={color}
+        fillOpacity="0.18"
+      />
+      {[0, 45, 90, 135].map((deg) => (
+        <line
+          key={deg}
+          x1={-radius * 0.98}
+          y1={0}
+          x2={radius * 0.98}
+          y2={0}
+          transform={`rotate(${deg})`}
+          strokeWidth="1.2"
+          strokeOpacity="0.6"
+        />
+      ))}
+    </g>
+  );
+}
+
+function LocationPinIconSvg({
+  x,
+  y,
+  size = 24,
+  color = '#FFFFFF',
+  cutout = '#062B54',
+}: {
+  x: number;
+  y: number;
+  size?: number;
+  color?: string;
+  cutout?: string;
+}) {
+  const s = size / 24;
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${s})`}>
+      <path
+        d="M12 2C7.58 2 4 5.58 4 10c0 5.6 8 12.2 8 12.2s8-6.6 8-12.2c0-4.42-3.58-8-8-8z"
+        fill={color}
+      />
+      <circle cx="12" cy="9.8" r="3.2" fill={cutout} />
+    </g>
+  );
+}
+
+function OpenBookQuillIconSvg({ x, y, scale = 1, color = '#FFFFFF' }: { x: number; y: number; scale?: number; color?: string }) {
+  return (
+    <g
+      transform={`translate(${x}, ${y}) scale(${scale})`}
+      fill="none"
+      stroke={color}
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {/* Left & right open pages */}
+      <path d="M4 18 C14 14, 24 16, 30 22 L30 42 C24 37, 14 35, 4 39 Z" />
+      <path d="M56 18 C46 14, 36 16, 30 22 L30 42 C36 37, 46 35, 56 39 Z" />
+      <path d="M8 24 C15 22, 22 23, 27 27" strokeWidth="1.5" strokeOpacity="0.85" />
+      <path d="M8 30 C15 28, 22 29, 27 33" strokeWidth="1.5" strokeOpacity="0.85" />
+      <path d="M52 24 C45 22, 38 23, 33 27" strokeWidth="1.5" strokeOpacity="0.85" />
+      <path d="M52 30 C45 28, 38 29, 33 33" strokeWidth="1.5" strokeOpacity="0.85" />
+      {/* Cover curve below */}
+      <path d="M2 43 C15 39, 25 41, 30 46 C35 41, 45 39, 58 43" strokeWidth="2.2" />
+      {/* Quill feather angled diagonally */}
+      <path d="M31 24 C34 11, 42 4, 49 3 C46 11, 40 18, 32 23" fill={color} fillOpacity="0.92" />
+      <line x1="29" y1="27" x2="43" y2="9" strokeWidth="1.7" />
+    </g>
+  );
+}
+
+function BookLeafWatermarkSvg({ x, y, scale = 1, color = '#B8CCE3' }: { x: number; y: number; scale?: number; color?: string }) {
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${scale})`} opacity="0.44" fill={color}>
+      {/* Open book leaves */}
+      <path d="M10 56 C38 42, 66 46, 84 62 L84 112 C66 96, 38 92, 10 106 Z" />
+      <path d="M158 56 C130 42, 102 46, 84 62 L84 112 C102 96, 130 92, 158 106 Z" />
+      <path d="M24 68 C44 59, 62 62, 76 72" stroke="#F7FAFD" strokeWidth="3.5" fill="none" />
+      <path d="M24 84 C44 75, 62 78, 76 88" stroke="#F7FAFD" strokeWidth="3.5" fill="none" />
+      <path d="M144 68 C124 59, 106 62, 92 72" stroke="#F7FAFD" strokeWidth="3.5" fill="none" />
+      <path d="M144 84 C124 75, 106 78, 92 88" stroke="#F7FAFD" strokeWidth="3.5" fill="none" />
+      {/* Subtle rising leaf silhouette */}
+      <path d="M58 44 C56 20, 74 4, 96 0 C96 24, 80 42, 58 44 Z" fillOpacity="0.65" />
+    </g>
+  );
+}
+
+function ModernCampusBuildingSvg({
+  x,
+  y,
+  width,
+  height,
+  uid,
+  primary = '#062B54',
+  green = '#1E7A38',
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  uid: string;
+  primary?: string;
+  green?: string;
+}) {
+  const skyGradId = `modSky_${uid}`;
+  const facadeGradId = `modFacade_${uid}`;
+  const glassGradId = `modGlass_${uid}`;
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <defs>
+        <linearGradient id={skyGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#B8D8F5" />
+          <stop offset="55%" stopColor="#DCECF9" />
+          <stop offset="100%" stopColor="#F5F9FD" />
+        </linearGradient>
+        <linearGradient id={facadeGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="65%" stopColor="#E6EEF6" />
+          <stop offset="100%" stopColor="#CFDFEE" />
+        </linearGradient>
+        <linearGradient id={glassGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#86B2DA" />
+          <stop offset="100%" stopColor="#4F7DA8" />
+        </linearGradient>
+      </defs>
+
+      {/* Sky & soft clouds */}
+      <rect width={width} height={height} fill={`url(#${skyGradId})`} />
+      <ellipse cx={width * 0.25} cy={height * 0.22} rx={width * 0.22} ry={24} fill="#FFFFFF" opacity="0.72" />
+      <ellipse cx={width * 0.52} cy={height * 0.14} rx={width * 0.18} ry={18} fill="#FFFFFF" opacity="0.58" />
+      <ellipse cx={width * 0.78} cy={height * 0.1} rx={width * 0.16} ry={15} fill="#FFFFFF" opacity="0.5" />
+
+      {/* Ground grass & courtyard walkway */}
+      <rect x="0" y={height * 0.84} width={width} height={height * 0.16} fill="#B8D4B2" />
+      <polygon
+        points={`0,${height * 0.91} ${width},${height * 0.86} ${width},${height} 0,${height}`}
+        fill="#DCE6EE"
+      />
+      <rect x="0" y={height * 0.83} width={width} height="6" fill={green} opacity="0.6" />
+
+      {/* Building main wall in clean 1-point perspective angling upward toward right */}
+      <polygon
+        points={`${width * 0.08},${height * 0.52} ${width * 0.99},${height * 0.18} ${width * 0.99},${height * 0.85} ${width * 0.08},${height * 0.85}`}
+        fill={`url(#${facadeGradId})`}
+        stroke="#C5D5E6"
+        strokeWidth="1.2"
+      />
+
+      {/* Pitched slate-navy tiled roof */}
+      <polygon
+        points={`${width * 0.03},${height * 0.51} ${width * 0.99},${height * 0.08} ${width * 0.99},${height * 0.2} ${width * 0.07},${height * 0.54}`}
+        fill="#2A4C72"
+      />
+      <polygon
+        points={`${width * 0.03},${height * 0.51} ${width * 0.99},${height * 0.08} ${width * 0.99},${height * 0.11} ${width * 0.04},${height * 0.52}`}
+        fill={primary}
+        opacity="0.88"
+      />
+      {/* Roof rib lines */}
+      {[0.18, 0.3, 0.42, 0.54, 0.66, 0.78, 0.9].map((f) => (
+        <line
+          key={f}
+          x1={width * (f - 0.03)}
+          y1={height * (0.51 - f * 0.41)}
+          x2={width * f}
+          y2={height * (0.54 - f * 0.35)}
+          stroke="#FFFFFF"
+          strokeOpacity="0.22"
+          strokeWidth="1.2"
+        />
+      ))}
+
+      {/* Upper & lower floor ledges */}
+      <polygon
+        points={`${width * 0.07},${height * 0.64} ${width * 0.99},${height * 0.45} ${width * 0.99},${height * 0.49} ${width * 0.07},${height * 0.665}`}
+        fill="#FFFFFF"
+        stroke="#B8CCE0"
+        strokeWidth="0.8"
+      />
+      <polygon
+        points={`${width * 0.07},${height * 0.665} ${width * 0.99},${height * 0.49} ${width * 0.99},${height * 0.52} ${width * 0.07},${height * 0.68}`}
+        fill="#AEC4DC"
+        opacity="0.55"
+      />
+
+      {/* Repeated recessed classroom bays + pillars + blue glass windows */}
+      {[0.16, 0.28, 0.41, 0.55, 0.7, 0.85].map((t, idx) => {
+        const px = width * t;
+        const bw = width * (0.075 + idx * 0.008);
+        const topY = height * (0.53 - (t - 0.1) * 0.33);
+        const midY = height * (0.65 - (t - 0.1) * 0.19);
+        const botY = height * 0.84;
+        const upperH = Math.max(18, midY - topY - 12);
+        const lowerH = Math.max(22, botY - midY - 16);
+        return (
+          <g key={t}>
+            {/* Recessed shadow bays */}
+            <rect x={px} y={topY + 6} width={bw} height={upperH} rx="2" fill={`url(#${glassGradId})`} opacity="0.72" />
+            <rect x={px} y={midY + 8} width={bw} height={lowerH} rx="2" fill={`url(#${glassGradId})`} opacity="0.78" />
+            {/* Window mullions */}
+            <line
+              x1={px + bw / 2}
+              y1={topY + 6}
+              x2={px + bw / 2}
+              y2={topY + 6 + upperH}
+              stroke="#FFFFFF"
+              strokeWidth="1.6"
+              opacity="0.8"
+            />
+            <line
+              x1={px + bw / 2}
+              y1={midY + 8}
+              x2={px + bw / 2}
+              y2={midY + 8 + lowerH}
+              stroke="#FFFFFF"
+              strokeWidth="1.6"
+              opacity="0.8"
+            />
+            {/* Upper balcony railing bars */}
+            <line
+              x1={px - 4}
+              y1={midY - 8}
+              x2={px + bw + 4}
+              y2={midY - 10}
+              stroke="#FFFFFF"
+              strokeWidth="2.4"
+            />
+            {/* Crisp white column */}
+            <rect x={px - 9} y={topY - 2} width="8" height={botY - topY + 2} fill="#FFFFFF" stroke="#CFDCEB" strokeWidth="0.6" />
+          </g>
+        );
+      })}
+
+      {/* Lush emerald tree on right foreground */}
+      <g transform={`translate(${width * 0.81}, ${height * 0.56})`}>
+        <rect x="26" y="68" width="9" height="62" rx="2" fill="#5A4B3E" opacity="0.82" />
+        <ellipse cx="30" cy="48" rx="44" ry="38" fill="#1E6B38" opacity="0.9" />
+        <ellipse cx="14" cy="54" rx="28" ry="26" fill="#287F43" opacity="0.9" />
+        <ellipse cx="48" cy="56" rx="26" ry="24" fill="#18552D" opacity="0.9" />
+        <ellipse cx="30" cy="30" rx="30" ry="24" fill="#3B9B52" opacity="0.85" />
+        <ellipse cx="24" cy="24" rx="16" ry="12" fill="#5CB96B" opacity="0.65" />
+      </g>
+
+      {/* Low courtyard bushes */}
+      <g fill={green} opacity="0.72">
+        <ellipse cx={width * 0.54} cy={height * 0.83} rx="22" ry="10" />
+        <ellipse cx={width * 0.64} cy={height * 0.83} rx="26" ry="12" />
+        <ellipse cx={width * 0.94} cy={height * 0.82} rx="20" ry="11" />
+      </g>
+    </g>
+  );
+}
+
 /**
  * Crisp designer-grade SVG artwork layers:
  * - Original 8 Studio presets (guilloche, rosette, mesh, architectural, gold corners, heritage, swiss, brutalist)
- * - 6 Uploaded Madrasah Designer Pro themes (front & back vectors with Islamic geometric lattice,
- *   metallic gold double S-waves, mosque silhouettes, architectural campus facade, open-book emblem,
- *   and optional die-cut lanyard slot).
+ * - 8 Uploaded Madrasah Designer Pro themes (6 Crimson & Gold + 2 Navy & Hijau Madrasah with Islamic rosettes,
+ *   modern 2-story campus building, diagonal slashes, open-book/quill icon, and optional die-cut lanyard slot).
  */
 export function CardSvgDecor({ width, height, style }: CardSvgDecorProps) {
   const uid = useId().replace(/:/g, '_');
@@ -168,12 +451,14 @@ export function CardSvgDecor({ width, height, style }: CardSvgDecorProps) {
   const accent = style.accentColor || '#064E3B';
   const darkAccent = mixDarkHex(accent);
   const secondary = style.secondaryColor || '#D4AF37';
+  const tertiary = style.tertiaryColor || '#0B8F2D';
   const surface = style.surfaceColor || '#FCF7EE';
   const opacity = style.opacity ?? 1;
   const showSlot = style.showLanyardSlot !== false;
 
   const goldGradId = `goldGrad_${uid}`;
   const headerGradId = `headGrad_${uid}`;
+  const greenGradId = `greenGrad_${uid}`;
   const latticeId = `islamicLattice_${uid}`;
   const subtleLatticeId = `subtleLattice_${uid}`;
 
@@ -189,6 +474,11 @@ export function CardSvgDecor({ width, height, style }: CardSvgDecorProps) {
         <stop offset="0%" stopColor={accent} />
         <stop offset="55%" stopColor={darkAccent} />
         <stop offset="100%" stopColor={accent} />
+      </linearGradient>
+      <linearGradient id={greenGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor={secondary} />
+        <stop offset="48%" stopColor={tertiary} />
+        <stop offset="100%" stopColor={mixDarkHex(tertiary)} />
       </linearGradient>
       <pattern id={latticeId} width="64" height="64" patternUnits="userSpaceOnUse">
         <path
@@ -223,6 +513,310 @@ export function CardSvgDecor({ width, height, style }: CardSvgDecorProps) {
       </pattern>
     </defs>
   );
+
+  // =========================================================================
+  // 0A. UPLOADED NAVY & GREEN: PORTRAIT LANYARD (FRONT & BACK)
+  // =========================================================================
+  if (variant === 'madrasah_portrait_navy_green_front' || variant === 'madrasah_portrait_navy_green_back') {
+    const isBack = variant === 'madrasah_portrait_navy_green_back';
+    if (!isBack) {
+      return (
+        <svg
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          style={{ display: 'block', opacity }}
+        >
+          {sharedDefs}
+          {/* Clean ice-white surface */}
+          <rect width={width} height={height} fill={surface} />
+          {/* Soft diagonal pale-blue ribbon bands behind photo */}
+          <polygon points={`0,470 ${width},310 ${width},410 0,570`} fill="#E3EDF7" opacity="0.6" />
+          <polygon points={`0,610 ${width},470 ${width},535 0,675`} fill="#EBF2FA" opacity="0.55" />
+          {/* Flanking Islamic 8-point rosette watermarks */}
+          <IslamicRosetteWatermarkSvg cx={28} cy={520} radius={104} color="#B8CDE3" opacity={0.44} />
+          <IslamicRosetteWatermarkSvg cx={width - 24} cy={496} radius={92} color="#B8CDE3" opacity={0.4} />
+
+          {/* Header outer emerald & lime green swooshes */}
+          <path
+            d={`M 0 330 Q ${width * 0.12} 418, ${width * 0.36} 404 Q ${width * 0.68} 388, ${width} 290 L ${width} 0 L 0 0 Z`}
+            fill={tertiary}
+          />
+          <path
+            d={`M 0 314 Q ${width * 0.12} 404, ${width * 0.36} 392 Q ${width * 0.72} 376, ${width} 260 L ${width} 0 L 0 0 Z`}
+            fill={secondary}
+          />
+          {/* White crisp separating arc */}
+          <path
+            d={`M 0 300 Q ${width * 0.14} 388, ${width * 0.38} 378 Q ${width * 0.74} 364, ${width} 248 L ${width} 0 L 0 0 Z`}
+            fill="#FFFFFF"
+          />
+          {/* Main deep navy curved header */}
+          <path
+            d={`M 0 288 Q ${width * 0.16} 376, ${width * 0.42} 368 Q ${width * 0.76} 354, ${width} 236 L ${width} 0 L 0 0 Z`}
+            fill={`url(#${headerGradId})`}
+          />
+          {/* Subtle geometric overlapping navy square facets inside header */}
+          <g opacity="0.22" fill="#2A5E94">
+            <rect x={width - 210} y="16" width="142" height="142" rx="8" transform={`rotate(36 ${width - 140} 87)`} />
+            <rect x={width - 108} y="120" width="110" height="110" rx="8" transform={`rotate(36 ${width - 53} 175)`} />
+            <rect x="64" y="-32" width="110" height="110" rx="8" transform="rotate(36 119 23)" />
+          </g>
+          {/* Upper-left diagonal green + white chevron slash */}
+          <polygon points="0,0 132,0 16,130 0,110" fill={tertiary} />
+          <polygon points="0,104 128,0 148,0 0,124" fill="#FFFFFF" opacity="0.96" />
+          <polygon points="0,0 64,0 0,68" fill={secondary} opacity="0.88" />
+          {/* Header subtle pin icon next to address line */}
+          {!style.hideBakedIcons && (
+            <LocationPinIconSvg x={88} y={292} size={24} color="#FFFFFF" cutout={accent} />
+          )}
+
+          {/* Bottom footer sweep: lime + green + white diagonal ribbon + deep navy base */}
+          <path
+            d={`M 0 ${height - 156} Q ${width * 0.24} ${height - 122}, ${width * 0.56} ${height - 106} Q ${width * 0.84} ${height - 96}, ${width} ${height - 134} L ${width} ${height} L 0 ${height} Z`}
+            fill={secondary}
+          />
+          <path
+            d={`M 0 ${height - 132} Q ${width * 0.22} ${height - 98}, ${width * 0.54} ${height - 86} Q ${width * 0.82} ${height - 76}, ${width} ${height - 118} L ${width} ${height} L 0 ${height} Z`}
+            fill={tertiary}
+          />
+          {/* Crisp white diagonal divider swoosh into navy footer */}
+          <path
+            d={`M 134 ${height} Q 258 ${height - 118}, ${width} ${height - 100} L ${width} ${height} Z`}
+            fill="#FFFFFF"
+          />
+          <path
+            d={`M 164 ${height} Q 272 ${height - 102}, ${width} ${height - 86} L ${width} ${height} Z`}
+            fill={`url(#${headerGradId})`}
+          />
+          {/* Bottom-left navy curve under open-book icon */}
+          <path
+            d={`M 0 ${height - 92} Q 108 ${height - 80}, 152 ${height} L 0 ${height} Z`}
+            fill={darkAccent}
+          />
+          {!style.hideBakedIcons && (
+            <OpenBookQuillIconSvg x={34} y={height - 64} scale={1.08} color="#FFFFFF" />
+          )}
+
+          {showSlot && <LanyardPunchSlot cx={width / 2} y={22} />}
+        </svg>
+      );
+    }
+
+    // Portrait Back
+    const fadeBackId = `pNavyBackFade_${uid}`;
+    return (
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        style={{ display: 'block', opacity }}
+      >
+        {sharedDefs}
+        <defs>
+          <linearGradient id={fadeBackId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={surface} stopOpacity="1" />
+            <stop offset="32%" stopColor={surface} stopOpacity="0.88" />
+            <stop offset="100%" stopColor={surface} stopOpacity="0.34" />
+          </linearGradient>
+        </defs>
+        <rect width={width} height={height} fill={surface} />
+        {/* Faded modern campus building on right side behind rules & QR */}
+        <g opacity="0.58">
+          <ModernCampusBuildingSvg
+            x={width * 0.28}
+            y={380}
+            width={width * 0.74}
+            height={480}
+            uid={`${uid}_pb`}
+            primary={accent}
+            green={tertiary}
+          />
+        </g>
+        <rect x={width * 0.26} y={370} width={width * 0.76} height={500} fill={`url(#${fadeBackId})`} />
+        {/* Subtle Islamic rosette watermark lower-left */}
+        <IslamicRosetteWatermarkSvg cx={34} cy={692} radius={98} color="#B8CDE3" opacity={0.44} />
+
+        {/* Top curved header bands */}
+        <path
+          d={`M 0 0 L ${width} 0 L ${width} 66 Q ${width * 0.74} 118, ${width * 0.48} 102 Q ${width * 0.22} 84, 0 132 Z`}
+          fill={secondary}
+        />
+        <path
+          d={`M 0 0 L ${width} 0 L ${width} 48 Q ${width * 0.72} 104, ${width * 0.46} 92 Q ${width * 0.22} 78, 0 108 Z`}
+          fill={tertiary}
+        />
+        <path
+          d={`M 0 0 L ${width} 0 L ${width} 36 Q ${width * 0.68} 94, ${width * 0.44} 84 Q ${width * 0.2} 72, 0 84 Z`}
+          fill={`url(#${headerGradId})`}
+        />
+        {/* Upper-left green triangle swoosh */}
+        <polygon points="0,0 136,0 56,74 0,74" fill={tertiary} opacity="0.92" />
+
+        {/* Faint horizontal divider hairlines between rule items */}
+        <g stroke="#CFDCEB" strokeWidth="1.2" opacity="0.72">
+          <line x1="126" y1="274" x2={width - 56} y2="274" />
+          <line x1="126" y1="354" x2={width - 56} y2="354" />
+          <line x1="126" y1="434" x2={width - 56} y2="434" />
+        </g>
+
+        {/* Bottom footer sweep: lime + emerald + deep navy */}
+        <path
+          d={`M 0 ${height - 178} Q ${width * 0.34} ${height - 134}, ${width * 0.68} ${height - 178} Q ${width * 0.86} ${height - 204}, ${width} ${height - 224} L ${width} ${height} L 0 ${height} Z`}
+          fill={secondary}
+        />
+        <path
+          d={`M 0 ${height - 160} Q ${width * 0.34} ${height - 118}, ${width * 0.68} ${height - 164} Q ${width * 0.88} ${height - 190}, ${width} ${height - 208} L ${width} ${height} L 0 ${height} Z`}
+          fill={tertiary}
+        />
+        <path
+          d={`M 0 ${height - 136} Q ${width * 0.38} ${height - 106}, ${width * 0.72} ${height - 148} Q ${width * 0.89} ${height - 170}, ${width} ${height - 188} L ${width} ${height} L 0 ${height} Z`}
+          fill={`url(#${headerGradId})`}
+        />
+        {/* Footer white location pin icon */}
+        {!style.hideBakedIcons && (
+          <LocationPinIconSvg x={82} y={height - 118} size={42} color="#FFFFFF" cutout={accent} />
+        )}
+
+        {showSlot && <LanyardPunchSlot cx={width / 2} y={22} />}
+      </svg>
+    );
+  }
+
+  // =========================================================================
+  // 0B. UPLOADED NAVY & GREEN: LANDSCAPE CAMPUS (FRONT & BACK)
+  // =========================================================================
+  if (variant === 'madrasah_landscape_navy_green_front' || variant === 'madrasah_landscape_navy_green_back') {
+    const isBack = variant === 'madrasah_landscape_navy_green_back';
+    if (!isBack) {
+      const fadeCampusId = `lNavyFade_${uid}`;
+      return (
+        <svg
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          style={{ display: 'block', opacity }}
+        >
+          {sharedDefs}
+          <defs>
+            <linearGradient id={fadeCampusId} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor={surface} stopOpacity="1" />
+              <stop offset="32%" stopColor={surface} stopOpacity="0.88" />
+              <stop offset="68%" stopColor={surface} stopOpacity="0.24" />
+              <stop offset="100%" stopColor={surface} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <rect width={width} height={height} fill={surface} />
+          {/* Right modern 2-story campus building with blue sky & tree */}
+          <ModernCampusBuildingSvg
+            x={476}
+            y={76}
+            width={542}
+            height={568}
+            uid={`${uid}_lf`}
+            primary={accent}
+            green={tertiary}
+          />
+          <rect x="466" y="72" width="380" height="572" fill={`url(#${fadeCampusId})`} />
+          {/* Subtle rosette peek on far-left edge */}
+          <IslamicRosetteWatermarkSvg cx={8} cy={410} radius={92} color="#B8CDE3" opacity={0.34} />
+
+          {/* Top-left emerald peak underneath navy header */}
+          <path d="M 0 156 L 122 156 L 0 218 Z" fill={tertiary} />
+          {/* Top-left lime curved corner highlight */}
+          <path d="M 0 144 Q 44 170, 92 178 L 0 198 Z" fill={secondary} opacity="0.85" />
+
+          {/* Main deep navy curved header sweep */}
+          <path
+            d={`M 0 0 L ${width} 0 L ${width} 68 Q ${width * 0.86} 182, 718 182 L 266 182 Q 194 182, 134 166 Q 58 148, 0 162 Z`}
+            fill={`url(#${headerGradId})`}
+          />
+          {/* Subtle geometric diagonal panel tint inside header */}
+          <polygon points="560,0 780,0 640,182 470,182" fill="#FFFFFF" opacity="0.045" />
+          {/* Dynamic right-edge emerald, white, lime & slate-blue parallelogram slashes */}
+          <polygon points="824,0 894,0 780,148 712,148" fill={tertiary} />
+          <polygon points="894,0 936,0 822,148 780,148" fill="#FFFFFF" opacity="0.96" />
+          <polygon points="944,0 1011,0 1011,96 878,162" fill={accent} />
+          <polygon points="952,72 1011,48 1011,106 912,174 872,174" fill={secondary} />
+          <polygon points="818,128 872,128 836,178 782,178" fill="#6D97C0" opacity="0.88" />
+          {/* White vertical divider between logo and institution title */}
+          <line x1="202" y1="24" x2="202" y2="142" stroke="#FFFFFF" strokeWidth="2.4" opacity="0.88" />
+          {/* Address location pin icon inside header */}
+          {!style.hideBakedIcons && (
+            <LocationPinIconSvg x={222} y={120} size={24} color="#FFFFFF" cutout={accent} />
+          )}
+
+          {/* Bottom-left green KARTU PELAJAR ribbon + diagonal slashes */}
+          <polygon points={`0,${height - 86} 418,${height - 86} 494,${height} 0,${height}`} fill={`url(#${greenGradId})`} />
+          <polygon points={`0,${height - 86} 418,${height - 86} 432,${height - 74} 0,${height - 74}`} fill={secondary} />
+          <polygon points={`418,${height - 86} 434,${height - 86} 510,${height} 494,${height}`} fill="#FFFFFF" />
+          <polygon points={`436,${height - 86} 454,${height - 86} 530,${height} 512,${height}`} fill={tertiary} />
+          <polygon points={`454,${height - 86} 466,${height - 86} 542,${height} 530,${height}`} fill="#FFFFFF" />
+          <polygon points={`466,${height - 86} 498,${height - 86} 574,${height} 542,${height}`} fill={accent} />
+
+          {/* Bottom-right elegant hand-drawn underline flourish beneath motto */}
+          <path
+            d={`M 684 ${height - 26} Q 802 ${height - 34}, 928 ${height - 24}`}
+            fill="none"
+            stroke={accent}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            opacity="0.88"
+          />
+        </svg>
+      );
+    }
+
+    // Landscape Back
+    return (
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        style={{ display: 'block', opacity }}
+      >
+        {sharedDefs}
+        <rect width={width} height={height} fill={surface} />
+        {/* Soft pale-blue diagonal geometric ribbons */}
+        <polygon points={`410,${height} ${width},128 ${width},248 530,${height}`} fill="#E2EDF7" opacity="0.62" />
+        {/* Left Islamic rosette watermark edge */}
+        <IslamicRosetteWatermarkSvg cx={14} cy={406} radius={98} color="#B8CDE3" opacity={0.42} />
+        {/* Right open book & leaf watermark behind/next to QR */}
+        <BookLeafWatermarkSvg x={820} y={136} scale={1.18} color="#B6CCE3" />
+
+        {/* Top diagonal navy + emerald + lime header bar */}
+        <path d={`M 0 0 L ${width} 0 L ${width} 56 L 620 56 L 560 98 L 0 98 Z`} fill={`url(#${headerGradId})`} />
+        <polygon points="712,0 956,0 896,56 654,56" fill={tertiary} />
+        <polygon points="824,0 1011,0 1011,56 764,56" fill={secondary} opacity="0.96" />
+        <polygon points="560,98 620,56 680,56 620,98" fill={tertiary} opacity="0.85" />
+
+        {/* Thin lime-green accent line above navy validity pill */}
+        <line x1="56" y1="408" x2="492" y2="408" stroke={secondary} strokeWidth="2.8" strokeLinecap="round" />
+
+        {/* Bottom-right dynamic lime + emerald + deep navy wave */}
+        <path
+          d={`M 458 ${height} Q 544 ${height - 134}, 724 ${height - 136} Q 906 ${height - 138}, ${width} ${height - 246} L ${width} ${height} Z`}
+          fill={secondary}
+        />
+        <path
+          d={`M 476 ${height} Q 558 ${height - 114}, 732 ${height - 114} Q 912 ${height - 114}, ${width} ${height - 220} L ${width} ${height} Z`}
+          fill={tertiary}
+        />
+        <path
+          d={`M 498 ${height} Q 574 ${height - 92}, 744 ${height - 92} Q 918 ${height - 92}, ${width} ${height - 196} L ${width} ${height} Z`}
+          fill={`url(#${headerGradId})`}
+        />
+        {/* Footer white location pin icon */}
+        {!style.hideBakedIcons && (
+          <LocationPinIconSvg x={614} y={height - 98} size={42} color="#FFFFFF" cutout={accent} />
+        )}
+      </svg>
+    );
+  }
 
   // =========================================================================
   // 1. UPLOADED TEMPLATE 1: PORTRAIT CREST & GOLD RIBBON

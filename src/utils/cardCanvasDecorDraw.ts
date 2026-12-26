@@ -2,6 +2,7 @@ import type {
   CardColorPalette,
   CardCustomization,
   CardElementStyle,
+  CardIconName,
   CardRecipient,
 } from '../domain/cards/types';
 import {
@@ -163,6 +164,300 @@ function drawIslamicLatticeOverlay2d(
   ctx.restore();
 }
 
+function drawIslamicRosette2d(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius = 96,
+  color = '#B8CDE3',
+  alpha = 0.42
+) {
+  const s = radius * 0.72;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-s, -s, s * 2, s * 2, 4);
+  ctx.stroke();
+  ctx.save();
+  ctx.rotate(Math.PI / 4);
+  ctx.beginPath();
+  ctx.roundRect(-s, -s, s * 2, s * 2, 4);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.66, -s * 0.66, s * 1.32, s * 1.32, 2);
+  ctx.stroke();
+  ctx.save();
+  ctx.rotate(Math.PI / 4);
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.66, -s * 0.66, s * 1.32, s * 1.32, 2);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.24, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = alpha * 0.45;
+  ctx.beginPath();
+  ctx.moveTo(-radius * 0.24, 0);
+  ctx.lineTo(0, -radius * 0.24);
+  ctx.lineTo(radius * 0.24, 0);
+  ctx.lineTo(0, radius * 0.24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawLocationPin2d(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  cutout: string
+) {
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(12, 2);
+  ctx.bezierCurveTo(7.58, 2, 4, 5.58, 4, 10);
+  ctx.bezierCurveTo(4, 15.6, 12, 22.2, 12, 22.2);
+  ctx.bezierCurveTo(12, 22.2, 20, 15.6, 20, 10);
+  ctx.bezierCurveTo(20, 5.58, 16.42, 2, 12, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = cutout;
+  ctx.beginPath();
+  ctx.arc(12, 9.8, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawOpenBookQuill2d(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  color = '#FFFFFF'
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(4, 18);
+  ctx.bezierCurveTo(14, 14, 24, 16, 30, 22);
+  ctx.lineTo(30, 42);
+  ctx.bezierCurveTo(24, 37, 14, 35, 4, 39);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(56, 18);
+  ctx.bezierCurveTo(46, 14, 36, 16, 30, 22);
+  ctx.lineTo(30, 42);
+  ctx.bezierCurveTo(36, 37, 46, 35, 56, 39);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(2, 43);
+  ctx.bezierCurveTo(15, 39, 25, 41, 30, 46);
+  ctx.bezierCurveTo(35, 41, 45, 39, 58, 43);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(31, 24);
+  ctx.bezierCurveTo(34, 11, 42, 4, 49, 3);
+  ctx.bezierCurveTo(46, 11, 40, 18, 32, 23);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBookLeafWatermark2d(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  color = '#B6CCE3'
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = 0.44;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(10, 56);
+  ctx.bezierCurveTo(38, 42, 66, 46, 84, 62);
+  ctx.lineTo(84, 112);
+  ctx.bezierCurveTo(66, 96, 38, 92, 10, 106);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(158, 56);
+  ctx.bezierCurveTo(130, 42, 102, 46, 84, 62);
+  ctx.lineTo(84, 112);
+  ctx.bezierCurveTo(102, 96, 130, 92, 158, 106);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(58, 44);
+  ctx.bezierCurveTo(56, 20, 74, 4, 96, 0);
+  ctx.bezierCurveTo(96, 24, 80, 42, 58, 44);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawModernCampusBuilding2d(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  primary: string,
+  green: string,
+  alpha = 1
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = alpha;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#B8D8F5');
+  sky.addColorStop(0.55, '#DCECF9');
+  sky.addColorStop(1, '#F5F9FD');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft clouds
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.25, h * 0.22, w * 0.22, 24, 0, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.52, h * 0.14, w * 0.18, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grass & walkway
+  ctx.fillStyle = '#B8D4B2';
+  ctx.fillRect(0, h * 0.84, w, h * 0.16);
+  ctx.fillStyle = '#DCE6EE';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.91);
+  ctx.lineTo(w, h * 0.86);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Building wall
+  ctx.fillStyle = '#EDF3F9';
+  ctx.strokeStyle = '#C5D5E6';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.08, h * 0.52);
+  ctx.lineTo(w * 0.99, h * 0.18);
+  ctx.lineTo(w * 0.99, h * 0.85);
+  ctx.lineTo(w * 0.08, h * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Pitched roof
+  ctx.fillStyle = '#2A4C72';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.03, h * 0.51);
+  ctx.lineTo(w * 0.99, h * 0.08);
+  ctx.lineTo(w * 0.99, h * 0.2);
+  ctx.lineTo(w * 0.07, h * 0.54);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = primary;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.03, h * 0.51);
+  ctx.lineTo(w * 0.99, h * 0.08);
+  ctx.lineTo(w * 0.99, h * 0.11);
+  ctx.lineTo(w * 0.04, h * 0.52);
+  ctx.closePath();
+  ctx.fill();
+
+  // Floor ledge
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.07, h * 0.64);
+  ctx.lineTo(w * 0.99, h * 0.45);
+  ctx.lineTo(w * 0.99, h * 0.49);
+  ctx.lineTo(w * 0.07, h * 0.665);
+  ctx.closePath();
+  ctx.fill();
+
+  // Classroom bays & pillars
+  [0.16, 0.28, 0.41, 0.55, 0.7, 0.85].forEach((t, idx) => {
+    const px = w * t;
+    const bw = w * (0.075 + idx * 0.008);
+    const topY = h * (0.53 - (t - 0.1) * 0.33);
+    const midY = h * (0.65 - (t - 0.1) * 0.19);
+    const botY = h * 0.84;
+    const upperH = Math.max(18, midY - topY - 12);
+    const lowerH = Math.max(22, botY - midY - 16);
+    ctx.fillStyle = 'rgba(104, 149, 192, 0.75)';
+    ctx.fillRect(px, topY + 6, bw, upperH);
+    ctx.fillRect(px, midY + 8, bw, lowerH);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(px + bw / 2 - 0.8, topY + 6, 1.6, upperH);
+    ctx.fillRect(px + bw / 2 - 0.8, midY + 8, 1.6, lowerH);
+    ctx.fillRect(px - 9, topY - 2, 8, botY - topY + 2);
+  });
+
+  // Tree foreground right
+  ctx.save();
+  ctx.translate(w * 0.81, h * 0.56);
+  ctx.fillStyle = 'rgba(90,75,62,0.82)';
+  ctx.fillRect(26, 68, 9, 62);
+  ctx.fillStyle = '#1E6B38';
+  ctx.beginPath();
+  ctx.ellipse(30, 48, 44, 38, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#287F43';
+  ctx.beginPath();
+  ctx.ellipse(14, 54, 28, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3B9B52';
+  ctx.beginPath();
+  ctx.ellipse(30, 30, 30, 24, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Courtyard bushes
+  ctx.fillStyle = green;
+  ctx.globalAlpha = alpha * 0.72;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.54, h * 0.83, 22, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.64, h * 0.83, 26, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 export function drawMadrasahDecor2d(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -174,6 +469,7 @@ export function drawMadrasahDecor2d(
 
   const accent = style.accentColor || '#7B0E20';
   const secondary = style.secondaryColor || '#D4AF37';
+  const tertiary = style.tertiaryColor || '#0B8F2D';
   const surface = style.surfaceColor || '#FCF7EE';
   const showSlot = style.showLanyardSlot !== false;
 
@@ -186,6 +482,375 @@ export function drawMadrasahDecor2d(
   ctx.globalAlpha = style.opacity ?? 1;
   ctx.fillStyle = surface;
   ctx.fillRect(0, 0, w, h);
+
+  if (variant === 'madrasah_portrait_navy_green_front' || variant === 'madrasah_portrait_navy_green_back') {
+    const isBack = variant === 'madrasah_portrait_navy_green_back';
+    if (!isBack) {
+      ctx.fillStyle = 'rgba(227,237,247,0.6)';
+      ctx.beginPath();
+      ctx.moveTo(0, 470);
+      ctx.lineTo(w, 310);
+      ctx.lineTo(w, 410);
+      ctx.lineTo(0, 570);
+      ctx.closePath();
+      ctx.fill();
+      drawIslamicRosette2d(ctx, 28, 520, 104, '#B8CDE3', 0.44);
+      drawIslamicRosette2d(ctx, w - 24, 496, 92, '#B8CDE3', 0.4);
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, 330);
+      ctx.quadraticCurveTo(w * 0.12, 418, w * 0.36, 404);
+      ctx.quadraticCurveTo(w * 0.68, 388, w, 290);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(0, 314);
+      ctx.quadraticCurveTo(w * 0.12, 404, w * 0.36, 392);
+      ctx.quadraticCurveTo(w * 0.72, 376, w, 260);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(0, 300);
+      ctx.quadraticCurveTo(w * 0.14, 388, w * 0.38, 378);
+      ctx.quadraticCurveTo(w * 0.74, 364, w, 248);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, 288);
+      ctx.quadraticCurveTo(w * 0.16, 376, w * 0.42, 368);
+      ctx.quadraticCurveTo(w * 0.76, 354, w, 236);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(132, 0);
+      ctx.lineTo(16, 130);
+      ctx.lineTo(0, 110);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(0, 104);
+      ctx.lineTo(128, 0);
+      ctx.lineTo(148, 0);
+      ctx.lineTo(0, 124);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(64, 0);
+      ctx.lineTo(0, 68);
+      ctx.closePath();
+      ctx.fill();
+      if (!style.hideBakedIcons) drawLocationPin2d(ctx, 88, 292, 24, '#FFFFFF', accent);
+
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 156);
+      ctx.quadraticCurveTo(w * 0.24, h - 122, w * 0.56, h - 106);
+      ctx.quadraticCurveTo(w * 0.84, h - 96, w, h - 134);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 132);
+      ctx.quadraticCurveTo(w * 0.22, h - 98, w * 0.54, h - 86);
+      ctx.quadraticCurveTo(w * 0.82, h - 76, w, h - 118);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(134, h);
+      ctx.quadraticCurveTo(258, h - 118, w, h - 100);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(164, h);
+      ctx.quadraticCurveTo(272, h - 102, w, h - 86);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, h - 92);
+      ctx.quadraticCurveTo(108, h - 80, 152, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!style.hideBakedIcons) drawOpenBookQuill2d(ctx, 34, h - 64, 1.08, '#FFFFFF');
+      if (showSlot) drawLanyardSlot2d(ctx, w / 2, 22);
+    } else {
+      drawModernCampusBuilding2d(ctx, w * 0.28, 380, w * 0.74, 480, accent, tertiary, 0.58);
+      const fadeBack = ctx.createLinearGradient(w * 0.26, 0, w, 0);
+      fadeBack.addColorStop(0, surface);
+      fadeBack.addColorStop(0.32, 'rgba(247,250,253,0.88)');
+      fadeBack.addColorStop(1, 'rgba(247,250,253,0.34)');
+      ctx.fillStyle = fadeBack;
+      ctx.fillRect(w * 0.26, 370, w * 0.76, 500);
+      drawIslamicRosette2d(ctx, 34, 692, 98, '#B8CDE3', 0.44);
+
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 66);
+      ctx.quadraticCurveTo(w * 0.74, 118, w * 0.48, 102);
+      ctx.quadraticCurveTo(w * 0.22, 84, 0, 132);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 48);
+      ctx.quadraticCurveTo(w * 0.72, 104, w * 0.46, 92);
+      ctx.quadraticCurveTo(w * 0.22, 78, 0, 108);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 36);
+      ctx.quadraticCurveTo(w * 0.68, 94, w * 0.44, 84);
+      ctx.quadraticCurveTo(w * 0.2, 72, 0, 84);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(136, 0);
+      ctx.lineTo(56, 74);
+      ctx.lineTo(0, 74);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(207,220,235,0.72)';
+      ctx.lineWidth = 1.2;
+      [274, 354, 434].forEach((ly) => {
+        ctx.beginPath();
+        ctx.moveTo(126, ly);
+        ctx.lineTo(w - 56, ly);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 178);
+      ctx.quadraticCurveTo(w * 0.34, h - 134, w * 0.68, h - 178);
+      ctx.quadraticCurveTo(w * 0.86, h - 204, w, h - 224);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 160);
+      ctx.quadraticCurveTo(w * 0.34, h - 118, w * 0.68, h - 164);
+      ctx.quadraticCurveTo(w * 0.88, h - 190, w, h - 208);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 136);
+      ctx.quadraticCurveTo(w * 0.38, h - 106, w * 0.72, h - 148);
+      ctx.quadraticCurveTo(w * 0.89, h - 170, w, h - 188);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!style.hideBakedIcons) drawLocationPin2d(ctx, 82, h - 118, 42, '#FFFFFF', accent);
+      if (showSlot) drawLanyardSlot2d(ctx, w / 2, 22);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  if (variant === 'madrasah_landscape_navy_green_front' || variant === 'madrasah_landscape_navy_green_back') {
+    const isBack = variant === 'madrasah_landscape_navy_green_back';
+    if (!isBack) {
+      drawModernCampusBuilding2d(ctx, 476, 76, 542, 568, accent, tertiary, 1);
+      const fadeLf = ctx.createLinearGradient(466, 0, 846, 0);
+      fadeLf.addColorStop(0, surface);
+      fadeLf.addColorStop(0.32, 'rgba(247,250,253,0.88)');
+      fadeLf.addColorStop(0.68, 'rgba(247,250,253,0.24)');
+      fadeLf.addColorStop(1, 'rgba(247,250,253,0)');
+      ctx.fillStyle = fadeLf;
+      ctx.fillRect(466, 72, 380, 572);
+      drawIslamicRosette2d(ctx, 8, 410, 92, '#B8CDE3', 0.34);
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(0, 156);
+      ctx.lineTo(122, 156);
+      ctx.lineTo(0, 218);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 68);
+      ctx.quadraticCurveTo(w * 0.86, 182, 718, 182);
+      ctx.lineTo(266, 182);
+      ctx.quadraticCurveTo(194, 182, 134, 166);
+      ctx.quadraticCurveTo(58, 148, 0, 162);
+      ctx.closePath();
+      ctx.fill();
+
+      const drawPoly = (pts: Array<[number, number]>, color: string) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(pts[0]![0], pts[0]![1]);
+        pts.slice(1).forEach(([px, py]) => ctx.lineTo(px, py));
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawPoly([[824, 0], [894, 0], [780, 148], [712, 148]], tertiary);
+      drawPoly([[894, 0], [936, 0], [822, 148], [780, 148]], '#FFFFFF');
+      drawPoly([[944, 0], [1011, 0], [1011, 96], [878, 162]], accent);
+      drawPoly([[952, 72], [1011, 48], [1011, 106], [912, 174], [872, 174]], secondary);
+      drawPoly([[818, 128], [872, 128], [836, 178], [782, 178]], 'rgba(109,151,192,0.88)');
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(202, 24);
+      ctx.lineTo(202, 142);
+      ctx.stroke();
+      if (!style.hideBakedIcons) drawLocationPin2d(ctx, 222, 120, 24, '#FFFFFF', accent);
+
+      drawPoly([[0, h - 86], [418, h - 86], [494, h], [0, h]], tertiary);
+      drawPoly([[0, h - 86], [418, h - 86], [432, h - 74], [0, h - 74]], secondary);
+      drawPoly([[418, h - 86], [434, h - 86], [510, h], [494, h]], '#FFFFFF');
+      drawPoly([[436, h - 86], [454, h - 86], [530, h], [512, h]], tertiary);
+      drawPoly([[454, h - 86], [466, h - 86], [542, h], [530, h]], '#FFFFFF');
+      drawPoly([[466, h - 86], [498, h - 86], [574, h], [542, h]], accent);
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(684, h - 26);
+      ctx.quadraticCurveTo(802, h - 34, 928, h - 24);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(226,237,247,0.62)';
+      ctx.beginPath();
+      ctx.moveTo(410, h);
+      ctx.lineTo(w, 128);
+      ctx.lineTo(w, 248);
+      ctx.lineTo(530, h);
+      ctx.closePath();
+      ctx.fill();
+      drawIslamicRosette2d(ctx, 14, 406, 98, '#B8CDE3', 0.42);
+      drawBookLeafWatermark2d(ctx, 820, 136, 1.18, '#B6CCE3');
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 56);
+      ctx.lineTo(620, 56);
+      ctx.lineTo(560, 98);
+      ctx.lineTo(0, 98);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(712, 0);
+      ctx.lineTo(956, 0);
+      ctx.lineTo(896, 56);
+      ctx.lineTo(654, 56);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(824, 0);
+      ctx.lineTo(1011, 0);
+      ctx.lineTo(1011, 56);
+      ctx.lineTo(764, 56);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(56, 408);
+      ctx.lineTo(492, 408);
+      ctx.stroke();
+
+      ctx.fillStyle = secondary;
+      ctx.beginPath();
+      ctx.moveTo(458, h);
+      ctx.quadraticCurveTo(544, h - 134, 724, h - 136);
+      ctx.quadraticCurveTo(906, h - 138, w, h - 246);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = tertiary;
+      ctx.beginPath();
+      ctx.moveTo(476, h);
+      ctx.quadraticCurveTo(558, h - 114, 732, h - 114);
+      ctx.quadraticCurveTo(912, h - 114, w, h - 220);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(498, h);
+      ctx.quadraticCurveTo(574, h - 92, 744, h - 92);
+      ctx.quadraticCurveTo(918, h - 92, w, h - 196);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!style.hideBakedIcons) drawLocationPin2d(ctx, 614, h - 98, 42, '#FFFFFF', accent);
+    }
+    ctx.restore();
+    return true;
+  }
 
   if (variant === 'madrasah_portrait_crest_front' || variant === 'madrasah_portrait_crest_back') {
     const isBack = variant === 'madrasah_portrait_crest_back';
@@ -728,25 +1393,73 @@ function drawBadgeGlyph2d(
   kind: BiodataIconKind,
   cx: number,
   cy: number,
-  color: string
+  color: string,
+  cutoutColor = '#062B54'
 ) {
   ctx.save();
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   if (kind === 'user') {
     ctx.beginPath();
-    ctx.arc(cx, cy - 3, 3.2, 0, Math.PI * 2);
+    ctx.arc(cx, cy - 3.2, 3.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(cx, cy + 5, 5.5, Math.PI, 0);
+    ctx.arc(cx, cy + 5.2, 5.2, Math.PI, 0);
     ctx.fill();
   } else if (kind === 'pin') {
     ctx.beginPath();
-    ctx.arc(cx, cy - 1.5, 4, 0, Math.PI * 2);
+    ctx.moveTo(cx, cy + 6);
+    ctx.quadraticCurveTo(cx - 5, cy + 1, cx - 5, cy - 1.5);
+    ctx.arc(cx, cy - 1.5, 5, Math.PI, 0);
+    ctx.quadraticCurveTo(cx + 5, cy + 1, cx, cy + 6);
     ctx.fill();
-  } else {
-    ctx.fillRect(cx - 4, cy - 4, 8, 8);
+    ctx.fillStyle = cutoutColor;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 1.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'calendar') {
+    ctx.strokeRect(cx - 5, cy - 3.5, 10, 8.5);
+    ctx.beginPath();
+    ctx.moveTo(cx - 5, cy - 0.5);
+    ctx.lineTo(cx + 5, cy - 0.5);
+    ctx.moveTo(cx - 2.6, cy - 5.5);
+    ctx.lineTo(cx - 2.6, cy - 2.5);
+    ctx.moveTo(cx + 2.6, cy - 5.5);
+    ctx.lineTo(cx + 2.6, cy - 2.5);
+    ctx.stroke();
+  } else if (kind === 'card') {
+    ctx.strokeRect(cx - 5.5, cy - 3.8, 11, 7.6);
+    ctx.fillRect(cx - 3.8, cy - 1.6, 2.8, 2.8);
+    ctx.beginPath();
+    ctx.moveTo(cx + 0.5, cy - 1.2);
+    ctx.lineTo(cx + 3.8, cy - 1.2);
+    ctx.moveTo(cx + 0.5, cy + 1.4);
+    ctx.lineTo(cx + 3.4, cy + 1.4);
+    ctx.stroke();
+  } else if (kind === 'grad') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 4.8);
+    ctx.lineTo(cx + 6.4, cy - 1.4);
+    ctx.lineTo(cx, cy + 2);
+    ctx.lineTo(cx - 6.4, cy - 1.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - 3.6, cy + 0.8);
+    ctx.lineTo(cx - 3.6, cy + 4.4);
+    ctx.quadraticCurveTo(cx, cy + 6.2, cx + 3.6, cy + 4.4);
+    ctx.lineTo(cx + 3.6, cy + 0.8);
+    ctx.stroke();
+  } else if (kind === 'home') {
+    ctx.beginPath();
+    ctx.moveTo(cx - 5.6, cy);
+    ctx.lineTo(cx, cy - 5.2);
+    ctx.lineTo(cx + 5.6, cy);
+    ctx.stroke();
+    ctx.strokeRect(cx - 3.8, cy, 7.6, 5.2);
   }
   ctx.restore();
 }
@@ -768,6 +1481,7 @@ export function drawBiodataList2d(
     recipient,
     customization,
     academicYear,
+    customFields: style.customBiodataFields,
   });
   const showIcons = style.showIcons !== false;
   const accent = style.accentColor || palette.primary;
@@ -792,9 +1506,9 @@ export function drawBiodataList2d(
         ctx.beginPath();
         ctx.arc(x + 13, cursorY + 11, 13, 0, Math.PI * 2);
         ctx.fill();
-        drawBadgeGlyph2d(ctx, row.icon, x + 13, cursorY + 11, '#FFFFFF');
+        drawBadgeGlyph2d(ctx, row.icon, x + 13, cursorY + 11, '#FFFFFF', accent);
       } else {
-        drawBadgeGlyph2d(ctx, row.icon, x + 12, cursorY + 11, ink);
+        drawBadgeGlyph2d(ctx, row.icon, x + 12, cursorY + 11, ink, '#FFFFFF');
       }
     }
     ctx.fillStyle = ink;
@@ -888,3 +1602,362 @@ export function drawRulesList2d(
 
   ctx.restore();
 }
+
+export function drawCardIcon2d(
+  ctx: CanvasRenderingContext2D,
+  name: CardIconName | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color = '#FFFFFF',
+  strokeWidth = 2.1,
+  filled = false
+) {
+  const icon = name ?? 'star';
+  const size = Math.min(w, h);
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const s = size / 24;
+
+  ctx.save();
+  ctx.translate(cx - 12 * s, cy - 12 * s);
+  ctx.scale(s, s);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(1.2, strokeWidth);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const strokeOrFill = () => {
+    if (filled) ctx.fill();
+    ctx.stroke();
+  };
+
+  switch (icon) {
+    case 'map-pin': {
+      ctx.beginPath();
+      ctx.moveTo(12, 2);
+      ctx.bezierCurveTo(7.8, 2, 4.5, 5.3, 4.5, 9.5);
+      ctx.bezierCurveTo(4.5, 14.8, 12, 22, 12, 22);
+      ctx.bezierCurveTo(12, 22, 19.5, 14.8, 19.5, 9.5);
+      ctx.bezierCurveTo(19.5, 5.3, 16.2, 2, 12, 2);
+      ctx.closePath();
+      strokeOrFill();
+      if (!filled) {
+        ctx.beginPath();
+        ctx.arc(12, 9.5, 2.8, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(12, 9.5, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      break;
+    }
+    case 'book-open': {
+      ctx.beginPath();
+      ctx.moveTo(2, 6);
+      ctx.quadraticCurveTo(7.5, 4, 12, 7.5);
+      ctx.quadraticCurveTo(16.5, 4, 22, 6);
+      ctx.lineTo(22, 18.5);
+      ctx.quadraticCurveTo(16.5, 16.5, 12, 20);
+      ctx.quadraticCurveTo(7.5, 16.5, 2, 18.5);
+      ctx.closePath();
+      strokeOrFill();
+      ctx.beginPath();
+      ctx.moveTo(12, 7.5);
+      ctx.lineTo(12, 20);
+      ctx.stroke();
+      break;
+    }
+    case 'feather': {
+      ctx.beginPath();
+      ctx.moveTo(20.2, 3.8);
+      ctx.quadraticCurveTo(13, 4.5, 8.5, 10.5);
+      ctx.lineTo(5, 19);
+      ctx.lineTo(13.5, 15.5);
+      ctx.quadraticCurveTo(19.5, 11, 20.2, 3.8);
+      ctx.closePath();
+      strokeOrFill();
+      ctx.beginPath();
+      ctx.moveTo(3.5, 20.5);
+      ctx.lineTo(15, 9);
+      ctx.stroke();
+      break;
+    }
+    case 'graduation-cap': {
+      ctx.beginPath();
+      ctx.moveTo(2, 9.5);
+      ctx.lineTo(12, 4.5);
+      ctx.lineTo(22, 9.5);
+      ctx.lineTo(12, 14.5);
+      ctx.closePath();
+      strokeOrFill();
+      ctx.beginPath();
+      ctx.moveTo(6.5, 12);
+      ctx.lineTo(6.5, 17);
+      ctx.quadraticCurveTo(12, 20.2, 17.5, 17);
+      ctx.lineTo(17.5, 12);
+      ctx.stroke();
+      break;
+    }
+    case 'shield-check': {
+      ctx.beginPath();
+      ctx.moveTo(12, 2.5);
+      ctx.lineTo(20, 5.5);
+      ctx.lineTo(20, 11.5);
+      ctx.bezierCurveTo(20, 16.6, 16.4, 20.4, 12, 22);
+      ctx.bezierCurveTo(7.6, 20.4, 4, 16.6, 4, 11.5);
+      ctx.lineTo(4, 5.5);
+      ctx.closePath();
+      strokeOrFill();
+      if (!filled) {
+        ctx.beginPath();
+        ctx.moveTo(8.5, 12);
+        ctx.lineTo(11, 14.5);
+        ctx.lineTo(15.5, 9.5);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'award': {
+      ctx.beginPath();
+      ctx.arc(12, 9, 6, 0, Math.PI * 2);
+      strokeOrFill();
+      ctx.beginPath();
+      ctx.moveTo(8.5, 14);
+      ctx.lineTo(7, 22);
+      ctx.lineTo(12, 19);
+      ctx.lineTo(17, 22);
+      ctx.lineTo(15.5, 14);
+      ctx.stroke();
+      break;
+    }
+    case 'phone': {
+      ctx.beginPath();
+      ctx.moveTo(6.5, 3.5);
+      ctx.lineTo(9.5, 3.5);
+      ctx.lineTo(11, 8.2);
+      ctx.lineTo(8.8, 10.2);
+      ctx.quadraticCurveTo(11, 13.8, 13.8, 15.2);
+      ctx.lineTo(15.8, 13);
+      ctx.lineTo(20.5, 14.5);
+      ctx.lineTo(20.5, 17.5);
+      ctx.quadraticCurveTo(19.5, 21, 15.5, 20.5);
+      ctx.quadraticCurveTo(8, 19.2, 4.5, 12);
+      ctx.quadraticCurveTo(2.8, 7.5, 6.5, 3.5);
+      ctx.closePath();
+      strokeOrFill();
+      break;
+    }
+    case 'mail': {
+      ctx.beginPath();
+      ctx.roundRect(3, 5, 18, 14, 2);
+      strokeOrFill();
+      if (!filled) {
+        ctx.beginPath();
+        ctx.moveTo(3.5, 6);
+        ctx.lineTo(12, 12.5);
+        ctx.lineTo(20.5, 6);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'globe': {
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(12, 12, 4.2, 9.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(3, 12);
+      ctx.lineTo(21, 12);
+      ctx.stroke();
+      break;
+    }
+    case 'calendar': {
+      ctx.beginPath();
+      ctx.roundRect(3.5, 5, 17, 15.5, 2.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(3.5, 10);
+      ctx.lineTo(20.5, 10);
+      ctx.moveTo(8, 3);
+      ctx.lineTo(8, 6.5);
+      ctx.moveTo(16, 3);
+      ctx.lineTo(16, 6.5);
+      ctx.stroke();
+      break;
+    }
+    case 'home':
+    case 'school': {
+      ctx.beginPath();
+      ctx.moveTo(3, 10.8);
+      ctx.lineTo(12, 3.5);
+      ctx.lineTo(21, 10.8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(5.5, 10.2);
+      ctx.lineTo(5.5, 20);
+      ctx.lineTo(18.5, 20);
+      ctx.lineTo(18.5, 10.2);
+      ctx.closePath();
+      strokeOrFill();
+      break;
+    }
+    case 'user': {
+      ctx.beginPath();
+      ctx.arc(12, 8.2, 3.8, 0, Math.PI * 2);
+      strokeOrFill();
+      ctx.beginPath();
+      ctx.arc(12, 21.5, 7, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      break;
+    }
+    case 'id-card': {
+      ctx.beginPath();
+      ctx.roundRect(2.5, 5, 19, 14, 2.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(8, 11.2, 2, 0, Math.PI * 2);
+      ctx.moveTo(13, 10);
+      ctx.lineTo(18.5, 10);
+      ctx.moveTo(13, 13.5);
+      ctx.lineTo(17.5, 13.5);
+      ctx.stroke();
+      break;
+    }
+    case 'heart': {
+      ctx.beginPath();
+      ctx.moveTo(12, 20.5);
+      ctx.bezierCurveTo(5, 15.5, 2.5, 11.2, 2.5, 8);
+      ctx.bezierCurveTo(2.5, 5, 4.8, 3, 7.6, 3);
+      ctx.bezierCurveTo(9.6, 3, 11.2, 4, 12, 5.5);
+      ctx.bezierCurveTo(12.8, 4, 14.4, 3, 16.4, 3);
+      ctx.bezierCurveTo(19.2, 3, 21.5, 5, 21.5, 8);
+      ctx.bezierCurveTo(21.5, 11.2, 19, 15.5, 12, 20.5);
+      ctx.closePath();
+      strokeOrFill();
+      break;
+    }
+    case 'check-circle': {
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      strokeOrFill();
+      if (!filled) {
+        ctx.beginPath();
+        ctx.moveTo(8, 12.2);
+        ctx.lineTo(10.8, 15);
+        ctx.lineTo(16.2, 9.2);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'compass': {
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(16, 8);
+      ctx.lineTo(13.5, 13.5);
+      ctx.lineTo(8, 16);
+      ctx.lineTo(10.5, 10.5);
+      ctx.closePath();
+      strokeOrFill();
+      break;
+    }
+    case 'flag': {
+      ctx.beginPath();
+      ctx.moveTo(5, 21);
+      ctx.lineTo(5, 4);
+      ctx.lineTo(19, 4);
+      ctx.lineTo(16, 9);
+      ctx.lineTo(19, 14);
+      ctx.lineTo(5, 14);
+      ctx.stroke();
+      break;
+    }
+    case 'bookmark': {
+      ctx.beginPath();
+      ctx.moveTo(6, 3.5);
+      ctx.lineTo(18, 3.5);
+      ctx.lineTo(18, 20.5);
+      ctx.lineTo(12, 16.5);
+      ctx.lineTo(6, 20.5);
+      ctx.closePath();
+      strokeOrFill();
+      break;
+    }
+    case 'clock': {
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(12, 7);
+      ctx.lineTo(12, 12.2);
+      ctx.lineTo(16, 14.5);
+      ctx.stroke();
+      break;
+    }
+    case 'info': {
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(12, 11);
+      ctx.lineTo(12, 16.5);
+      ctx.moveTo(12, 7.8);
+      ctx.lineTo(12, 8);
+      ctx.stroke();
+      break;
+    }
+    case 'qr-code': {
+      ctx.strokeRect(3.5, 3.5, 6.5, 6.5);
+      ctx.strokeRect(14, 3.5, 6.5, 6.5);
+      ctx.strokeRect(3.5, 14, 6.5, 6.5);
+      ctx.fillRect(14, 14, 3, 3);
+      ctx.fillRect(18, 18, 2.5, 2.5);
+      ctx.fillRect(18, 14, 2.5, 2.5);
+      ctx.fillRect(14, 18, 2.5, 2.5);
+      break;
+    }
+    case 'sparkles': {
+      const spark = (sx: number, sy: number, r: number) => {
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - r);
+        ctx.quadraticCurveTo(sx + r * 0.25, sy - r * 0.25, sx + r, sy);
+        ctx.quadraticCurveTo(sx + r * 0.25, sy + r * 0.25, sx, sy + r);
+        ctx.quadraticCurveTo(sx - r * 0.25, sy + r * 0.25, sx - r, sy);
+        ctx.quadraticCurveTo(sx - r * 0.25, sy - r * 0.25, sx, sy - r);
+        ctx.closePath();
+        strokeOrFill();
+      };
+      spark(11, 12, 7.5);
+      spark(19, 5.5, 2.8);
+      break;
+    }
+    case 'star':
+    default: {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 === 0 ? 9.5 : 4.2;
+        const px = 12 + Math.cos(ang) * r;
+        const py = 12 + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      strokeOrFill();
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+

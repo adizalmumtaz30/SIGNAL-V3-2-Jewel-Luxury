@@ -36,6 +36,13 @@ import {
   type BiodataIconKind,
 } from '../../utils/cardBarcode';
 import { CardSvgDecor } from './CardSvgDecor';
+import { CardIconRenderer } from './CardIconRenderer';
+import {
+  resolveBorderStyleCss,
+  resolveElementBackgroundCss,
+  resolveElementFilterCss,
+  resolveElementShadowCss,
+} from './CardStyleHelpers';
 import { SmartAutoText } from './SmartAutoText';
 import { SmartPhotoFrame } from './SmartPhotoFrame';
 
@@ -124,8 +131,13 @@ export function resolveElementBoundText(
       return customization.returnNote || el.content;
     case 'qrPayload':
       return recipient.qrPayload || recipient.primaryIdValue || recipient.fullName || 'SAKALA';
-    case 'mottoText':
-      return customization.mottoText?.trim() || el.content || 'Berilmu\nBerakhlak\nBerprestasi';
+    case 'mottoText': {
+      const rawMotto = customization.mottoText?.trim() || el.content || 'Berilmu\nBerakhlak\nBerprestasi';
+      if (el.style.maxLines === 1) {
+        return rawMotto.replace(/\s*\n+\s*/g, ', ');
+      }
+      return rawMotto;
+    }
     case 'secondaryMotto':
       return (
         customization.secondaryMotto?.trim() ||
@@ -883,11 +895,55 @@ export function CardStudioCanvas({
       );
     }
 
+    if (el.type === 'icon') {
+      const iconColor = el.style.color || activePalette.primary || '#FFFFFF';
+      const pad = el.style.paddingX ?? 0;
+      const iconSize = Math.max(12, Math.min(el.width, el.height) - pad * 2);
+      const radius =
+        el.style.shapeVariant === 'circle' || el.style.shapeVariant === 'pill'
+          ? '999px'
+          : typeof el.style.borderRadius === 'number'
+          ? `${el.style.borderRadius}px`
+          : el.style.borderRadius ?? 0;
+      return (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: `${pad}px`,
+            boxSizing: 'border-box',
+            ...resolveElementBackgroundCss(el.style, 'transparent'),
+            borderColor: el.style.borderColor ?? 'transparent',
+            borderWidth: el.style.borderWidth ? `${el.style.borderWidth}px` : undefined,
+            borderStyle: resolveBorderStyleCss(el.style),
+            borderRadius: radius,
+            boxShadow: resolveElementShadowCss(el.style),
+            filter: resolveElementFilterCss(el.style),
+            mixBlendMode: el.style.mixBlendMode ?? undefined,
+            opacity: el.style.opacity ?? 1,
+          }}
+        >
+          <CardIconRenderer
+            name={el.style.iconName ?? 'star'}
+            size={iconSize}
+            color={iconColor}
+            strokeWidth={el.style.iconStrokeWidth ?? 2.1}
+            filled={Boolean(el.style.iconFill)}
+          />
+        </div>
+      );
+    }
+
     if (el.type === 'shape') {
-      if (el.style.shapeVariant === 'line') {
-        const strokeThickness = Math.max(2, Math.min(el.height, el.style.borderWidth ?? 4));
+      if (el.style.shapeVariant === 'line' || el.style.shapeVariant === 'dashed_line') {
+        const strokeThickness = Math.max(1, Math.min(el.height, el.style.borderWidth ?? 4));
         const strokeColor =
-          el.style.backgroundColor || el.style.borderColor || activePalette.accent || '#064E3B';
+          el.style.borderColor || el.style.backgroundColor || activePalette.accent || '#064E3B';
+        const lineStyle =
+          el.style.shapeVariant === 'dashed_line' ? 'dashed' : el.style.borderStyle || 'solid';
         return (
           <div
             style={{
@@ -896,38 +952,93 @@ export function CardStudioCanvas({
               display: 'flex',
               alignItems: 'center',
               opacity: el.style.opacity ?? 1,
+              filter: resolveElementFilterCss(el.style),
+              mixBlendMode: el.style.mixBlendMode ?? undefined,
             }}
           >
             <div
               style={{
                 width: '100%',
-                height: `${strokeThickness}px`,
-                backgroundColor: strokeColor,
-                borderRadius: '999px',
+                height: lineStyle === 'solid' ? `${strokeThickness}px` : 0,
+                backgroundColor: lineStyle === 'solid' ? strokeColor : 'transparent',
+                borderTop:
+                  lineStyle !== 'solid' ? `${strokeThickness}px ${lineStyle} ${strokeColor}` : undefined,
+                borderRadius: lineStyle === 'solid' ? '999px' : undefined,
+                boxShadow: resolveElementShadowCss(el.style),
               }}
             />
           </div>
         );
       }
 
+      if (el.style.shapeVariant === 'diamond') {
+        const bg = el.style.backgroundColor ?? activePalette.accent ?? '#064E3B';
+        const strokeCol = el.style.borderColor ?? 'transparent';
+        const strokeW = el.style.borderWidth ?? 0;
+        const gradId = `diamondGrad_${el.id}`;
+        return (
+          <svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${Math.max(10, el.width)} ${Math.max(10, el.height)}`}
+            preserveAspectRatio="none"
+            style={{
+              display: 'block',
+              opacity: el.style.opacity ?? 1,
+              filter: resolveElementFilterCss(el.style),
+              mixBlendMode: el.style.mixBlendMode ?? undefined,
+            }}
+          >
+            {el.style.gradientColor && (
+              <defs>
+                <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor={bg} />
+                  <stop offset="100%" stopColor={el.style.gradientColor} />
+                </linearGradient>
+              </defs>
+            )}
+            <polygon
+              points={`${el.width / 2},${strokeW} ${el.width - strokeW},${el.height / 2} ${el.width / 2},${el.height - strokeW} ${strokeW},${el.height / 2}`}
+              fill={el.style.gradientColor ? `url(#${gradId})` : bg}
+              stroke={strokeW ? strokeCol : 'none'}
+              strokeWidth={strokeW || undefined}
+              strokeDasharray={
+                el.style.borderStyle === 'dashed'
+                  ? '10 6'
+                  : el.style.borderStyle === 'dotted'
+                  ? '2 6'
+                  : undefined
+              }
+            />
+          </svg>
+        );
+      }
+
+      const isFrame = el.style.shapeVariant === 'frame';
       const shapeRadius =
         el.style.shapeVariant === 'circle' || el.style.shapeVariant === 'pill'
           ? '999px'
           : typeof el.style.borderRadius === 'number'
           ? `${el.style.borderRadius}px`
           : el.style.borderRadius ?? 0;
+      const frameBorderWidth = isFrame ? el.style.borderWidth ?? 4 : el.style.borderWidth;
 
       return (
         <div
           style={{
             width: '100%',
             height: '100%',
-            backgroundColor: el.style.backgroundColor ?? 'transparent',
-            borderColor: el.style.borderColor ?? 'transparent',
-            borderWidth: el.style.borderWidth ? `${el.style.borderWidth}px` : undefined,
-            borderStyle: el.style.borderWidth ? 'solid' : undefined,
+            boxSizing: 'border-box',
+            ...(isFrame
+              ? { backgroundColor: el.style.backgroundColor ?? 'transparent' }
+              : resolveElementBackgroundCss(el.style, 'transparent')),
+            borderColor: el.style.borderColor ?? (isFrame ? activePalette.primary : 'transparent'),
+            borderWidth: frameBorderWidth ? `${frameBorderWidth}px` : undefined,
+            borderStyle: frameBorderWidth ? el.style.borderStyle || 'solid' : undefined,
             borderRadius: shapeRadius,
-            boxShadow: el.style.boxShadow,
+            boxShadow: resolveElementShadowCss(el.style),
+            filter: resolveElementFilterCss(el.style),
+            mixBlendMode: el.style.mixBlendMode ?? undefined,
             backdropFilter: el.style.backdropFilter,
             WebkitBackdropFilter: el.style.backdropFilter,
             opacity: el.style.opacity ?? 1,
@@ -949,12 +1060,13 @@ export function CardStudioCanvas({
             backgroundColor: el.style.backgroundColor ?? '#FFFFFF',
             borderColor: el.style.borderColor ?? 'rgba(6, 78, 59, 0.18)',
             borderWidth: el.style.borderWidth ? `${el.style.borderWidth}px` : undefined,
-            borderStyle: el.style.borderWidth ? 'solid' : undefined,
+            borderStyle: resolveBorderStyleCss(el.style),
             borderRadius:
               typeof el.style.borderRadius === 'number'
                 ? `${el.style.borderRadius}px`
                 : el.style.borderRadius ?? '10px',
-            boxShadow: el.style.boxShadow,
+            boxShadow: resolveElementShadowCss(el.style),
+            filter: resolveElementFilterCss(el.style),
             opacity: el.style.opacity ?? 1,
             display: 'flex',
             alignItems: 'center',
@@ -1043,6 +1155,7 @@ export function CardStudioCanvas({
         recipient: context.recipient,
         customization: context.customization,
         academicYear: context.academicYear,
+        customFields: el.style.customBiodataFields,
       });
       const showIcons = el.style.showIcons !== false;
       const accent = el.style.accentColor || activePalette.primary;
@@ -1295,15 +1408,17 @@ export function CardStudioCanvas({
             justifyContent: 'center',
             padding: `${el.style.paddingY ?? 4}px ${el.style.paddingX ?? 14}px`,
             boxSizing: 'border-box',
-            backgroundColor: el.style.backgroundColor ?? '#064E3B',
+            ...resolveElementBackgroundCss(el.style, '#064E3B'),
             borderColor: el.style.borderColor ?? 'transparent',
             borderWidth: el.style.borderWidth ? `${el.style.borderWidth}px` : undefined,
-            borderStyle: el.style.borderWidth ? 'solid' : undefined,
+            borderStyle: resolveBorderStyleCss(el.style),
             borderRadius:
               typeof el.style.borderRadius === 'number'
                 ? `${el.style.borderRadius}px`
                 : el.style.borderRadius ?? '8px',
-            boxShadow: el.style.boxShadow,
+            boxShadow: resolveElementShadowCss(el.style),
+            filter: resolveElementFilterCss(el.style),
+            mixBlendMode: el.style.mixBlendMode ?? undefined,
             opacity: el.style.opacity ?? 1,
           }}
         >
@@ -1504,8 +1619,12 @@ export function CardStudioCanvas({
                       : interactive
                       ? 'pointer'
                       : 'default',
-                  pointerEvents: el.locked && !interactive ? 'none' : el.locked ? 'none' : 'auto',
-                  outline: isSelected ? '2.5px solid #059669' : undefined,
+                  pointerEvents: interactive ? 'auto' : 'none',
+                  outline: isSelected
+                    ? el.locked
+                      ? '2.5px dashed #D97706'
+                      : '2.5px solid #059669'
+                    : undefined,
                   outlineOffset: isSelected ? '2px' : undefined,
                   touchAction: interactive ? 'none' : undefined,
                 }}

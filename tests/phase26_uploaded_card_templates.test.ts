@@ -53,18 +53,15 @@ const SAMPLE_STUDENT: StudentRecord = {
 };
 
 const UPLOADED_IDS: UploadedMadrasahTemplateId[] = [
-  'uploaded-portrait-crest',
-  'uploaded-landscape-sweep',
-  'uploaded-landscape-minimal',
-  'uploaded-landscape-split',
+  'uploaded-portrait-navy-green',
+  'uploaded-landscape-navy-green',
   'uploaded-portrait-chevron',
-  'uploaded-landscape-spine',
 ];
 
-describe('6 Template Unggahan Madrasah — Card Studio & Ekspor CR-80', () => {
-  it('1. 6 template unggahan terdaftar lengkap dalam Portrait (638x1011) dan Landscape (1011x638) tanpa merusak 8 preset utama', () => {
-    expect(CARD_TEMPLATES.length).toBe(8);
-    expect(UPLOADED_MADRASAH_TEMPLATES.length).toBe(6);
+describe('3 Template Resmi Madrasah — Card Studio & Ekspor CR-80', () => {
+  it('1. 3 template resmi terdaftar lengkap dalam Portrait (638x1011) dan Landscape (1011x638)', () => {
+    expect(CARD_TEMPLATES.length).toBe(0);
+    expect(UPLOADED_MADRASAH_TEMPLATES.length).toBe(3);
     expect(getCanvasDimensionsPx('portrait')).toEqual(CR80_PORTRAIT_PX);
     expect(getCanvasDimensionsPx('landscape')).toEqual(CR80_LANDSCAPE_PX);
 
@@ -73,7 +70,10 @@ describe('6 Template Unggahan Madrasah — Card Studio & Ekspor CR-80', () => {
       expect(tpl.id).toBe(id);
       expect(tpl.supportedOrientations).toContain('portrait');
       expect(tpl.supportedOrientations).toContain('landscape');
-      expect(tpl.defaultPaletteId).toBe('heritage-burgundy');
+      const expectedPalette = id.endsWith('navy-green')
+        ? 'navy-madrasah-green'
+        : 'heritage-burgundy';
+      expect(tpl.defaultPaletteId).toBe(expectedPalette);
 
       const portrait = getPresetElementsForTemplate(id, 'portrait');
       const portraitDecor = portrait.frontElements.find((el) => el.type === 'svg_decor');
@@ -122,7 +122,7 @@ describe('6 Template Unggahan Madrasah — Card Studio & Ekspor CR-80', () => {
   it('3. Helper biodata terstruktur, generator barcode Code-128, dan fallback website bekerja deterministik', () => {
     const state = createDemoState();
     const recipient = recipientFromStudent(SAMPLE_STUDENT);
-    const tpl = getTemplateById('uploaded-landscape-sweep');
+    const tpl = getTemplateById('uploaded-landscape-navy-green');
     const custom: CardCustomization = {
       cardKind: 'student',
       roleCategory: 'pelajar',
@@ -164,6 +164,16 @@ describe('6 Template Unggahan Madrasah — Card Studio & Ekspor CR-80', () => {
     });
     expect(compact3).toHaveLength(3);
     expect(compact3[2]!.value).toBe('2025 / 2026');
+
+    const portrait5 = buildStructuredBiodataRows({
+      variant: 'portrait5',
+      recipient,
+      customization: custom,
+      academicYear: '2025 / 2026',
+    });
+    expect(portrait5).toHaveLength(5);
+    expect(portrait5[0]!.label).toBe('Tempat Lahir');
+    expect(portrait5[4]!.label).toBe('Alamat');
 
     const barcode = generateBarcodeBars('MTSDTAH-0123456789');
     expect(barcode.totalUnits).toBeGreaterThan(80);
@@ -252,10 +262,12 @@ describe('6 Template Unggahan Madrasah — Card Studio & Ekspor CR-80', () => {
         state,
       })
     );
-    expect(studioHtml).toContain('Koleksi Template Unggahan Madrasah (6 Desain Resmi)');
-    expect(studioHtml).toContain('Madrasah Crest &amp; Pita Emas');
+    expect(studioHtml).toContain('Koleksi Template Kartu (3 Desain Resmi)');
+    expect(studioHtml).toContain('Lanyard Navy &amp; Hijau');
+    expect(studioHtml).toContain('Kampus Navy &amp; Hijau');
     expect(studioHtml).toContain('Lanyard Chevron Heksagonal');
-    expect(studioHtml).toContain('Tab Sudut &amp; Spina Geometris');
+    expect(studioHtml).not.toContain('Madrasah Crest &amp; Pita Emas');
+    expect(studioHtml).not.toContain('Tab Sudut &amp; Spina Geometris');
   });
 
   it('5. Ekspor PDF A4 & PDF Satuan pada template unggahan Portrait maupun Landscape menghasilkan PDF valid tanpa menulis file ke disk', async () => {
@@ -263,7 +275,7 @@ describe('6 Template Unggahan Madrasah — Card Studio & Ekspor CR-80', () => {
     const recipient = recipientFromStudent(SAMPLE_STUDENT);
     const rootBefore = new Set(fs.readdirSync(process.cwd()));
 
-    for (const templateId of ['uploaded-portrait-chevron', 'uploaded-landscape-spine'] as const) {
+    for (const templateId of ['uploaded-portrait-chevron', 'uploaded-landscape-navy-green'] as const) {
       const tpl = getTemplateById(templateId);
       const custom: CardCustomization = {
         cardKind: 'student',

@@ -48,23 +48,11 @@ export type CardOrientation = 'portrait' | 'landscape';
 export type CardSizePreset = 'cr80' | 'lanyard_90x125' | 'a6';
 
 export type UploadedMadrasahTemplateId =
-  | 'uploaded-portrait-crest'
-  | 'uploaded-landscape-sweep'
-  | 'uploaded-landscape-minimal'
-  | 'uploaded-landscape-split'
   | 'uploaded-portrait-chevron'
-  | 'uploaded-landscape-spine';
+  | 'uploaded-portrait-navy-green'
+  | 'uploaded-landscape-navy-green';
 
-export type CardTemplateId =
-  | 'guilloche-security'
-  | 'bento-modular'
-  | 'mesh-glass'
-  | 'neo-brutalist'
-  | 'architectural-vector'
-  | 'executive-gold'
-  | 'academic-heritage'
-  | 'swiss-grid'
-  | UploadedMadrasahTemplateId;
+export type CardTemplateId = UploadedMadrasahTemplateId;
 
 export type CardElementType =
   | 'text'
@@ -72,11 +60,89 @@ export type CardElementType =
   | 'badge'
   | 'qrcode'
   | 'shape'
+  | 'icon'
   | 'svg_decor'
   | 'signature'
   | 'biodata_list'
   | 'rules_list'
   | 'barcode';
+
+export type CardIconName =
+  | 'map-pin'
+  | 'book-open'
+  | 'feather'
+  | 'graduation-cap'
+  | 'shield-check'
+  | 'star'
+  | 'award'
+  | 'phone'
+  | 'mail'
+  | 'globe'
+  | 'calendar'
+  | 'home'
+  | 'user'
+  | 'id-card'
+  | 'school'
+  | 'sparkles'
+  | 'heart'
+  | 'check-circle'
+  | 'compass'
+  | 'flag'
+  | 'bookmark'
+  | 'clock'
+  | 'info'
+  | 'qr-code';
+
+export const CARD_ICON_OPTIONS: ReadonlyArray<{ value: CardIconName; label: string }> = [
+  { value: 'map-pin', label: 'Pin Lokasi' },
+  { value: 'book-open', label: 'Buku Terbuka' },
+  { value: 'feather', label: 'Pena Bulu' },
+  { value: 'graduation-cap', label: 'Toga' },
+  { value: 'shield-check', label: 'Perisai' },
+  { value: 'star', label: 'Bintang' },
+  { value: 'award', label: 'Medali' },
+  { value: 'phone', label: 'Telepon' },
+  { value: 'mail', label: 'Email' },
+  { value: 'globe', label: 'Website' },
+  { value: 'calendar', label: 'Kalender' },
+  { value: 'home', label: 'Rumah' },
+  { value: 'user', label: 'Profil' },
+  { value: 'id-card', label: 'Kartu ID' },
+  { value: 'school', label: 'Sekolah' },
+  { value: 'sparkles', label: 'Kilau' },
+  { value: 'heart', label: 'Hati' },
+  { value: 'check-circle', label: 'Centang' },
+  { value: 'compass', label: 'Kompas' },
+  { value: 'flag', label: 'Bendera' },
+  { value: 'bookmark', label: 'Penanda' },
+  { value: 'clock', label: 'Jam' },
+  { value: 'info', label: 'Info' },
+  { value: 'qr-code', label: 'Kode QR' },
+];
+
+export type CardTextEffect =
+  | 'none'
+  | 'shadow'
+  | 'lift'
+  | 'glow'
+  | 'hollow'
+  | 'splice'
+  | 'echo'
+  | 'background_pill';
+
+export type CardBorderStyle = 'solid' | 'dashed' | 'dotted';
+
+export type CardShadowPreset = 'none' | 'soft' | 'deep' | 'glow' | 'offset';
+
+export type CardShapeVariant =
+  | 'rect'
+  | 'pill'
+  | 'line'
+  | 'dashed_line'
+  | 'circle'
+  | 'diamond'
+  | 'frame'
+  | 'hexagon_banner';
 
 export type CardBindingKey =
   | 'fullName'
@@ -138,7 +204,38 @@ export type CardDecorVariant =
   | 'madrasah_portrait_chevron_front'
   | 'madrasah_portrait_chevron_back'
   | 'madrasah_landscape_spine_front'
-  | 'madrasah_landscape_spine_back';
+  | 'madrasah_landscape_spine_back'
+  | 'madrasah_portrait_navy_green_front'
+  | 'madrasah_portrait_navy_green_back'
+  | 'madrasah_landscape_navy_green_front'
+  | 'madrasah_landscape_navy_green_back';
+
+export const CARD_DECOR_OPTIONS: ReadonlyArray<{ value: CardDecorVariant; label: string }> = [
+  { value: 'madrasah_portrait_navy_green_front', label: 'Navy & Hijau Lanyard (Depan)' },
+  { value: 'madrasah_portrait_navy_green_back', label: 'Navy & Hijau Lanyard (Belakang)' },
+  { value: 'madrasah_landscape_navy_green_front', label: 'Navy & Hijau Kampus (Depan)' },
+  { value: 'madrasah_landscape_navy_green_back', label: 'Navy & Hijau Kampus (Belakang)' },
+  { value: 'madrasah_portrait_crest_front', label: 'Pita Emas Lanyard (Depan)' },
+  { value: 'madrasah_portrait_crest_back', label: 'Pita Emas Lanyard (Belakang)' },
+  { value: 'madrasah_landscape_sweep_front', label: 'Sweep Gelombang (Depan)' },
+  { value: 'madrasah_landscape_sweep_back', label: 'Sweep Gelombang (Belakang)' },
+  { value: 'madrasah_landscape_minimal_front', label: 'Minimalis Elegan (Depan)' },
+  { value: 'madrasah_landscape_minimal_back', label: 'Minimalis Elegan (Belakang)' },
+  { value: 'madrasah_landscape_split_front', label: 'Split Dua Warna (Depan)' },
+  { value: 'madrasah_landscape_split_back', label: 'Split Dua Warna (Belakang)' },
+  { value: 'madrasah_portrait_chevron_front', label: 'Chevron Lanyard (Depan)' },
+  { value: 'madrasah_portrait_chevron_back', label: 'Chevron Lanyard (Belakang)' },
+  { value: 'madrasah_landscape_spine_front', label: 'Garis Samping Spine (Depan)' },
+  { value: 'madrasah_landscape_spine_back', label: 'Garis Samping Spine (Belakang)' },
+  { value: 'guilloche_wave', label: 'Gelombang Guilloche' },
+  { value: 'rosette_seal', label: 'Segel Rosette' },
+  { value: 'mesh_aura_grain', label: 'Mesh Aura Halus' },
+  { value: 'architectural_planes', label: 'Bidang Arsitektur' },
+  { value: 'gold_corners', label: 'Sudut Emas Mewah' },
+  { value: 'heritage_crest', label: 'Bingkai Heritage' },
+  { value: 'swiss_grid_hairlines', label: 'Garis Swiss Grid' },
+  { value: 'brutalist_stripes', label: 'Garis Diagonal Modern' },
+];
 
 export const CARD_FONT_OPTIONS = [
   { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans · Modern Bersih', category: 'Sans' },
@@ -161,6 +258,30 @@ export const CARD_FONT_OPTIONS = [
 
 export type CardFontFamily = (typeof CARD_FONT_OPTIONS)[number]['value'] | string;
 
+export type BiodataFieldKey =
+  | 'fullName'
+  | 'birthPlace'
+  | 'birthDate'
+  | 'birthCombined'
+  | 'primaryId'
+  | 'secondaryId'
+  | 'className'
+  | 'address'
+  | 'guardianName'
+  | 'guardianPhone'
+  | 'bloodType'
+  | 'examRoom'
+  | 'session'
+  | 'role'
+  | 'academicYear'
+  | 'validUntil';
+
+export interface BiodataFieldConfig {
+  key: BiodataFieldKey;
+  enabled: boolean;
+  label?: string;
+}
+
 export interface CardElementStyle {
   fontFamily?: CardFontFamily;
   fontSize?: number;
@@ -172,42 +293,65 @@ export interface CardElementStyle {
   verticalAlign?: 'top' | 'middle' | 'bottom';
   color?: string;
   backgroundColor?: string;
+  gradientColor?: string;
+  gradientAngle?: number;
   borderColor?: string;
   borderWidth?: number;
+  borderStyle?: CardBorderStyle;
   borderRadius?: number | string;
   textAlign?: 'left' | 'center' | 'right';
   letterSpacing?: string;
   textTransform?: 'none' | 'uppercase' | 'capitalize';
   lineHeight?: number;
+  textEffect?: CardTextEffect;
+  textStrokeColor?: string;
+  textStrokeWidth?: number;
+  textShadowColor?: string;
+  textShadowBlur?: number;
+  textShadowOffsetX?: number;
+  textShadowOffsetY?: number;
+  textBackgroundColor?: string;
+  textBackgroundRadius?: number;
+  textBackgroundPadding?: number;
   opacity?: number;
   boxShadow?: string;
+  shadowPreset?: CardShadowPreset;
+  shadowColor?: string;
+  filterBlur?: number;
   backdropFilter?: string;
-  mixBlendMode?: 'normal' | 'multiply';
+  mixBlendMode?: 'normal' | 'multiply' | 'screen' | 'overlay';
   paddingX?: number;
   paddingY?: number;
   maxLines?: number;
   decorVariant?: CardDecorVariant;
+  hideBakedIcons?: boolean;
   accentColor?: string;
   secondaryColor?: string;
+  tertiaryColor?: string;
   surfaceColor?: string;
   themeRole?: 'primary' | 'secondary' | 'accent' | 'surface' | 'ink';
   biodataVariant?:
     | 'auto'
     | 'full6'
     | 'full7'
+    | 'portrait5'
     | 'exam5'
     | 'committee4'
     | 'teacher5'
     | 'compact4'
     | 'compact3'
     | 'combined5';
+  customBiodataFields?: BiodataFieldConfig[];
   showIcons?: boolean;
+  iconName?: CardIconName;
+  iconStrokeWidth?: number;
+  iconFill?: boolean;
   labelWidth?: number;
   rowGap?: number;
   showBarcodeText?: boolean;
   showLanyardSlot?: boolean;
   isDark?: boolean;
-  shapeVariant?: 'rect' | 'pill' | 'line' | 'circle' | 'hexagon_banner';
+  shapeVariant?: CardShapeVariant;
   qrForeground?: string;
   qrBackground?: string;
   objectFit?: 'cover' | 'contain';

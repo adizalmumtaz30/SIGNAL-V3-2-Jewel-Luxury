@@ -22,10 +22,15 @@ import {
 } from '../domain/cards/types';
 import type { AppSettings, Teacher } from '../domain/types';
 import { resolveElementBoundText } from '../components/cards/CardStudioCanvas';
+import {
+  resolveCanvasShadowParams,
+  resolveTextEffectConfig,
+} from '../components/cards/CardStyleHelpers';
 import { resolveElementWithPalette } from './cardBarcode';
 import {
   drawBarcode2d,
   drawBiodataList2d,
+  drawCardIcon2d,
   drawMadrasahDecor2d,
   drawRulesList2d,
 } from './cardCanvasDecorDraw';
@@ -491,7 +496,10 @@ function drawFittedTextElement(
     : wrapWordsIntoLines(ctx, displayText, Math.max(20, width - 4)).slice(0, maxLines);
   ctx.save();
   ctx.globalAlpha = (ctx.globalAlpha ?? 1) * (style.opacity ?? 1);
-  ctx.fillStyle = style.color ?? '#0F2922';
+  if (style.filterBlur && style.filterBlur > 0) {
+    ctx.filter = `blur(${style.filterBlur}px)`;
+  }
+  const fx = resolveTextEffectConfig(style);
   ctx.textBaseline = 'top';
 
   const align = style.textAlign ?? 'left';
@@ -508,8 +516,92 @@ function drawFittedTextElement(
       ? y + Math.max(0, height - blockH)
       : y + Math.max(0, (height - blockH) / 2);
 
+  // Optional background pill behind text lines
+  if (fx.pillBackground) {
+    const padPill = fx.pillPadding ?? 8;
+    const maxLineW = chosenLines.reduce(
+      (acc, l) => Math.max(acc, ctx.measureText(l).width),
+      0
+    );
+    const pillW = Math.min(width + padPill * 2, maxLineW + padPill * 2);
+    const pillH = blockH + Math.max(4, padPill * 0.8);
+    const pillX =
+      align === 'center'
+        ? drawX - pillW / 2
+        : align === 'right'
+        ? drawX - pillW + padPill * 0.4
+        : drawX - padPill * 0.4;
+    ctx.save();
+    ctx.fillStyle = fx.pillBackground;
+    drawRoundedRectPath(
+      ctx,
+      pillX,
+      drawY - Math.max(2, padPill * 0.4),
+      pillW,
+      pillH,
+      fx.pillRadius ?? 999
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+
   for (const line of chosenLines) {
-    ctx.fillText(line, drawX, drawY);
+    // Echo second layer
+    if (style.textEffect === 'echo') {
+      const ox = fx.shadowOffsetX ?? 3;
+      const oy = fx.shadowOffsetY ?? 2;
+      ctx.save();
+      ctx.fillStyle = fx.shadowColor || fx.textColor;
+      ctx.globalAlpha *= 0.24;
+      ctx.fillText(line, drawX + ox * 2, drawY + oy * 2);
+      ctx.globalAlpha *= 2;
+      ctx.fillText(line, drawX + ox, drawY + oy);
+      ctx.restore();
+    } else if (style.textEffect === 'splice') {
+      ctx.save();
+      ctx.fillStyle = fx.shadowColor || '#0B8F2D';
+      ctx.fillText(line, drawX + (fx.shadowOffsetX ?? 3), drawY + (fx.shadowOffsetY ?? 3));
+      ctx.restore();
+    } else if (
+      style.textEffect === 'shadow' ||
+      style.textEffect === 'lift' ||
+      style.textEffect === 'glow' ||
+      (style.textShadowBlur && style.textShadowBlur > 0) ||
+      style.textShadowOffsetX ||
+      style.textShadowOffsetY
+    ) {
+      ctx.save();
+      ctx.shadowColor = fx.shadowColor || 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = fx.shadowBlur ?? 8;
+      ctx.shadowOffsetX = fx.shadowOffsetX ?? 0;
+      ctx.shadowOffsetY = fx.shadowOffsetY ?? 2;
+      if (!fx.isHollow) {
+        ctx.fillStyle = style.color ?? '#0F2922';
+        ctx.fillText(line, drawX, drawY);
+      } else {
+        ctx.strokeStyle = fx.strokeColor;
+        ctx.lineWidth = fx.strokeWidth * 2;
+        ctx.strokeText(line, drawX, drawY);
+      }
+      ctx.restore();
+    }
+
+    // Stroke/outline rendered behind fill for crisp paint-order
+    if (fx.strokeWidth > 0) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.strokeStyle = fx.strokeColor;
+      ctx.lineWidth = fx.strokeWidth * 2;
+      ctx.strokeText(line, drawX, drawY);
+      ctx.restore();
+    }
+
+    if (!fx.isHollow) {
+      ctx.fillStyle = style.color ?? '#0F2922';
+      ctx.fillText(line, drawX, drawY);
+    }
+
     if (style.textDecoration === 'underline' || style.textDecoration === 'line-through') {
       const lw = ctx.measureText(line).width;
       const lineStartX =
@@ -863,7 +955,8 @@ export async function renderElementsToCanvasDataUrl(params: {
       continue;
     }
 
-    if (el.type === 'shape') {
+    if (el.type === 'icon') {
+      const pad = el.style.paddingX ?? 0;
       const radius = resolveNumericRadius(
         el.style.borderRadius,
         el.width,
@@ -871,15 +964,173 @@ export async function renderElementsToCanvasDataUrl(params: {
         el.style.shapeVariant
       );
       ctx.globalAlpha = el.style.opacity ?? 1;
+      if (el.style.filterBlur && el.style.filterBlur > 0) {
+        ctx.filter = `blur(${el.style.filterBlur}px)`;
+      }
+      const shadow = resolveCanvasShadowParams(el.style);
+      if (shadow) {
+        ctx.shadowColor = shadow.color;
+        ctx.shadowBlur = shadow.blur;
+        ctx.shadowOffsetX = shadow.offsetX;
+        ctx.shadowOffsetY = shadow.offsetY;
+      }
+      if (
+        (el.style.backgroundColor && el.style.backgroundColor !== 'transparent') ||
+        (el.style.borderWidth && el.style.borderColor)
+      ) {
+        drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, radius);
+        if (el.style.backgroundColor && el.style.backgroundColor !== 'transparent') {
+          if (el.style.gradientColor) {
+            const grad = ctx.createLinearGradient(el.x, el.y, el.x + el.width, el.y + el.height);
+            grad.addColorStop(0, el.style.backgroundColor);
+            grad.addColorStop(1, el.style.gradientColor);
+            ctx.fillStyle = grad;
+          } else {
+            ctx.fillStyle = el.style.backgroundColor;
+          }
+          ctx.fill();
+        }
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        if (el.style.borderWidth && el.style.borderColor) {
+          ctx.lineWidth = el.style.borderWidth;
+          ctx.strokeStyle = el.style.borderColor;
+          ctx.setLineDash(
+            el.style.borderStyle === 'dashed'
+              ? [10, 6]
+              : el.style.borderStyle === 'dotted'
+              ? [2, 5]
+              : []
+          );
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      drawCardIcon2d(
+        ctx,
+        el.style.iconName,
+        el.x + pad,
+        el.y + pad,
+        Math.max(10, el.width - pad * 2),
+        Math.max(10, el.height - pad * 2),
+        el.style.color || activePalette.primary || '#FFFFFF',
+        el.style.iconStrokeWidth ?? 2.1,
+        Boolean(el.style.iconFill)
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if (el.type === 'shape') {
+      ctx.globalAlpha = el.style.opacity ?? 1;
+      if (el.style.filterBlur && el.style.filterBlur > 0) {
+        ctx.filter = `blur(${el.style.filterBlur}px)`;
+      }
+      const shadow = resolveCanvasShadowParams(el.style);
+      if (shadow) {
+        ctx.shadowColor = shadow.color;
+        ctx.shadowBlur = shadow.blur;
+        ctx.shadowOffsetX = shadow.offsetX;
+        ctx.shadowOffsetY = shadow.offsetY;
+      }
+
+      if (el.style.shapeVariant === 'line' || el.style.shapeVariant === 'dashed_line') {
+        const thickness = Math.max(1, Math.min(el.height, el.style.borderWidth ?? 4));
+        const col =
+          el.style.borderColor || el.style.backgroundColor || activePalette.accent || '#064E3B';
+        const dashMode =
+          el.style.shapeVariant === 'dashed_line' ? 'dashed' : el.style.borderStyle || 'solid';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = thickness;
+        ctx.lineCap = dashMode === 'solid' ? 'round' : 'butt';
+        ctx.setLineDash(
+          dashMode === 'dashed' ? [12, 8] : dashMode === 'dotted' ? [2, 7] : []
+        );
+        ctx.beginPath();
+        ctx.moveTo(el.x, el.y + el.height / 2);
+        ctx.lineTo(el.x + el.width, el.y + el.height / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        continue;
+      }
+
+      if (el.style.shapeVariant === 'diamond') {
+        const sw = el.style.borderWidth ?? 0;
+        ctx.beginPath();
+        ctx.moveTo(el.x + el.width / 2, el.y + sw);
+        ctx.lineTo(el.x + el.width - sw, el.y + el.height / 2);
+        ctx.lineTo(el.x + el.width / 2, el.y + el.height - sw);
+        ctx.lineTo(el.x + sw, el.y + el.height / 2);
+        ctx.closePath();
+        if (el.style.backgroundColor && el.style.backgroundColor !== 'transparent') {
+          if (el.style.gradientColor) {
+            const grad = ctx.createLinearGradient(el.x, el.y, el.x + el.width, el.y + el.height);
+            grad.addColorStop(0, el.style.backgroundColor);
+            grad.addColorStop(1, el.style.gradientColor);
+            ctx.fillStyle = grad;
+          } else {
+            ctx.fillStyle = el.style.backgroundColor;
+          }
+          ctx.fill();
+        }
+        if (sw && el.style.borderColor) {
+          ctx.shadowColor = 'transparent';
+          ctx.lineWidth = sw;
+          ctx.strokeStyle = el.style.borderColor;
+          ctx.setLineDash(
+            el.style.borderStyle === 'dashed'
+              ? [10, 6]
+              : el.style.borderStyle === 'dotted'
+              ? [2, 6]
+              : []
+          );
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+        continue;
+      }
+
+      const isFrame = el.style.shapeVariant === 'frame';
+      const radius = resolveNumericRadius(
+        el.style.borderRadius,
+        el.width,
+        el.height,
+        el.style.shapeVariant
+      );
       drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, radius);
-      if (el.style.backgroundColor && el.style.backgroundColor !== 'transparent') {
-        ctx.fillStyle = el.style.backgroundColor;
+      if (!isFrame && el.style.backgroundColor && el.style.backgroundColor !== 'transparent') {
+        if (el.style.gradientColor) {
+          const rad = ((el.style.gradientAngle ?? 135) * Math.PI) / 180;
+          const dx = Math.cos(rad) * (el.width / 2);
+          const dy = Math.sin(rad) * (el.height / 2);
+          const cx = el.x + el.width / 2;
+          const cy = el.y + el.height / 2;
+          const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+          grad.addColorStop(0, el.style.backgroundColor);
+          grad.addColorStop(1, el.style.gradientColor);
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = el.style.backgroundColor;
+        }
         ctx.fill();
       }
-      if (el.style.borderWidth && el.style.borderColor) {
-        ctx.lineWidth = el.style.borderWidth;
-        ctx.strokeStyle = el.style.borderColor;
+      const bw = isFrame ? el.style.borderWidth ?? 4 : el.style.borderWidth;
+      const bc = el.style.borderColor ?? (isFrame ? activePalette.primary : undefined);
+      if (bw && bc) {
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = bw;
+        ctx.strokeStyle = bc;
+        ctx.setLineDash(
+          el.style.borderStyle === 'dashed'
+            ? [12, 8]
+            : el.style.borderStyle === 'dotted'
+            ? [2, 7]
+            : []
+        );
         ctx.stroke();
+        ctx.setLineDash([]);
       }
       ctx.restore();
       continue;
@@ -888,13 +1139,29 @@ export async function renderElementsToCanvasDataUrl(params: {
     if (el.type === 'qrcode') {
       const radius = resolveNumericRadius(el.style.borderRadius, el.width, el.height);
       const pad = el.style.paddingX ?? 8;
+      const shadow = resolveCanvasShadowParams(el.style);
+      if (shadow) {
+        ctx.shadowColor = shadow.color;
+        ctx.shadowBlur = shadow.blur;
+        ctx.shadowOffsetX = shadow.offsetX;
+        ctx.shadowOffsetY = shadow.offsetY;
+      }
       drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, radius);
       ctx.fillStyle = el.style.backgroundColor ?? '#FFFFFF';
       ctx.fill();
+      ctx.shadowColor = 'transparent';
       if (el.style.borderWidth && el.style.borderColor) {
         ctx.lineWidth = el.style.borderWidth;
         ctx.strokeStyle = el.style.borderColor;
+        ctx.setLineDash(
+          el.style.borderStyle === 'dashed'
+            ? [10, 6]
+            : el.style.borderStyle === 'dotted'
+            ? [2, 5]
+            : []
+        );
         ctx.stroke();
+        ctx.setLineDash([]);
       }
       const payload = resolveElementBoundText(el, bindingCtx);
       try {
@@ -1061,13 +1328,36 @@ export async function renderElementsToCanvasDataUrl(params: {
         ctx.stroke();
       } else {
         const radius = resolveNumericRadius(el.style.borderRadius, el.width, el.height);
+        const shadow = resolveCanvasShadowParams(el.style);
+        if (shadow) {
+          ctx.shadowColor = shadow.color;
+          ctx.shadowBlur = shadow.blur;
+          ctx.shadowOffsetX = shadow.offsetX;
+          ctx.shadowOffsetY = shadow.offsetY;
+        }
         drawRoundedRectPath(ctx, el.x, el.y, el.width, el.height, radius);
-        ctx.fillStyle = el.style.backgroundColor ?? '#064E3B';
+        if (el.style.gradientColor && el.style.backgroundColor) {
+          const grad = ctx.createLinearGradient(el.x, el.y, el.x + el.width, el.y + el.height);
+          grad.addColorStop(0, el.style.backgroundColor);
+          grad.addColorStop(1, el.style.gradientColor);
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = el.style.backgroundColor ?? '#064E3B';
+        }
         ctx.fill();
+        ctx.shadowColor = 'transparent';
         if (el.style.borderWidth && el.style.borderColor) {
           ctx.lineWidth = el.style.borderWidth;
           ctx.strokeStyle = el.style.borderColor;
+          ctx.setLineDash(
+            el.style.borderStyle === 'dashed'
+              ? [10, 6]
+              : el.style.borderStyle === 'dotted'
+              ? [2, 5]
+              : []
+          );
           ctx.stroke();
+          ctx.setLineDash([]);
         }
       }
       const padX = el.style.paddingX ?? 12;

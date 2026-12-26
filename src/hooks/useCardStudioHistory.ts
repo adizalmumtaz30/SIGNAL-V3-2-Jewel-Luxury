@@ -13,12 +13,23 @@ export interface CardStudioHistoryState {
   present: CardLayoutSnapshot;
   past: CardLayoutSnapshot[];
   future: CardLayoutSnapshot[];
+  lastUpdateMeta?: {
+    elementId: string;
+    side: 'front' | 'back';
+    keys: string;
+    at: number;
+  } | null;
 }
 
 export type CardStudioAction =
   | { type: 'SET_SIDE'; side: 'front' | 'back' }
   | { type: 'SELECT_ELEMENT'; elementId: string | null }
-  | { type: 'RESET_LAYOUT'; snapshot: CardLayoutSnapshot; keepSelection?: boolean }
+  | {
+      type: 'RESET_LAYOUT';
+      snapshot: CardLayoutSnapshot;
+      keepSelection?: boolean;
+      preserveHistory?: boolean;
+    }
   | { type: 'COMMIT_SIDE_ELEMENTS'; side: 'front' | 'back'; elements: CardElementSchema[] }
   | {
       type: 'UPDATE_ELEMENT';
@@ -32,7 +43,8 @@ export type CardStudioAction =
   | { type: 'UNDO' }
   | { type: 'REDO' };
 
-const MAX_HISTORY_STEPS = 30;
+const MAX_HISTORY_STEPS = 40;
+const COALESCE_WINDOW_MS = 650;
 
 function cloneSnapshot(snap: CardLayoutSnapshot): CardLayoutSnapshot {
   return {
@@ -43,7 +55,8 @@ function cloneSnapshot(snap: CardLayoutSnapshot): CardLayoutSnapshot {
 
 function withHistoryPush(
   state: CardStudioHistoryState,
-  nextPresent: CardLayoutSnapshot
+  nextPresent: CardLayoutSnapshot,
+  lastUpdateMeta: CardStudioHistoryState['lastUpdateMeta'] = null
 ): CardStudioHistoryState {
   const nextPast = [...state.past, cloneSnapshot(state.present)].slice(-MAX_HISTORY_STEPS);
   return {
@@ -51,7 +64,14 @@ function withHistoryPush(
     present: cloneSnapshot(nextPresent),
     past: nextPast,
     future: [],
+    lastUpdateMeta,
   };
+}
+
+function getPatchSignature(patch: Partial<CardElementSchema>): string {
+  const topKeys = Object.keys(patch).sort();
+  const styleKeys = patch.style ? Object.keys(patch.style).sort() : [];
+  return `${topKeys.join(',')}|${styleKeys.join(',')}`;
 }
 
 function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardStudioHistoryState {
@@ -61,19 +81,28 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
         ...state,
         activeSide: action.side,
         selectedElementId: null,
+        lastUpdateMeta: null,
       };
     case 'SELECT_ELEMENT':
       return {
         ...state,
         selectedElementId: action.elementId,
+        lastUpdateMeta: null,
       };
     case 'RESET_LAYOUT':
+      if (action.preserveHistory) {
+        return {
+          ...withHistoryPush(state, action.snapshot, null),
+          selectedElementId: action.keepSelection ? state.selectedElementId : null,
+        };
+      }
       return {
         ...state,
         selectedElementId: action.keepSelection ? state.selectedElementId : null,
         present: cloneSnapshot(action.snapshot),
         past: [],
         future: [],
+        lastUpdateMeta: null,
       };
     case 'COMMIT_SIDE_ELEMENTS': {
       const nextPresent: CardLayoutSnapshot = {
@@ -86,7 +115,7 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
             ? cloneElements(action.elements)
             : state.present.backElements,
       };
-      return withHistoryPush(state, nextPresent);
+      return withHistoryPush(state, nextPresent, null);
     }
     case 'PUSH_SNAPSHOT': {
       const nextPast = [...state.past, cloneSnapshot(action.snapshot)].slice(-MAX_HISTORY_STEPS);
@@ -94,6 +123,7 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
         ...state,
         past: nextPast,
         future: [],
+        lastUpdateMeta: null,
       };
     }
     case 'LIVE_UPDATE_ELEMENTS': {
@@ -109,6 +139,7 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
               ? cloneElements(action.elements)
               : state.present.backElements,
         },
+        lastUpdateMeta: null,
       };
     }
     case 'UPDATE_ELEMENT': {
@@ -130,7 +161,25 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
       if (action.recordHistory === false) {
         return { ...state, present: nextPresent };
       }
-      return withHistoryPush(state, nextPresent);
+      const now = Date.now();
+      const keys = getPatchSignature(action.patch);
+      const prev = state.lastUpdateMeta;
+      const canCoalesce =
+        prev &&
+        prev.elementId === action.elementId &&
+        prev.side === action.side &&
+        prev.keys === keys &&
+        now - prev.at < COALESCE_WINDOW_MS;
+      const nextMeta = { elementId: action.elementId, side: action.side, keys, at: now };
+      if (canCoalesce) {
+        return {
+          ...state,
+          present: cloneSnapshot(nextPresent),
+          future: [],
+          lastUpdateMeta: nextMeta,
+        };
+      }
+      return withHistoryPush(state, nextPresent, nextMeta);
     }
     case 'UNDO': {
       if (state.past.length === 0) return state;
@@ -145,6 +194,7 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
         present: cloneSnapshot(previous),
         past: nextPast,
         future: nextFuture,
+        lastUpdateMeta: null,
       };
     }
     case 'REDO': {
@@ -157,6 +207,7 @@ function reducer(state: CardStudioHistoryState, action: CardStudioAction): CardS
         present: cloneSnapshot(next),
         past: nextPast,
         future: nextFuture,
+        lastUpdateMeta: null,
       };
     }
     default:
@@ -171,6 +222,7 @@ export function useCardStudioHistory(initialSnapshot: CardLayoutSnapshot) {
     present: cloneSnapshot(initialSnapshot),
     past: [],
     future: [],
+    lastUpdateMeta: null,
   });
 
   return {

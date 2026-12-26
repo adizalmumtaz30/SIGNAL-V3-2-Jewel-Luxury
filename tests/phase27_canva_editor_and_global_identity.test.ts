@@ -84,7 +84,7 @@ describe('Phase 27 — Card Studio Canva-Grade Editor & Global Identity System',
 
   it('2. GlobalCardIdentity mengonversi pelajar, peserta ujian, panitia, guru & lainnya serta memetakan biodata adaptif', () => {
     const state = createDemoState();
-    const tpl = getTemplateById('guilloche-security');
+    const tpl = getTemplateById('uploaded-portrait-navy-green');
     const custom: CardCustomization = {
       cardKind: 'participant',
       roleCategory: 'panitia',
@@ -152,7 +152,7 @@ describe('Phase 27 — Card Studio Canva-Grade Editor & Global Identity System',
   it('3. SmartAutoText & CardStudioCanvas merender wrapText, underline, opacity, garis Canva, dan binding identitas global di SSR', () => {
     const state = createDemoState();
     const profile = resolveInstitutionProfileFromSettings(state.settings);
-    const tpl = getTemplateById('guilloche-security');
+    const tpl = getTemplateById('uploaded-portrait-navy-green');
     const examRec = recipientFromGlobalIdentity(SAMPLE_GLOBAL_EXAM, profile.institutionName);
 
     const wrapHtml = renderToStaticMarkup(
@@ -284,7 +284,7 @@ describe('Phase 27 — Card Studio Canva-Grade Editor & Global Identity System',
     const state = createDemoState();
     const rootBefore = new Set(fs.readdirSync(process.cwd()));
     const rec = recipientFromGlobalIdentity(SAMPLE_GLOBAL_EXAM, state.settings.schoolName);
-    const tpl = getTemplateById('guilloche-security');
+    const tpl = getTemplateById('uploaded-portrait-navy-green');
     const custom: CardCustomization = {
       cardKind: 'participant',
       roleCategory: 'panitia',

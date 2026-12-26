@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { User } from 'lucide-react';
 import type { Teacher } from '../domain/types';
-import maleEmeraldImg from '../assets/images/teacher_male_emerald_1797920267147.jpg';
-import maleSapphireImg from '../assets/images/teacher_male_sapphire_1797920267981.jpg';
-import maleBrassImg from '../assets/images/teacher_male_brass_1797920268046.jpg';
-import femaleEmeraldImg from '../assets/images/teacher_female_emerald_1797920267634.jpg';
-import femaleSapphireImg from '../assets/images/teacher_female_sapphire_1797920268535.jpg';
-import femalePlumImg from '../assets/images/teacher_female_plum_1797920269939.jpg';
+import maleEmeraldImg from '../assets/images/teacher_male_emerald.webp';
+import maleSapphireImg from '../assets/images/teacher_male_sapphire.webp';
+import maleBrassImg from '../assets/images/teacher_male_brass.webp';
+import femaleEmeraldImg from '../assets/images/teacher_female_emerald.webp';
+import femaleSapphireImg from '../assets/images/teacher_female_sapphire.webp';
+import femalePlumImg from '../assets/images/teacher_female_plum.webp';
 
 /**
  * Intelligent gender detection for Indonesian Islamic Madrasah context
@@ -32,9 +32,6 @@ export function detectTeacherGender(
 
 interface ClayAvatarSpec {
   src: string;
-  objectPosition: string;
-  scale: number;
-  transformOrigin: string;
   fallbackBg: string;
 }
 
@@ -42,46 +39,28 @@ const CLAY_AVATAR_VARIANTS: Record<'male' | 'female', readonly [ClayAvatarSpec, 
   male: [
     {
       src: maleEmeraldImg,
-      objectPosition: 'center 26%',
-      scale: 1.06,
-      transformOrigin: 'center 28%',
       fallbackBg: 'linear-gradient(135deg, #0b2e25 0%, #164d3f 100%)',
     },
     {
       src: maleSapphireImg,
-      objectPosition: 'center 26%',
-      scale: 1.06,
-      transformOrigin: 'center 28%',
       fallbackBg: 'linear-gradient(135deg, #113347 0%, #1e5473 100%)',
     },
     {
       src: maleBrassImg,
-      objectPosition: 'center 24%',
-      scale: 1.2,
-      transformOrigin: 'center 24%',
       fallbackBg: 'linear-gradient(135deg, #3b2d18 0%, #6b532f 100%)',
     },
   ],
   female: [
     {
       src: femaleEmeraldImg,
-      objectPosition: 'center 20%',
-      scale: 1.26,
-      transformOrigin: 'center 20%',
       fallbackBg: 'linear-gradient(135deg, #0d352b 0%, #226654 100%)',
     },
     {
       src: femaleSapphireImg,
-      objectPosition: 'center 22%',
-      scale: 1.22,
-      transformOrigin: 'center 22%',
       fallbackBg: 'linear-gradient(135deg, #1e2c45 0%, #31486f 100%)',
     },
     {
       src: femalePlumImg,
-      objectPosition: 'center 22%',
-      scale: 1.16,
-      transformOrigin: 'center 22%',
       fallbackBg: 'linear-gradient(135deg, #381c30 0%, #633256 100%)',
     },
   ],
@@ -153,6 +132,8 @@ export function MadrasahTeacherAvatar({
           <img
             src={avatar.src}
             alt={`Avatar 3D ${teacher.name}`}
+            width={size}
+            height={size}
             referrerPolicy="no-referrer"
             decoding="async"
             draggable={false}
@@ -161,9 +142,7 @@ export function MadrasahTeacherAvatar({
               width: '100%',
               height: '100%',
               objectFit: 'cover',
-              objectPosition: avatar.objectPosition,
-              transform: `scale(${avatar.scale})`,
-              transformOrigin: avatar.transformOrigin,
+              objectPosition: 'center center',
               display: 'block',
               userSelect: 'none',
             }}

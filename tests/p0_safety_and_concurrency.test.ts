@@ -162,7 +162,7 @@ describe('P0 Keamanan Data, Validasi & Integritas Cetak', () => {
     const emptyCustom: CardCustomization = {
       cardKind: 'student',
       roleCategory: 'pelajar',
-      templateId: 'guilloche-security',
+      templateId: 'uploaded-portrait-navy-green',
       orientation: 'portrait',
       sizePreset: 'cr80',
       paletteId: 'emerald-sakala',

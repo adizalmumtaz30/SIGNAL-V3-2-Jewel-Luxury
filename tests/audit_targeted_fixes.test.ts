@@ -40,7 +40,7 @@ describe('Audit Stage 2/3 Targeted Fixes Regression Suite', () => {
 
   it('renders keyboard-accessible role="button", tabIndex=0, and aria-label on CardStudioCanvas resize & rotation handles', () => {
     const state = createDemoState();
-    const preset = getPresetElementsForTemplate('guilloche-security', 'landscape');
+    const preset = getPresetElementsForTemplate('uploaded-landscape-navy-green', 'landscape');
     const selectedEl = preset.frontElements.find((el) => !el.locked) ?? preset.frontElements[0]!;
     const institutionProfile = resolveInstitutionProfileFromSettings(
       state.settings,
@@ -71,7 +71,7 @@ describe('Audit Stage 2/3 Targeted Fixes Regression Suite', () => {
           customization: {
             cardKind: 'student',
             roleCategory: 'pelajar',
-            templateId: 'guilloche-security',
+            templateId: 'uploaded-landscape-navy-green',
             orientation: 'landscape',
             sizePreset: 'cr80',
             paletteId: 'emerald-gold',

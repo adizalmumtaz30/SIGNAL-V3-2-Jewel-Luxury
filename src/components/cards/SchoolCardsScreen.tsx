@@ -21,7 +21,6 @@ import {
   Camera,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Contact,
@@ -37,6 +36,7 @@ import {
   Italic,
   Layers,
   LayoutTemplate,
+  ListChecks,
   Lock,
   Minus,
   Plus,
@@ -65,7 +65,6 @@ import {
   CARD_COLOR_PALETTES,
   CARD_DIMENSIONS_MM,
   CARD_KIND_META,
-  CARD_TEMPLATES,
   UPLOADED_MADRASAH_TEMPLATES,
   cloneElements,
   getCanvasDimensionsPx,
@@ -124,7 +123,10 @@ import { Button, Card, Modal } from '../ScreenPrimitives';
 import { JewelSegmentedControl } from '../ui/JewelSegmentedControl';
 import { CardStudioCanvas } from './CardStudioCanvas';
 import { CardVisualRenderer } from './CardVisualRenderer';
+import { CardElementInspector, type InspectorSubTab } from './CardElementInspector';
+import { CardDataFieldsPanel } from './CardDataFieldsPanel';
 import { GlobalIdentityModal } from './GlobalIdentityModal';
+import { getDefaultBiodataFieldsForVariant } from '../../utils/cardBarcode';
 
 export interface SchoolCardsScreenProps {
   state: AppState;
@@ -135,6 +137,7 @@ export interface SchoolCardsScreenProps {
 }
 
 type StudioTabId = 'template' | 'recipients' | 'inspector' | 'institution' | 'export';
+type InspectorMode = 'edit' | 'data' | 'add' | 'layers';
 type IdentityFilter = 'all' | 'student' | 'participant' | 'committee' | 'teacher' | 'other';
 type StageZoomOption = 'fit' | 0.75 | 1 | 1.25;
 
@@ -211,6 +214,7 @@ const BIODATA_VARIANT_OPTIONS: Array<{
   label: string;
 }> = [
   { value: 'auto', label: 'Otomatis Sesuai Jenis Kartu' },
+  { value: 'portrait5', label: 'Pelajar Portrait (5 Baris)' },
   { value: 'full6', label: 'Pelajar Lengkap (6 Baris)' },
   { value: 'full7', label: 'Pelajar + Gol. Darah & Wali (7 Baris)' },
   { value: 'exam5', label: 'Peserta Ujian (No, Ruang & Sesi)' },
@@ -280,13 +284,15 @@ export function SchoolCardsScreen({
   onOpenStudentDatabase,
   onOpenInstitutionSettings,
 }: SchoolCardsScreenProps) {
-  const defaultTemplate = getTemplateById('guilloche-security');
+  const defaultTemplate = getTemplateById('uploaded-portrait-navy-green');
   const initialPreset = getPresetElementsForTemplate(
     defaultTemplate.id,
     defaultTemplate.defaultOrientation
   );
 
   const [activeTab, setActiveTab] = useState<StudioTabId>('template');
+  const [inspectorMode, setInspectorMode] = useState<InspectorMode>('data');
+  const [inspectorSubTab, setInspectorSubTab] = useState<InspectorSubTab>('basic');
   const [identityFilter, setIdentityFilter] = useState<IdentityFilter>('all');
 
   // Neon data + Global Identities
@@ -364,7 +370,6 @@ export function SchoolCardsScreen({
   const [nudgeStep, setNudgeStep] = useState<1 | 5>(1);
   const [stageZoom, setStageZoom] = useState<StageZoomOption>('fit');
   const [alignPopoverOpen, setAlignPopoverOpen] = useState(false);
-  const [showExtraPresets, setShowExtraPresets] = useState(false);
   const [newWordText, setNewWordText] = useState('');
   const alignPopoverAnchorRef = useRef<HTMLDivElement | null>(null);
   const alignPopoverTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -712,6 +717,7 @@ export function SchoolCardsScreen({
       : tpl.defaultOrientation;
     const preset = getPresetElementsForTemplate(tpl.id, nextOrientation);
 
+    const isNavyGreen = templateId.endsWith('navy-green');
     setCustomization((prev) => ({
       ...prev,
       templateId: tpl.id,
@@ -719,6 +725,9 @@ export function SchoolCardsScreen({
       paletteId: tpl.defaultPaletteId,
       customPrimaryHex: undefined,
       cardTitle: isUploaded ? tpl.defaultTitle : prev.cardTitle,
+      backHeading: isNavyGreen ? 'Ketentuan Penggunaan :' : prev.backHeading,
+      validUntil: isNavyGreen ? 'Berlaku selama menjadi siswa' : prev.validUntil,
+      mottoText: isNavyGreen ? 'Berilmu, Berakhlak, Berprestasi' : prev.mottoText,
       backRules: [...tpl.defaultBackRules],
       frontBackgroundUrl: '',
       backBackgroundUrl: '',
@@ -761,14 +770,16 @@ export function SchoolCardsScreen({
     }));
     dispatchHistory({
       type: 'RESET_LAYOUT',
+      preserveHistory: true,
       snapshot: {
         frontElements: preset.frontElements,
         backElements: preset.backElements,
       },
     });
+    toast.info('Orientasi berubah. Tekan Undo jika ingin kembali ke tata letak sebelumnya.');
   };
 
-  // Reset Layout to current template preset
+  // Reset Layout to current template preset (undoable!)
   const handleResetLayout = () => {
     const preset = getPresetElementsForTemplate(
       customization.templateId,
@@ -776,12 +787,13 @@ export function SchoolCardsScreen({
     );
     dispatchHistory({
       type: 'RESET_LAYOUT',
+      preserveHistory: true,
       snapshot: {
         frontElements: preset.frontElements,
         backElements: preset.backElements,
       },
     });
-    toast.info('Posisi elemen kanvas dikembalikan ke tata letak preset awal.');
+    toast.info('Posisi elemen direset. Tekan Undo jika ingin membatalkan.');
   };
 
   // Change Card Kind / Role Category (also adjusts card title & optional filter)
@@ -1057,16 +1069,47 @@ export function SchoolCardsScreen({
     patchSelectedElement(patch);
   };
 
+  const handleSwapLayerOrder = useCallback(
+    (elementId: string, direction: 'up' | 'down') => {
+      // Normalize sequential zIndex sorted descending (topmost first) so 1 click always swaps with neighbor
+      const sortedDesc = [...activeElements].sort((a, b) => b.zIndex - a.zIndex);
+      const idx = sortedDesc.findIndex((el) => el.id === elementId);
+      if (idx < 0) return;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= sortedDesc.length) return;
+      const nextOrder = [...sortedDesc];
+      const [moved] = nextOrder.splice(idx, 1);
+      nextOrder.splice(targetIdx, 0, moved!);
+      const maxZ = Math.max(nextOrder.length, 10);
+      const zMap = new Map<string, number>();
+      nextOrder.forEach((el, i) => zMap.set(el.id, maxZ - i));
+      const updated = activeElements.map((el) => ({
+        ...el,
+        zIndex: zMap.get(el.id) ?? el.zIndex,
+      }));
+      dispatchHistory({
+        type: 'COMMIT_SIDE_ELEMENTS',
+        side: historyState.activeSide,
+        elements: updated,
+      });
+    },
+    [activeElements, dispatchHistory, historyState.activeSide]
+  );
+
   const handleReorderLayer = (mode: 'front' | 'forward' | 'backward' | 'back') => {
     if (!selectedElement) return;
+    if (mode === 'forward') {
+      handleSwapLayerOrder(selectedElement.id, 'up');
+      return;
+    }
+    if (mode === 'backward') {
+      handleSwapLayerOrder(selectedElement.id, 'down');
+      return;
+    }
     const zVals = activeElements.map((e) => e.zIndex);
     const maxZ = zVals.length ? Math.max(...zVals) : 10;
     const minZ = zVals.length ? Math.min(...zVals) : 1;
-    let nextZ = selectedElement.zIndex;
-    if (mode === 'front') nextZ = maxZ + 1;
-    if (mode === 'forward') nextZ = selectedElement.zIndex + 1;
-    if (mode === 'backward') nextZ = Math.max(0, selectedElement.zIndex - 1);
-    if (mode === 'back') nextZ = Math.max(0, minZ - 1);
+    const nextZ = mode === 'front' ? maxZ + 1 : Math.max(0, minZ - 1);
     patchSelectedElement({ zIndex: nextZ });
   };
 
@@ -1149,7 +1192,64 @@ export function SchoolCardsScreen({
     toast.success(`Field "${label}" ditambahkan ke kartu.`);
   };
 
-  const handleAddShapeElement = (variant: 'rect' | 'pill' | 'circle' | 'line' | 'badge') => {
+  const handleAddIconElement = (iconName: CardElementStyle['iconName'] = 'star') => {
+    const dims = getCanvasDimensionsPx(customization.orientation);
+    const isDark = activeTemplateDefIsDark();
+    addCanvasElement({
+      label: 'Ikon Baru',
+      type: 'icon',
+      content: '',
+      x: Math.round((dims.width - 56) / 2),
+      y: Math.round((dims.height - 56) / 2),
+      width: 56,
+      height: 56,
+      rotation: 0,
+      style: {
+        iconName,
+        color: isDark ? '#FFFFFF' : '#062B54',
+        iconStrokeWidth: 2.1,
+        backgroundColor: 'transparent',
+      },
+    });
+    toast.success('Ikon ditambahkan. Geser, ubah ukuran, warna, atau ganti ikon di panel Properti.');
+  };
+
+  const handleResetSelectedStyle = useCallback(() => {
+    if (!selectedElement) return;
+    const isLine =
+      selectedElement.type === 'shape' &&
+      (selectedElement.style.shapeVariant === 'line' ||
+        selectedElement.style.shapeVariant === 'dashed_line');
+    const isRound =
+      selectedElement.type === 'shape' &&
+      (selectedElement.style.shapeVariant === 'circle' ||
+        selectedElement.style.shapeVariant === 'pill');
+    patchSelectedElement({
+      rotation: 0,
+      style: {
+        opacity: 1,
+        filterBlur: 0,
+        textEffect: 'none',
+        textStrokeWidth: 0,
+        textDecoration: 'none',
+        textShadowBlur: 0,
+        textShadowOffsetX: 0,
+        textShadowOffsetY: 0,
+        textBackgroundColor: undefined,
+        shadowPreset: 'none',
+        gradientColor: undefined,
+        mixBlendMode: 'normal',
+        borderWidth: isLine ? 3 : 0,
+        borderStyle: selectedElement.style.shapeVariant === 'dashed_line' ? 'dashed' : 'solid',
+        borderRadius: isRound ? 999 : isLine ? 0 : selectedElement.type === 'badge' ? 999 : 0,
+      },
+    });
+    toast.success('Efek, border, lengkungan & gaya elemen direset.');
+  }, [selectedElement, patchSelectedElement]);
+
+  const handleAddShapeElement = (
+    variant: 'rect' | 'pill' | 'circle' | 'line' | 'dashed_line' | 'diamond' | 'frame' | 'badge'
+  ) => {
     const dims = getCanvasDimensionsPx(customization.orientation);
     const pal = getTemplateById(customization.templateId).defaultPaletteId;
     const primary = customization.customPrimaryHex || (pal.includes('crimson') ? '#7B0E20' : '#064E3B');
@@ -1175,20 +1275,61 @@ export function SchoolCardsScreen({
       });
       return;
     }
-    if (variant === 'line') {
+    if (variant === 'line' || variant === 'dashed_line') {
       addCanvasElement({
-        label: 'Garis Pemisah',
+        label: variant === 'dashed_line' ? 'Garis Putus' : 'Garis Pemisah',
         type: 'shape',
         content: '',
         x: Math.round((dims.width - 320) / 2),
         y: Math.round(dims.height * 0.5),
         width: 320,
-        height: 12,
+        height: 14,
         rotation: 0,
         style: {
-          shapeVariant: 'line',
+          shapeVariant: variant,
           backgroundColor: primary,
+          borderColor: primary,
           borderWidth: 3,
+          borderStyle: variant === 'dashed_line' ? 'dashed' : 'solid',
+        },
+      });
+      return;
+    }
+    if (variant === 'frame') {
+      addCanvasElement({
+        label: 'Bingkai / Border',
+        type: 'shape',
+        content: '',
+        x: Math.round((dims.width - 280) / 2),
+        y: Math.round((dims.height - 180) / 2),
+        width: 280,
+        height: 180,
+        rotation: 0,
+        style: {
+          shapeVariant: 'frame',
+          backgroundColor: 'transparent',
+          borderColor: primary,
+          borderWidth: 4,
+          borderStyle: 'solid',
+          borderRadius: 18,
+        },
+      });
+      return;
+    }
+    if (variant === 'diamond') {
+      addCanvasElement({
+        label: 'Belah Ketupat',
+        type: 'shape',
+        content: '',
+        x: Math.round((dims.width - 110) / 2),
+        y: Math.round((dims.height - 110) / 2),
+        width: 110,
+        height: 110,
+        rotation: 0,
+        style: {
+          shapeVariant: 'diamond',
+          backgroundColor: primary,
+          opacity: 0.92,
         },
       });
       return;
@@ -1407,6 +1548,14 @@ export function SchoolCardsScreen({
         handleDuplicateSelected();
         return;
       }
+      if (e.key === 'Escape' && selectedElement && !alignPopoverOpen) {
+        e.preventDefault();
+        dispatchHistory({ type: 'SELECT_ELEMENT', elementId: null });
+        if (activeTab === 'inspector' && inspectorMode === 'edit') {
+          setInspectorMode('data');
+        }
+        return;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElement && !selectedElement.locked) {
         e.preventDefault();
         handleDeleteSelected();
@@ -1435,6 +1584,9 @@ export function SchoolCardsScreen({
     canUndo,
     canRedo,
     selectedElement,
+    alignPopoverOpen,
+    activeTab,
+    inspectorMode,
     globalModalState,
     aiRosterModalOpen,
     dispatchHistory,
@@ -2078,7 +2230,9 @@ export function SchoolCardsScreen({
                               : '#0F2922'
                           }
                           onChange={(e) =>
-                            patchSelectedElement({ style: { color: e.target.value } })
+                            patchSelectedElement({
+                              style: { color: e.target.value, themeRole: undefined },
+                            })
                           }
                         />
                       </label>
@@ -2209,9 +2363,28 @@ export function SchoolCardsScreen({
                           }
                         >
                           <WrapText size={13} aria-hidden="true" />
-                          <span>Wrap Teks</span>
+                          <span>Wrap</span>
                         </button>
                       )}
+                      <button
+                        type="button"
+                        className={`s5-canva-chip-btn ${
+                          (selectedElement.style.textEffect &&
+                            selectedElement.style.textEffect !== 'none') ||
+                          (selectedElement.style.textStrokeWidth ?? 0) > 0
+                            ? 'is-active'
+                            : ''
+                        }`}
+                        title="Edit Efek Font, Outline, Bayangan & Warna lengkap"
+                        onClick={() => {
+                          setActiveTab('inspector');
+                          setInspectorMode('edit');
+                          setInspectorSubTab('style');
+                        }}
+                      >
+                        <Sparkles size={13} aria-hidden="true" />
+                        <span>Efek &amp; Outline</span>
+                      </button>
                     </div>
                   )}
 
@@ -2219,6 +2392,7 @@ export function SchoolCardsScreen({
                     <div className="s5-canva-bar-group">
                       <span className="s5-canva-el-name">{selectedElement.label || selectedElement.type}</span>
                       {(selectedElement.type === 'shape' ||
+                        selectedElement.type === 'icon' ||
                         selectedElement.type === 'biodata_list' ||
                         selectedElement.type === 'rules_list' ||
                         selectedElement.type === 'barcode') && (
@@ -2228,7 +2402,7 @@ export function SchoolCardsScreen({
                             style={{
                               backgroundColor:
                                 (selectedElement.type === 'shape'
-                                  ? selectedElement.style.backgroundColor
+                                  ? selectedElement.style.backgroundColor || selectedElement.style.borderColor
                                   : selectedElement.style.color || selectedElement.style.accentColor) ||
                                 '#064E3B',
                             }}
@@ -2240,6 +2414,8 @@ export function SchoolCardsScreen({
                               selectedElement.type === 'shape'
                                 ? selectedElement.style.backgroundColor?.startsWith('#')
                                   ? selectedElement.style.backgroundColor
+                                  : selectedElement.style.borderColor?.startsWith('#')
+                                  ? selectedElement.style.borderColor
                                   : '#064E3B'
                                 : selectedElement.style.color?.startsWith('#')
                                 ? selectedElement.style.color
@@ -2249,13 +2425,61 @@ export function SchoolCardsScreen({
                               patchSelectedElement({
                                 style:
                                   selectedElement.type === 'shape'
-                                    ? { backgroundColor: e.target.value }
-                                    : { color: e.target.value, accentColor: e.target.value },
+                                    ? {
+                                        backgroundColor:
+                                          selectedElement.style.shapeVariant === 'frame'
+                                            ? 'transparent'
+                                            : e.target.value,
+                                        borderColor: e.target.value,
+                                        themeRole: undefined,
+                                      }
+                                    : { color: e.target.value, accentColor: e.target.value, themeRole: undefined },
                               })
                             }
                           />
                         </label>
                       )}
+                      {selectedElement.type === 'biodata_list' && (
+                        <button
+                          type="button"
+                          className="s5-canva-chip-btn is-active"
+                          title="Pilih, ubah label & urutkan baris data yang tampil di kartu"
+                          onClick={() => {
+                            setActiveTab('inspector');
+                            setInspectorMode('data');
+                          }}
+                        >
+                          <ListChecks size={13} aria-hidden="true" />
+                          <span>Atur Data</span>
+                        </button>
+                      )}
+                      {selectedElement.type === 'rules_list' && (
+                        <button
+                          type="button"
+                          className="s5-canva-chip-btn is-active"
+                          title="Edit butir tata tertib belakang & susun dengan AI"
+                          onClick={() => {
+                            setActiveTab('inspector');
+                            setInspectorMode('data');
+                          }}
+                        >
+                          <ListChecks size={13} aria-hidden="true" />
+                          <span>Atur Aturan</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="s5-canva-chip-btn"
+                        title="Buka editor lengkap (ganti komponen, border, lengkungan, efek)"
+                        onClick={() => {
+                          setActiveTab('inspector');
+                          setInspectorMode('edit');
+                          setInspectorSubTab('basic');
+                        }}
+                      >
+                        <Sliders size={13} aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
                       <label className="s5-canva-opacity-pill" title="Transparansi / Opasitas">
                         <span>Opasitas</span>
                         <input
@@ -2378,10 +2602,26 @@ export function SchoolCardsScreen({
                   <button
                     type="button"
                     className="s5-canva-chip-btn"
+                    onClick={() => handleAddIconElement('star')}
+                  >
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>+ Ikon</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="s5-canva-chip-btn"
                     onClick={() => handleAddShapeElement('rect')}
                   >
                     <Shapes size={13} aria-hidden="true" />
                     <span>+ Bentuk</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="s5-canva-chip-btn"
+                    onClick={() => handleAddShapeElement('frame')}
+                  >
+                    <LayoutTemplate size={13} aria-hidden="true" />
+                    <span>+ Bingkai</span>
                   </button>
                   <button
                     type="button"
@@ -2397,7 +2637,15 @@ export function SchoolCardsScreen({
                     onClick={() => handleAddUtilityElement('qrcode')}
                   >
                     <QrCode size={13} aria-hidden="true" />
-                    <span>+ QR / Barcode</span>
+                    <span>+ QR</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="s5-canva-chip-btn"
+                    onClick={() => handleAddUtilityElement('barcode')}
+                  >
+                    <IdCard size={13} aria-hidden="true" />
+                    <span>+ Barcode</span>
                   </button>
                   <label className="s5-canva-chip-btn s5-file-trigger-label">
                     <ImagePlus size={13} aria-hidden="true" />
@@ -2438,9 +2686,16 @@ export function SchoolCardsScreen({
                     ? 'sakala-studio-export-back'
                     : 'sakala-studio-export-front'
                 }
-                onSelectElement={(elementId) =>
-                  dispatchHistory({ type: 'SELECT_ELEMENT', elementId })
-                }
+                onSelectElement={(elementId) => {
+                  dispatchHistory({ type: 'SELECT_ELEMENT', elementId });
+                  if (elementId && (activeTab === 'template' || activeTab === 'inspector')) {
+                    setActiveTab('inspector');
+                    setInspectorMode('edit');
+                    setInspectorSubTab('basic');
+                  } else if (!elementId && activeTab === 'inspector' && inspectorMode === 'edit') {
+                    setInspectorMode('data');
+                  }
+                }}
                 onLiveElementsChange={(elements) =>
                   dispatchHistory({
                     type: 'LIVE_UPDATE_ELEMENTS',
@@ -2643,7 +2898,7 @@ export function SchoolCardsScreen({
               [
                 { id: 'template', label: 'Template', icon: LayoutTemplate },
                 { id: 'recipients', label: 'Identitas Global', icon: Contact },
-                { id: 'inspector', label: 'Elemen & Tambah', icon: Sliders },
+                { id: 'inspector', label: 'Elemen & Data', icon: Sliders },
                 { id: 'institution', label: 'Lembaga', icon: Building2 },
                 { id: 'export', label: 'Ekspor', icon: Printer },
               ] as const
@@ -2697,11 +2952,11 @@ export function SchoolCardsScreen({
             {/* TAB 1: TEMPLATE PRESETS & CUSTOM DESIGNS */}
             {activeTab === 'template' && (
               <div className="s5-studio-panel-stack">
-                {/* Curated 6 Uploaded Madrasah Templates */}
+                {/* Curated 3 Official Madrasah Templates */}
                 <div className="s5-studio-subbox">
                   <div className="s5-panel-section-head">
                     <div>
-                      <h4>Koleksi Template Unggahan Madrasah (6 Desain Resmi)</h4>
+                      <h4>Koleksi Template Kartu (3 Desain Resmi)</h4>
                     </div>
                   </div>
 
@@ -2800,66 +3055,6 @@ export function SchoolCardsScreen({
                     </label>
                   </div>
                 </div>
-
-                <details
-                  className="s5-studio-subbox s5-studio-subbox-details"
-                  open={showExtraPresets}
-                  onToggle={(e) => setShowExtraPresets(e.currentTarget.open)}
-                >
-                  <summary className="s5-panel-section-head s5-details-summary">
-                    <div>
-                      <h4>8 Preset Desain Tambahan (CR-80 300 DPI)</h4>
-                    </div>
-                    <span className="s5-canva-chip-btn">
-                      <span>{showExtraPresets ? 'Sembunyikan' : 'Tampilkan 8 Preset'}</span>
-                      <ChevronDown
-                        size={14}
-                        aria-hidden="true"
-                        className={`s5-chevron-toggle ${showExtraPresets ? 'is-open' : ''}`}
-                      />
-                    </span>
-                  </summary>
-
-                  <div className="s5-template-gallery-grid">
-                    {CARD_TEMPLATES.map((tpl) => {
-                      const isSelected = customization.templateId === tpl.id;
-                      return (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          className={`s5-template-card-btn ${isSelected ? 'is-selected' : ''}`}
-                          onClick={() => handleSelectPresetTemplate(tpl.id)}
-                        >
-                          <div className="s5-template-thumb-stage">
-                            <div className="s5-template-thumb-center">
-                              <CardVisualRenderer
-                                recipient={activeRecipient}
-                                customization={{
-                                  ...customization,
-                                  templateId: tpl.id,
-                                  orientation: customization.orientation,
-                                  frontBackgroundUrl: '',
-                                }}
-                                settings={state.settings}
-                                institutionProfile={institutionProfile}
-                                side="front"
-                                fixedScale={customization.orientation === 'landscape' ? 0.19 : 0.145}
-                              />
-                            </div>
-                          </div>
-                          <div className="s5-template-card-meta">
-                            <div className="s5-template-card-title-row">
-                              <strong>{tpl.name}</strong>
-                              {isSelected && <Check size={14} aria-hidden="true" />}
-                            </div>
-                            <span className="s5-template-style-tag">{tpl.styleTag}</span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </details>
 
                 {/* Upload Desain Sendiri (Canva / CorelDRAW / Photoshop) */}
                 <div className="s5-studio-subbox">
@@ -3311,537 +3506,341 @@ export function SchoolCardsScreen({
 
             {/* TAB 3: CANVA ELEMENT STUDIO BUILDER, PROPERTIES & LAYERS */}
             {activeTab === 'inspector' && (
-              <div className="s5-studio-panel-stack">
-                {/* Tambah Kata Baru, Elemen & Sisipkan Field Identitas */}
-                <div className="s5-studio-subbox">
-                  <div className="s5-panel-section-head">
-                    <div>
-                      <h4>Tambah Kata, Elemen & Field ({historyState.activeSide === 'front' ? 'Depan' : 'Belakang'})</h4>
-                    </div>
-                  </div>
-
-                  <div className="s5-add-word-row">
-                    <input
-                      placeholder="Ketik kata / kalimat baru…"
-                      value={newWordText}
-                      onChange={(e) => setNewWordText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddNewWordText();
-                        }
-                      }}
-                    />
-                    <Button size="sm" icon={Type} onClick={() => handleAddNewWordText()}>
-                      + Kata Baru
-                    </Button>
-                  </div>
-
-                  <div className="s5-canva-gallery-grid">
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddShapeElement('badge')}
-                    >
-                      <IdCard size={14} /> Label / Badge
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddShapeElement('rect')}
-                    >
-                      <Shapes size={14} /> Kotak Bentuk
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddShapeElement('circle')}
-                    >
-                      <Shapes size={14} /> Lingkaran
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddShapeElement('line')}
-                    >
-                      <Minus size={14} /> Garis Pemisah
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddUtilityElement('photo')}
-                    >
-                      <Camera size={14} /> Bingkai Foto
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddUtilityElement('qrcode')}
-                    >
-                      <QrCode size={14} /> QR Code
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddUtilityElement('barcode')}
-                    >
-                      <IdCard size={14} /> Barcode ID
-                    </button>
-                    <button
-                      type="button"
-                      className="s5-canva-gallery-btn"
-                      onClick={() => handleAddUtilityElement('biodata')}
-                    >
-                      <Contact size={14} /> Blok Biodata
-                    </button>
-                  </div>
-
-                  <div>
-                    <span className="s5-field-inline-label" style={{ display: 'block', marginBottom: '6px' }}>
-                      Sisipkan Field Identitas Global ke Kartu:
-                    </span>
-                    <div className="s5-palette-row">
-                      {(
-                        [
-                          { key: 'fullName', label: 'Nama Lengkap', sample: 'Nama Lengkap' },
-                          { key: 'primaryIdLine', label: 'Nomor ID/NISN', sample: 'NISN · 012345' },
-                          { key: 'className', label: 'Kelas / Unit', sample: '7A' },
-                          { key: 'birthLine', label: 'Tempat/Tgl Lahir', sample: 'Depok, 12 Agt 2013' },
-                          { key: 'bloodType', label: 'Gol. Darah', sample: 'O' },
-                          { key: 'examRoomOrPost', label: 'Ruang / Pos', sample: 'Ruang 04' },
-                          { key: 'sessionOrShift', label: 'Sesi / Shift', sample: 'Sesi 1' },
-                          { key: 'guardianLine', label: 'Wali / PJ', sample: 'H. Sulaiman' },
-                          { key: 'guardianPhone', label: 'No. HP Wali', sample: '0812xxxx' },
-                          { key: 'validUntil', label: 'Masa Berlaku', sample: 'Juni 2027' },
-                        ] as const
-                      ).map((item) => (
-                        <button
-                          key={item.key}
-                          type="button"
-                          className="s5-palette-chip"
-                          onClick={() =>
-                            handleAddIdentityFieldSnippet(item.key, item.label, item.sample)
-                          }
-                        >
-                          + {item.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <div className="s5-studio-panel-stack s5-inspector-mode-shell">
+                {/* 4-Mode Zero-Scroll Segmented Switcher */}
+                <div className="s5-mode-seg" role="tablist" aria-label="Mode Editor Kartu">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorMode === 'edit'}
+                    className={inspectorMode === 'edit' ? 'is-active' : ''}
+                    onClick={() => setInspectorMode('edit')}
+                  >
+                    <Sliders size={13} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorMode === 'data'}
+                    className={inspectorMode === 'data' ? 'is-active' : ''}
+                    onClick={() => setInspectorMode('data')}
+                  >
+                    <ListChecks size={13} /> Data Kartu
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorMode === 'add'}
+                    className={inspectorMode === 'add' ? 'is-active' : ''}
+                    onClick={() => setInspectorMode('add')}
+                  >
+                    <Plus size={13} /> Tambah
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={inspectorMode === 'layers'}
+                    className={inspectorMode === 'layers' ? 'is-active' : ''}
+                    onClick={() => setInspectorMode('layers')}
+                  >
+                    <Layers size={13} /> Layer ({activeElements.length})
+                  </button>
                 </div>
 
-                {selectedElement ? (
-                  <div className="s5-studio-subbox">
-                    <div className="s5-panel-section-head">
+                {/* MODE 1: EDIT (Selected Element Inspector at Y=0) */}
+                {inspectorMode === 'edit' && (
+                  selectedElement ? (
+                    <CardElementInspector
+                      element={selectedElement}
+                      biodataVariantOptions={BIODATA_VARIANT_OPTIONS}
+                      activeBiodataSummary={
+                        selectedElement.type === 'biodata_list'
+                          ? (() => {
+                              const fields =
+                                selectedElement.style.customBiodataFields &&
+                                selectedElement.style.customBiodataFields.length > 0
+                                  ? selectedElement.style.customBiodataFields
+                                  : getDefaultBiodataFieldsForVariant(
+                                      selectedElement.style.biodataVariant ?? 'full6',
+                                      activeRecipient.cardKind ?? customization.cardKind,
+                                      activeRecipient
+                                    );
+                              return `${fields.filter((f) => f.enabled).length}/${fields.length} aktif`;
+                            })()
+                          : undefined
+                      }
+                      onPatch={patchSelectedElement}
+                      onDuplicate={handleDuplicateSelected}
+                      onDelete={handleDeleteSelected}
+                      onResetStyle={handleResetSelectedStyle}
+                      onOpenDataPanel={() => setInspectorMode('data')}
+                      onOpenInstitutionTab={() => setActiveTab('institution')}
+                      onOpenRecipientEdit={() => handleOpenEditIdentity(activeRecipient.id)}
+                      onOpenTemplateTab={() => setActiveTab('template')}
+                      activeSubTab={inspectorSubTab}
+                      onSubTabChange={setInspectorSubTab}
+                      onAlignCanvas={handleAlignElementOnCanvas}
+                      onReorderLayer={handleReorderLayer}
+                    />
+                  ) : (
+                    <div className="s5-studio-empty-hint s5-empty-action-card">
+                      <Layers size={20} aria-hidden="true" />
                       <div>
-                        <h4>Properti Detail: {selectedElement.label || selectedElement.id}</h4>
-                        <p className="s5-tnum">
-                          Jenis elemen: {selectedElement.type} · Urutan lapisan: {selectedElement.zIndex}
+                        <strong>Pilih elemen di kartu untuk mulai mengedit</strong>
+                        <p>
+                          Klik teks, ikon, garis, foto, biodata, atau latar di kanvas untuk mengatur
+                          warna, efek, outline, border, dan posisi.
                         </p>
                       </div>
-                      <div className="s5-mini-btn-row">
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          icon={Copy}
-                          onClick={handleDuplicateSelected}
+                      <div className="s5-chip-row">
+                        <button
+                          type="button"
+                          className="s5-insp-chip is-active"
+                          onClick={() => setInspectorMode('data')}
                         >
-                          Duplikat
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          icon={selectedElement.locked ? Unlock : Lock}
-                          onClick={() =>
-                            patchSelectedElement({ locked: !selectedElement.locked })
+                          <ListChecks size={12} /> Atur Data Kartu
+                        </button>
+                        <button
+                          type="button"
+                          className="s5-insp-chip"
+                          onClick={() => setInspectorMode('add')}
+                        >
+                          <Plus size={12} /> Tambah Elemen
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
+
+                {/* MODE 2: DATA KARTU (Context-Aware Front Biodata / Back Rules & Component Toggles) */}
+                {inspectorMode === 'data' && (
+                  <CardDataFieldsPanel
+                    activeSide={historyState.activeSide}
+                    elements={activeElements}
+                    customization={customization}
+                    recipient={activeRecipient}
+                    onUpdateElement={(elementId, patch, recordHistory = true) => {
+                      const target = activeElements.find((e) => e.id === elementId);
+                      if (!target) return;
+                      dispatchHistory({
+                        type: 'UPDATE_ELEMENT',
+                        side: historyState.activeSide,
+                        elementId,
+                        recordHistory,
+                        patch: {
+                          ...patch,
+                          style: patch.style ? { ...target.style, ...patch.style } : target.style,
+                        },
+                      });
+                    }}
+                    onSelectElement={(elementId) => {
+                      dispatchHistory({ type: 'SELECT_ELEMENT', elementId });
+                      setInspectorMode('edit');
+                      setInspectorSubTab('basic');
+                    }}
+                    onPatchCustomization={(patch) =>
+                      setCustomization((prev) => ({ ...prev, ...patch }))
+                    }
+                    onAiGenerateRules={() => void handleAiGenerateRules()}
+                    aiRulesBusy={aiRulesBusy}
+                  />
+                )}
+
+                {/* MODE 3: TAMBAH (Organized Cleanly Without Cluttering Edit View) */}
+                {inspectorMode === 'add' && (
+                  <div className="s5-studio-subbox s5-compact-subbox">
+                    <div className="s5-panel-section-head">
+                      <h4>Tambah Elemen ({historyState.activeSide === 'front' ? 'Depan' : 'Belakang'})</h4>
+                    </div>
+
+                    <div className="s5-add-word-row">
+                      <input
+                        placeholder="Ketik teks / kata baru…"
+                        value={newWordText}
+                        onChange={(e) => setNewWordText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddNewWordText();
+                            setInspectorMode('edit');
                           }
-                        >
-                          {selectedElement.locked ? 'Buka Kunci' : 'Kunci'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          icon={selectedElement.hidden ? Eye : EyeOff}
-                          onClick={() =>
-                            patchSelectedElement({ hidden: !selectedElement.hidden })
-                          }
-                        >
-                          {selectedElement.hidden ? 'Tampilkan' : 'Sembunyikan'}
-                        </Button>
+                        }}
+                      />
+                      <Button
+                        size="sm"
+                        icon={Type}
+                        onClick={() => {
+                          handleAddNewWordText();
+                          setInspectorMode('edit');
+                        }}
+                      >
+                        Tambah
+                      </Button>
+                    </div>
+
+                    <div className="s5-add-group">
+                      <span className="s5-insp-subhead">Bentuk, Garis &amp; Ikon</span>
+                      <div className="s5-canva-gallery-grid">
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddIconElement('star'); setInspectorMode('edit'); }}>
+                          <Sparkles size={14} /> Ikon
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('badge'); setInspectorMode('edit'); }}>
+                          <IdCard size={14} /> Badge
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('rect'); setInspectorMode('edit'); }}>
+                          <Shapes size={14} /> Kotak
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('frame'); setInspectorMode('edit'); }}>
+                          <LayoutTemplate size={14} /> Bingkai
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('circle'); setInspectorMode('edit'); }}>
+                          <Shapes size={14} /> Lingkaran
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('diamond'); setInspectorMode('edit'); }}>
+                          <Shapes size={14} /> Ketupat
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('line'); setInspectorMode('edit'); }}>
+                          <Minus size={14} /> Garis Solid
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddShapeElement('dashed_line'); setInspectorMode('edit'); }}>
+                          <Minus size={14} /> Garis Putus
+                        </button>
                       </div>
                     </div>
 
-                    {(selectedElement.type === 'text' || selectedElement.type === 'badge') && (
-                      <label className="field">
-                        <span>Teks / Konten (Atau klik ganda langsung di kanvas)</span>
-                        <textarea
-                          rows={2}
-                          value={selectedElement.content}
-                          onChange={(e) =>
-                            patchSelectedElement({ content: e.target.value })
-                          }
-                        />
-                      </label>
-                    )}
-
-                    <div className="s5-form-two-col">
-                      <label className="field">
-                        <span>Posisi X (px)</span>
-                        <input
-                          type="number"
-                          value={selectedElement.x}
-                          onChange={(e) =>
-                            patchSelectedElement({ x: Number(e.target.value) || 0 })
-                          }
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Posisi Y (px)</span>
-                        <input
-                          type="number"
-                          value={selectedElement.y}
-                          onChange={(e) =>
-                            patchSelectedElement({ y: Number(e.target.value) || 0 })
-                          }
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Lebar (px{selectedElement.type === 'qrcode' ? ', min 90' : ''})</span>
-                        <input
-                          type="number"
-                          min={selectedElement.type === 'qrcode' ? 90 : 20}
-                          value={selectedElement.width}
-                          onChange={(e) =>
-                            patchSelectedElement({ width: Number(e.target.value) || 90 })
-                          }
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Tinggi (px{selectedElement.type === 'qrcode' ? ', min 90' : ''})</span>
-                        <input
-                          type="number"
-                          min={selectedElement.type === 'qrcode' ? 90 : 8}
-                          value={selectedElement.height}
-                          onChange={(e) =>
-                            patchSelectedElement({ height: Number(e.target.value) || 90 })
-                          }
-                        />
-                      </label>
+                    <div className="s5-add-group">
+                      <span className="s5-insp-subhead">Komponen Kartu</span>
+                      <div className="s5-canva-gallery-grid">
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddUtilityElement('photo'); setInspectorMode('edit'); }}>
+                          <Camera size={14} /> Foto
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddUtilityElement('qrcode'); setInspectorMode('edit'); }}>
+                          <QrCode size={14} /> QR Code
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddUtilityElement('barcode'); setInspectorMode('edit'); }}>
+                          <IdCard size={14} /> Barcode
+                        </button>
+                        <button type="button" className="s5-canva-gallery-btn" onClick={() => { handleAddUtilityElement('biodata'); setInspectorMode('data'); }}>
+                          <Contact size={14} /> Biodata
+                        </button>
+                      </div>
                     </div>
 
-                    {(selectedElement.type === 'text' || selectedElement.type === 'badge') && (
-                      <div className="s5-form-two-col" style={{ marginTop: '8px' }}>
-                        <label className="field">
-                          <span>Jenis Font (16 Pilihan)</span>
-                          <select
-                            value={selectedElement.style.fontFamily || 'Plus Jakarta Sans'}
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: {
-                                  fontFamily: e.target
-                                    .value as CardElementSchema['style']['fontFamily'],
-                                },
-                              })
-                            }
+                    <div className="s5-add-group">
+                      <span className="s5-insp-subhead">Sisipkan Field Identitas Langsung</span>
+                      <div className="s5-palette-row">
+                        {(
+                          [
+                            { key: 'fullName', label: 'Nama', sample: 'Nama Lengkap' },
+                            { key: 'primaryIdLine', label: 'ID/NISN', sample: 'NISN · 012345' },
+                            { key: 'className', label: 'Kelas', sample: '7A' },
+                            { key: 'birthLine', label: 'TTL', sample: 'Depok, 12 Agt 2013' },
+                            { key: 'bloodType', label: 'Gol. Darah', sample: 'O' },
+                            { key: 'examRoomOrPost', label: 'Ruang/Pos', sample: 'Ruang 04' },
+                            { key: 'sessionOrShift', label: 'Sesi', sample: 'Sesi 1' },
+                            { key: 'guardianLine', label: 'Wali/PJ', sample: 'H. Sulaiman' },
+                            { key: 'guardianPhone', label: 'HP Wali', sample: '0812xxxx' },
+                            { key: 'validUntil', label: 'Berlaku', sample: 'Juni 2027' },
+                          ] as const
+                        ).map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            className="s5-palette-chip"
+                            onClick={() => {
+                              handleAddIdentityFieldSnippet(item.key, item.label, item.sample);
+                              setInspectorMode('edit');
+                            }}
                           >
-                            {CARD_FONT_OPTIONS.map((f) => (
-                              <option key={f.value} value={f.value}>
-                                {f.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span>Ukuran Font (px)</span>
-                          <input
-                            type="number"
-                            min={8}
-                            max={96}
-                            value={selectedElement.style.fontSize ?? 20}
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: { fontSize: Number(e.target.value) || 18 },
-                              })
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Warna Teks</span>
-                          <input
-                            type="color"
-                            value={
-                              selectedElement.style.color?.startsWith('#')
-                                ? selectedElement.style.color
-                                : '#0F2922'
-                            }
-                            onChange={(e) =>
-                              patchSelectedElement({ style: { color: e.target.value } })
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Jarak Baris (Line Height)</span>
-                          <input
-                            type="number"
-                            min={0.9}
-                            max={2.4}
-                            step={0.05}
-                            value={selectedElement.style.lineHeight ?? 1.24}
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: { lineHeight: Number(e.target.value) || 1.24 },
-                              })
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Perataan Vertikal</span>
-                          <select
-                            value={selectedElement.style.verticalAlign || 'middle'}
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: {
-                                  verticalAlign: e.target.value as 'top' | 'middle' | 'bottom',
-                                },
-                              })
-                            }
-                          >
-                            <option value="top">Atas</option>
-                            <option value="middle">Tengah</option>
-                            <option value="bottom">Bawah</option>
-                          </select>
-                        </label>
-                        <label className="s5-toggle-check" style={{ alignSelf: 'end' }}>
-                          <input
-                            type="checkbox"
-                            checked={selectedElement.style.wrapText === true}
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: { wrapText: e.target.checked },
-                              })
-                            }
-                          />
-                          <span>Wrap Teks (Turun Baris Otomatis)</span>
-                        </label>
+                            + {item.label}
+                          </button>
+                        ))}
                       </div>
-                    )}
-
-                    {(selectedElement.type === 'shape' ||
-                      selectedElement.type === 'badge' ||
-                      selectedElement.type === 'photo') && (
-                      <div className="s5-form-two-col" style={{ marginTop: '8px' }}>
-                        <label className="field">
-                          <span>Radius Sudut (px)</span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            value={
-                              typeof selectedElement.style.borderRadius === 'number'
-                                ? selectedElement.style.borderRadius
-                                : 12
-                            }
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: { borderRadius: Number(e.target.value) || 0 },
-                              })
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Warna Latar / Fill</span>
-                          <input
-                            type="color"
-                            value={
-                              selectedElement.style.backgroundColor?.startsWith('#')
-                                ? selectedElement.style.backgroundColor
-                                : '#064E3B'
-                            }
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: { backgroundColor: e.target.value },
-                              })
-                            }
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    {(selectedElement.type === 'biodata_list' ||
-                      selectedElement.type === 'rules_list' ||
-                      selectedElement.type === 'barcode') && (
-                      <div className="s5-form-two-col" style={{ marginTop: '8px' }}>
-                        {selectedElement.type === 'biodata_list' && (
-                          <label className="field">
-                            <span>Format Data Biodata</span>
-                            <select
-                              value={selectedElement.style.biodataVariant || 'full6'}
-                              onChange={(e) =>
-                                patchSelectedElement({
-                                  style: {
-                                    biodataVariant: e.target.value as NonNullable<
-                                      CardElementStyle['biodataVariant']
-                                    >,
-                                  },
-                                })
-                              }
-                            >
-                              {BIODATA_VARIANT_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                        <label className="field">
-                          <span>Ukuran Teks (px)</span>
-                          <input
-                            type="number"
-                            min={11}
-                            max={32}
-                            value={selectedElement.style.fontSize ?? 19}
-                            onChange={(e) =>
-                              patchSelectedElement({
-                                style: { fontSize: Number(e.target.value) || 18 },
-                              })
-                            }
-                          />
-                        </label>
-                        {selectedElement.type === 'barcode' ? (
-                          <label className="s5-toggle-check" style={{ alignSelf: 'end' }}>
-                            <input
-                              type="checkbox"
-                              checked={selectedElement.style.showBarcodeText !== false}
-                              onChange={(e) =>
-                                patchSelectedElement({
-                                  style: { showBarcodeText: e.target.checked },
-                                })
-                              }
-                            />
-                            <span>Tampilkan Kode Bawah Barcode</span>
-                          </label>
-                        ) : (
-                          <label className="s5-toggle-check" style={{ alignSelf: 'end' }}>
-                            <input
-                              type="checkbox"
-                              checked={selectedElement.style.showIcons !== false}
-                              onChange={(e) =>
-                                patchSelectedElement({
-                                  style: { showIcons: e.target.checked },
-                                })
-                              }
-                            />
-                            <span>
-                              {selectedElement.type === 'rules_list'
-                                ? 'Nomor Lingkaran Aksentuasi'
-                                : 'Ikon Baris Biodata'}
-                            </span>
-                          </label>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="s5-form-two-col" style={{ marginTop: '8px' }}>
-                      <label className="field">
-                        <span>Rotasi ({selectedElement.rotation}°)</span>
-                        <input
-                          type="range"
-                          min={-180}
-                          max={180}
-                          step={1}
-                          value={selectedElement.rotation}
-                          onChange={(e) =>
-                            patchSelectedElement({ rotation: Number(e.target.value) })
-                          }
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Opasitas ({Math.round((selectedElement.style.opacity ?? 1) * 100)}%)</span>
-                        <input
-                          type="range"
-                          min={10}
-                          max={100}
-                          step={5}
-                          value={Math.round((selectedElement.style.opacity ?? 1) * 100)}
-                          onChange={(e) =>
-                            patchSelectedElement({
-                              style: { opacity: Number(e.target.value) / 100 },
-                            })
-                          }
-                        />
-                      </label>
                     </div>
-                  </div>
-                ) : (
-                  <div className="s5-studio-empty-hint">
-                    <Layers size={18} aria-hidden="true" />
-                    <span>
-                      Klik elemen di kanvas (atau klik ganda teks untuk mengetik langsung), tarik
-                      pegangan sudut/sisi, atau tambahkan kata & elemen baru di atas.
-                    </span>
                   </div>
                 )}
 
-                <div className="s5-studio-subbox">
-                  <div className="s5-panel-section-head">
-                    <h4>Daftar Layer ({historyState.activeSide === 'front' ? 'Depan' : 'Belakang'})</h4>
-                  </div>
-                  <div className="s5-layer-list" data-lenis-prevent="true">
-                    {[...activeElements]
-                      .sort((a, b) => b.zIndex - a.zIndex)
-                      .map((el) => {
-                        const isSel = el.id === historyState.selectedElementId;
-                        return (
-                          <div
-                            key={el.id}
-                            className={`s5-layer-item ${isSel ? 'is-selected' : ''}`}
-                          >
-                            <button
-                              type="button"
-                              className="s5-layer-select-btn"
-                              onClick={() =>
-                                dispatchHistory({ type: 'SELECT_ELEMENT', elementId: el.id })
-                              }
+                {/* MODE 4: LAYER (Clean Dedicated Layer Manager) */}
+                {inspectorMode === 'layers' && (
+                  <div className="s5-studio-subbox s5-compact-subbox">
+                    <div className="s5-panel-section-head">
+                      <h4>Daftar Layer ({historyState.activeSide === 'front' ? 'Depan' : 'Belakang'})</h4>
+                    </div>
+                    <div className="s5-layer-list s5-layer-list-tall" data-lenis-prevent="true">
+                      {[...activeElements]
+                        .sort((a, b) => b.zIndex - a.zIndex)
+                        .map((el) => {
+                          const isSel = el.id === historyState.selectedElementId;
+                          return (
+                            <div
+                              key={el.id}
+                              className={`s5-layer-item ${isSel ? 'is-selected' : ''}`}
                             >
-                              <span className="s5-layer-type-badge">{el.type}</span>
-                              <strong>{el.label || el.id}</strong>
-                            </button>
-                            <div className="s5-layer-item-actions">
                               <button
                                 type="button"
-                                aria-label={`Toggle kunci ${el.label || el.id}`}
-                                onClick={() =>
-                                  dispatchHistory({
-                                    type: 'UPDATE_ELEMENT',
-                                    side: historyState.activeSide,
-                                    elementId: el.id,
-                                    patch: { locked: !el.locked },
-                                  })
-                                }
+                                className="s5-layer-select-btn"
+                                onClick={() => {
+                                  dispatchHistory({ type: 'SELECT_ELEMENT', elementId: el.id });
+                                  setInspectorMode('edit');
+                                }}
                               >
-                                {el.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                                <span className="s5-layer-type-badge">{el.type}</span>
+                                <strong>{el.label || el.id}</strong>
                               </button>
-                              <button
-                                type="button"
-                                aria-label={`Toggle tampil ${el.label || el.id}`}
-                                onClick={() =>
-                                  dispatchHistory({
-                                    type: 'UPDATE_ELEMENT',
-                                    side: historyState.activeSide,
-                                    elementId: el.id,
-                                    patch: { hidden: !el.hidden },
-                                  })
-                                }
-                              >
-                                {el.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
-                              </button>
+                              <div className="s5-layer-item-actions">
+                                <button
+                                  type="button"
+                                  className="s5-layer-reorder-mini"
+                                  title="Naikkan layer"
+                                  aria-label={`Naikkan layer ${el.label || el.id}`}
+                                  onClick={() => handleSwapLayerOrder(el.id, 'up')}
+                                >
+                                  <ArrowUp size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="s5-layer-reorder-mini"
+                                  title="Turunkan layer"
+                                  aria-label={`Turunkan layer ${el.label || el.id}`}
+                                  onClick={() => handleSwapLayerOrder(el.id, 'down')}
+                                >
+                                  <ArrowDown size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Toggle kunci ${el.label || el.id}`}
+                                  onClick={() =>
+                                    dispatchHistory({
+                                      type: 'UPDATE_ELEMENT',
+                                      side: historyState.activeSide,
+                                      elementId: el.id,
+                                      patch: { locked: !el.locked },
+                                    })
+                                  }
+                                >
+                                  {el.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Toggle tampil ${el.label || el.id}`}
+                                  onClick={() =>
+                                    dispatchHistory({
+                                      type: 'UPDATE_ELEMENT',
+                                      side: historyState.activeSide,
+                                      elementId: el.id,
+                                      patch: { hidden: !el.hidden },
+                                    })
+                                  }
+                                >
+                                  {el.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 

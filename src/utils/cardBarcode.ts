@@ -1,4 +1,6 @@
 import type {
+  BiodataFieldConfig,
+  BiodataFieldKey,
   CardColorPalette,
   CardCustomization,
   CardElementSchema,
@@ -66,38 +68,124 @@ export interface StructuredBiodataRow {
   label: string;
   value: string;
   icon: BiodataIconKind;
+  key?: BiodataFieldKey;
+}
+
+export const BIODATA_FIELD_CATALOG: ReadonlyArray<{
+  key: BiodataFieldKey;
+  defaultLabel: string;
+  icon: BiodataIconKind;
+}> = [
+  { key: 'fullName', defaultLabel: 'Nama', icon: 'user' },
+  { key: 'birthPlace', defaultLabel: 'Tempat Lahir', icon: 'pin' },
+  { key: 'birthDate', defaultLabel: 'Tanggal Lahir', icon: 'calendar' },
+  { key: 'birthCombined', defaultLabel: 'Tempat, Tgl. Lahir', icon: 'pin' },
+  { key: 'primaryId', defaultLabel: 'NIS / NISN', icon: 'card' },
+  { key: 'secondaryId', defaultLabel: 'ID Sekunder', icon: 'card' },
+  { key: 'className', defaultLabel: 'Kelas', icon: 'grad' },
+  { key: 'address', defaultLabel: 'Alamat', icon: 'home' },
+  { key: 'guardianName', defaultLabel: 'Nama Wali', icon: 'user' },
+  { key: 'guardianPhone', defaultLabel: 'No. HP Wali', icon: 'card' },
+  { key: 'bloodType', defaultLabel: 'Gol. Darah', icon: 'user' },
+  { key: 'examRoom', defaultLabel: 'Ruang / Pos', icon: 'pin' },
+  { key: 'session', defaultLabel: 'Sesi / Shift', icon: 'calendar' },
+  { key: 'role', defaultLabel: 'Jabatan / Peran', icon: 'grad' },
+  { key: 'academicYear', defaultLabel: 'Tahun Ajaran', icon: 'calendar' },
+  { key: 'validUntil', defaultLabel: 'Berlaku Hingga', icon: 'calendar' },
+];
+
+export type BiodataVariantOption =
+  | 'auto'
+  | 'full6'
+  | 'full7'
+  | 'portrait5'
+  | 'exam5'
+  | 'committee4'
+  | 'teacher5'
+  | 'compact4'
+  | 'compact3'
+  | 'combined5';
+
+export function resolveBiodataVariant(
+  variant: BiodataVariantOption,
+  activeKind?: string,
+  recipient?: Pick<CardRecipient, 'guardianPhone' | 'bloodType'>
+): Exclude<BiodataVariantOption, 'auto'> {
+  if (variant !== 'auto') return variant;
+  if (activeKind === 'participant') return 'exam5';
+  if (activeKind === 'committee') return 'committee4';
+  if (activeKind === 'teacher') return 'teacher5';
+  return recipient?.guardianPhone || recipient?.bloodType ? 'full7' : 'full6';
+}
+
+export function getDefaultBiodataFieldsForVariant(
+  variant: BiodataVariantOption,
+  activeKind?: string,
+  recipient?: Pick<CardRecipient, 'guardianPhone' | 'bloodType'>
+): BiodataFieldConfig[] {
+  const resolved = resolveBiodataVariant(variant, activeKind, recipient);
+  let enabledKeys: BiodataFieldKey[];
+  switch (resolved) {
+    case 'compact3':
+      enabledKeys = ['primaryId', 'className', 'academicYear'];
+      break;
+    case 'compact4':
+      enabledKeys = ['fullName', 'primaryId', 'className', 'academicYear'];
+      break;
+    case 'portrait5':
+      enabledKeys = ['birthPlace', 'birthDate', 'primaryId', 'className', 'address'];
+      break;
+    case 'combined5':
+      enabledKeys = ['fullName', 'birthCombined', 'primaryId', 'className', 'address'];
+      break;
+    case 'exam5':
+      enabledKeys = ['fullName', 'primaryId', 'className', 'examRoom', 'session'];
+      break;
+    case 'committee4':
+      enabledKeys = ['fullName', 'primaryId', 'role', 'examRoom'];
+      break;
+    case 'teacher5':
+      enabledKeys = ['fullName', 'primaryId', 'className', 'role', 'guardianPhone'];
+      break;
+    case 'full7':
+      enabledKeys = [
+        'fullName',
+        'birthPlace',
+        'birthDate',
+        'primaryId',
+        'className',
+        'address',
+        'guardianPhone',
+      ];
+      break;
+    default:
+      enabledKeys = ['fullName', 'birthPlace', 'birthDate', 'primaryId', 'className', 'address'];
+  }
+
+  const ordered: BiodataFieldConfig[] = enabledKeys.map((key) => ({
+    key,
+    enabled: true,
+    label: BIODATA_FIELD_CATALOG.find((c) => c.key === key)?.defaultLabel,
+  }));
+  for (const item of BIODATA_FIELD_CATALOG) {
+    if (!enabledKeys.includes(item.key)) {
+      ordered.push({ key: item.key, enabled: false, label: item.defaultLabel });
+    }
+  }
+  return ordered;
 }
 
 export function buildStructuredBiodataRows(params: {
-  variant:
-    | 'auto'
-    | 'full6'
-    | 'full7'
-    | 'exam5'
-    | 'committee4'
-    | 'teacher5'
-    | 'compact4'
-    | 'compact3'
-    | 'combined5';
+  variant: BiodataVariantOption;
   recipient: CardRecipient;
   customization: CardCustomization;
   academicYear: string;
+  customFields?: BiodataFieldConfig[];
 }): StructuredBiodataRow[] {
-  const { variant, recipient, customization, academicYear } = params;
+  const { variant, recipient, customization, academicYear, customFields } = params;
   const activeKind = recipient.cardKind ?? customization.cardKind;
 
-  const resolvedVariant =
-    variant === 'auto'
-      ? activeKind === 'participant'
-        ? 'exam5'
-        : activeKind === 'committee'
-        ? 'committee4'
-        : activeKind === 'teacher'
-        ? 'teacher5'
-        : recipient.guardianPhone || recipient.bloodType
-        ? 'full7'
-        : 'full6'
-      : variant;
+  const resolvedVariant = resolveBiodataVariant(variant, activeKind, recipient);
 
   const birthPlace =
     recipient.birthPlace?.trim() ||
@@ -132,6 +220,71 @@ export function buildStructuredBiodataRows(params: {
     recipient.metaLine?.replace(/\s*·\s*Wali:.*$/i, '').trim() ||
     'Depok, Jawa Barat';
 
+  // Custom user-selected & reordered biodata fields take priority
+  if (customFields && customFields.length > 0) {
+    const enabled = customFields.filter((f) => f.enabled);
+    const catalogMap = new Map(BIODATA_FIELD_CATALOG.map((c) => [c.key, c]));
+    return enabled.map((cfg) => {
+      const meta = catalogMap.get(cfg.key);
+      let label = cfg.label?.trim() || meta?.defaultLabel || cfg.key;
+      let value = '—';
+      const icon: BiodataIconKind = meta?.icon || 'card';
+      switch (cfg.key) {
+        case 'fullName':
+          value = recipient.fullName || '—';
+          break;
+        case 'birthPlace':
+          value = birthPlace;
+          break;
+        case 'birthDate':
+          value = birthDate;
+          break;
+        case 'birthCombined':
+          value = combinedBirth;
+          break;
+        case 'primaryId':
+          if (!cfg.label?.trim()) label = idLabel;
+          value = idValue;
+          break;
+        case 'secondaryId':
+          if (!cfg.label?.trim()) label = recipient.secondaryLabel || 'ID Sekunder';
+          value = recipient.secondaryValue || recipient.nis || '—';
+          break;
+        case 'className':
+          value = classVal;
+          break;
+        case 'address':
+          value = addressVal;
+          break;
+        case 'guardianName':
+          value = recipient.guardianLine || '—';
+          break;
+        case 'guardianPhone':
+          value = recipient.guardianPhone || '—';
+          break;
+        case 'bloodType':
+          value = recipient.bloodType ? `Gol. ${recipient.bloodType}` : '—';
+          break;
+        case 'examRoom':
+          value = recipient.examRoomOrPost || '—';
+          break;
+        case 'session':
+          value = recipient.sessionOrShift || '—';
+          break;
+        case 'role':
+          value = recipient.roleOrPosition || recipient.badgeText || '—';
+          break;
+        case 'academicYear':
+          value = academicYear || '2026/2027';
+          break;
+        case 'validUntil':
+          value = recipient.validUntilOverride || customization.validUntil || '—';
+          break;
+      }
+      return { key: cfg.key, label, value, icon };
+    });
+  }
+
   if (resolvedVariant === 'compact3') {
     return [
       { label: recipient.primaryIdLabel || 'NISN', value: recipient.primaryIdValue || '—', icon: 'user' },
@@ -146,6 +299,16 @@ export function buildStructuredBiodataRows(params: {
       { label: recipient.primaryIdLabel || 'NISN', value: recipient.primaryIdValue || '—', icon: 'card' },
       { label: 'Kelas', value: classVal, icon: 'grad' },
       { label: 'Tahun Ajaran', value: academicYear || '2025 / 2026', icon: 'calendar' },
+    ];
+  }
+
+  if (resolvedVariant === 'portrait5') {
+    return [
+      { label: 'Tempat Lahir', value: birthPlace, icon: 'user' },
+      { label: 'Tanggal Lahir', value: birthDate, icon: 'calendar' },
+      { label: idLabel, value: idValue, icon: 'card' },
+      { label: 'Kelas', value: classVal, icon: 'grad' },
+      { label: 'Alamat', value: addressVal, icon: 'home' },
     ];
   }
 
@@ -232,16 +395,23 @@ export function resolveElementWithPalette(
 
   const nextStyle = { ...el.style };
   if (el.type === 'svg_decor') {
+    if (!hasThemeRole) return el;
     nextStyle.accentColor = palette.primary;
     nextStyle.secondaryColor = palette.accent;
+    nextStyle.tertiaryColor = palette.secondary;
     nextStyle.surfaceColor = palette.surface;
     return { ...el, style: nextStyle };
   }
 
   if (el.type === 'biodata_list' || el.type === 'rules_list') {
-    nextStyle.accentColor = palette.primary;
+    if (!hasThemeRole) return el;
+    nextStyle.accentColor =
+      el.style.themeRole === 'secondary' ? palette.secondary : palette.primary;
     nextStyle.secondaryColor = palette.accent;
-    nextStyle.color = el.style.themeRole === 'ink' ? palette.ink : el.style.color || palette.ink;
+    nextStyle.color =
+      el.style.themeRole === 'ink' || el.style.themeRole === 'secondary'
+        ? palette.ink
+        : el.style.color || palette.ink;
     return { ...el, style: nextStyle };
   }
 
@@ -252,7 +422,7 @@ export function resolveElementWithPalette(
       } else {
         nextStyle.color = palette.primary;
       }
-      if (el.style.borderColor) {
+      if (el.style.borderColor && el.style.borderColor !== '#FFFFFF' && !el.style.borderColor.startsWith('rgba(255,255,255')) {
         nextStyle.borderColor = palette.accent;
       }
       break;
@@ -261,6 +431,9 @@ export function resolveElementWithPalette(
         nextStyle.backgroundColor = palette.secondary;
       } else {
         nextStyle.color = palette.secondary;
+      }
+      if (el.style.borderColor && el.style.borderColor !== '#FFFFFF' && !el.style.borderColor.startsWith('rgba(255,255,255')) {
+        nextStyle.borderColor = palette.accent;
       }
       break;
     case 'accent':

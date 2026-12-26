@@ -1,5 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { CardElementStyle } from '../../domain/cards/types';
+import {
+  resolveBorderStyleCss,
+  resolveElementBackgroundCss,
+  resolveElementFilterCss,
+  resolveElementShadowCss,
+  resolveTextEffectConfig,
+} from './CardStyleHelpers';
 
 export interface SmartAutoTextProps {
   text: string;
@@ -160,6 +167,8 @@ export function SmartAutoText({
       ? 'center'
       : 'flex-start';
 
+  const fx = resolveTextEffectConfig(style);
+
   const inlineStyle: CSSProperties = {
     width: '100%',
     height: '100%',
@@ -173,15 +182,17 @@ export function SmartAutoText({
         : 'flex-start',
     padding: `${padY}px ${padX}px`,
     boxSizing: 'border-box',
-    backgroundColor: style.backgroundColor ?? 'transparent',
+    ...resolveElementBackgroundCss(style, 'transparent'),
     borderColor: style.borderColor ?? 'transparent',
     borderWidth: style.borderWidth ? `${style.borderWidth}px` : undefined,
-    borderStyle: style.borderWidth ? 'solid' : undefined,
+    borderStyle: resolveBorderStyleCss(style),
     borderRadius:
       typeof style.borderRadius === 'number'
         ? `${style.borderRadius}px`
         : style.borderRadius ?? undefined,
-    boxShadow: style.boxShadow,
+    boxShadow: resolveElementShadowCss(style),
+    filter: resolveElementFilterCss(style),
+    mixBlendMode: style.mixBlendMode ?? undefined,
     opacity: style.opacity ?? 1,
     overflow: 'visible',
   };
@@ -194,13 +205,22 @@ export function SmartAutoText({
     fontWeight: style.fontWeight ?? 700,
     fontStyle: style.fontStyle ?? 'normal',
     textDecoration: style.textDecoration && style.textDecoration !== 'none' ? style.textDecoration : undefined,
-    color: style.color ?? '#0F2922',
+    color: fx.textColor,
+    textShadow: fx.textShadow,
+    WebkitTextStroke: fx.webkitTextStroke,
+    paintOrder: fx.paintOrder as CSSProperties['paintOrder'],
     textAlign: style.textAlign ?? 'left',
     letterSpacing: resolvedLetterSpacing,
     textTransform: style.textTransform ?? 'none',
     lineHeight: style.lineHeight ?? (maxLines > 2 ? 1.42 : 1.18),
     margin: 0,
-    width: '100%',
+    width: fx.pillBackground ? undefined : '100%',
+    maxWidth: '100%',
+    backgroundColor: fx.pillBackground || undefined,
+    borderRadius: fx.pillBackground ? `${fx.pillRadius ?? 999}px` : undefined,
+    padding: fx.pillBackground
+      ? `${Math.max(2, Math.round((fx.pillPadding ?? 8) * 0.45))}px ${fx.pillPadding ?? 8}px`
+      : undefined,
     whiteSpace: resolvedWhiteSpace,
     wordBreak: 'break-word',
     // Anti-widow balanced wrapping, never ellipsis-truncated
